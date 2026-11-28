@@ -4,7 +4,7 @@
 
 **[▶ Start singing at singspree.com](https://singspree.com)**
 
-![Three friends singing Never Gonna Give You Up on SingSpree: their voices drawn live over the music video, scores and stars above, the lyrics below](screenshot.png)
+![Three friends singing Never Gonna Give You Up on SingSpree: their voices drawn live over the music video, scores and stars above, the lyrics below, and the party's queue beside the player](screenshot.png)
 
 ## How it works
 
@@ -33,7 +33,9 @@ For most songs the original vocals are separated from the music. Slide the singe
 ### Everyone adds songs
 Anyone in the party can queue songs from their phone. Reorder them, see who picked what, get suggestions that fit the party, and save the night's queue as a playlist for next time.
 
-![The queue: up next, who added each song, and songs suggested for the party](docs/screenshots/queue.webp)
+<p align="center">
+  <img src="docs/screenshots/queue.webp" width="450" alt="The queue beside the player: up next, who sings each song, and songs suggested for the party">
+</p>
 
 ### Scores, stars and a winner
 Your pitch is drawn as you sing, right over the notes you should hit. Points and stars fill up live, the score screen crowns the winner, and you level up as you sing. Everyone picks their own difficulty, from very easy to very hard.
