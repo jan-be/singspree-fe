@@ -10,7 +10,7 @@ const TermsOfServiceContent = () => (
     <div className="max-w-[65ch] text-[15px] sm:text-base leading-[1.7] text-white/75 space-y-9">
       <header className="space-y-2">
         <h1 className="text-3xl sm:text-4xl font-semibold tracking-[-0.025em] leading-tight text-white">Terms of Service</h1>
-        <p className="text-sm text-white/40">Last updated: 18 October 2026</p>
+        <p className="text-sm text-white/40">Last updated: 28 November 2026</p>
       </header>
 
       <section className="space-y-3">
@@ -31,7 +31,9 @@ const TermsOfServiceContent = () => (
           <li>Attempt to interfere with or disrupt the service</li>
           <li>Impersonate other users or misrepresent your identity</li>
           <li>Use automated tools to scrape or overload the service</li>
+          <li>Post comments, voice comments or profile pictures that are unlawful, hateful, harassing or sexually explicit, that infringe someone else&apos;s rights, or that record people who haven&apos;t agreed to it</li>
         </ul>
+        <p>Comments and voice comments are public. What you post stays yours, and you allow us to show and play it on SingSpree until you delete it. We may remove content that breaks these rules and close accounts that keep posting it. You can report a comment from the menu next to it, and a person or their picture with the flag on their profile. You can also block someone in both places, and you won&apos;t see their comments any more.</p>
       </section>
 
       <section className="space-y-3">

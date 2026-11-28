@@ -854,12 +854,14 @@ const MusicBars = ({ store, isHost, playerColors, playerParts, playerDifficultie
     >
       {/* The canvas paints HEIGHT logical pixels; on very short viewports
           (phones in landscape) it is shown slightly flattened rather than cut
-          off, so the lowest and highest rows always stay visible. */}
+          off, so the lowest and highest rows always stay visible. On the watch
+          page the stage is a box on the page: --stage-45 is 45 % of its height
+          (index.css .watch-box) */}
       <canvas
         key={canvasKey}
         ref={canvasRef}
         style={{
-          display: 'block', width: '100%', height: `min(${HEIGHT}px, 45dvh)`,
+          display: 'block', width: '100%', height: `min(${HEIGHT}px, var(--stage-45, 45dvh))`,
           ...(canDragGap ? { cursor: dragState ? 'grabbing' : 'grab', touchAction: 'none' } : {}),
         }}
         onClick={onClick ? handleClick : undefined}

@@ -667,6 +667,39 @@ html[data-keynav] label:has(> input:focus-visible) {
   :root { --party-qr: 4rem; }
 }
 
+/* The watch page's player (components/WatchPage.tsx): the stage is a box on
+   the page there, so what it sizes by the screen's height goes by the box's
+   (--stage-h, written by the page as the box changes size): the note
+   highway's 45 % (MusicBars), and a smaller QR code, as on a short screen. */
+.watch-box {
+  --stage-45: calc(var(--stage-h, 100vh) * 0.45);
+  --party-qr: 4.5rem;
+}
+/* The page has the song's names under the player, and beside the queue its own top bar has the logo: not twice */
+.watch-box [data-now-playing],
+.watch-box-wide [data-stage-home] {
+  display: none;
+}
+/* On a phone the player is the video's height plus room for the bar over it
+   and the lyrics under it, and never more than 58 % of the screen: the rest
+   is the page. By the small viewport where the browser knows it; in a block
+   of its own, since the build keeps only the last of two values in one
+   rule, and a browser from before svh (Chrome < 108) would have none. */
+[data-watch="column"] {
+  --watch-player: max(16rem, min(58vh, calc(56.25vw + 13rem)));
+}
+@supports (height: 1svh) {
+  [data-watch="column"] {
+    --watch-player: max(16rem, min(58svh, calc(56.25vw + 13rem)));
+  }
+}
+.watch-box-column {
+  height: var(--watch-player);
+}
+/* The comment a link named comes into sight under what stays at the top: the phone's player, else the page's bar */
+[data-thread-focus] {
+  scroll-margin-top: calc(var(--watch-player, 3.5rem) + 1rem);
+}
 /* The singing page's controls come and go like a video player's
    (logic/useIdleControls.ts): while nobody touches the page its root carries
    data-ui="idle". Then .ui-fade (the controls) fade out, and the progress

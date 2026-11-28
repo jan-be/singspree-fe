@@ -2,17 +2,22 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import Avatar from './Avatar';
+import VoicePlayer from './VoicePlayer';
 import AdminAppSignups from './AdminAppSignups';
 import AdminFeedback from './AdminFeedback';
 import { btn, Section, Badge, Thumb, Hint, Loading, FilterButtons, list, useAgo, useName, type AdminActions } from './AdminParts';
 import { formatTime } from '../logic/songRegions';
 import { deviceLabel } from '../logic/deviceLabel';
-import { getAdminReports, adminReviewReport, getAdminAvatarReports, adminReviewAvatarReport, adminRemoveAvatar } from '../logic/authApi';
-import type { AdminAvatarReport, AdminSongReport, AvatarReportStatus, SongReportStatus } from '../logic/authApi';
+import { apiUrl } from '../GlobalConsts';
+import {
+  getAdminReports, adminReviewReport, getAdminAvatarReports, adminReviewAvatarReport, adminRemoveAvatar,
+  getAdminCommentReports, adminReviewCommentReport, adminRemoveComment, getAdminUserReports, adminReviewUserReport,
+} from '../logic/authApi';
+import type { AdminAvatarReport, AdminCommentReport, AdminSongReport, AdminUserReport, AvatarReportStatus, CommentReportStatus, SongReportStatus, UserReportStatus } from '../logic/authApi';
 
 /**
- * /admin's inbox: what people sent the admins. Song reports and reported
- * profile pictures, each settled with a button here, the addresses left for
+ * /admin's inbox: what people sent the admins. Song reports, reported
+ * profile pictures, comments and people, each settled with a button here, the addresses left for
  * the Android and iOS apps (AdminAppSignups.tsx) and the answers to "How do you
  * like SingSpree?" (AdminFeedback.tsx).
  */
@@ -129,12 +134,103 @@ const AvatarReportRow = ({ report: r, busy, onRemove, onReview }: {
 };
 
 /**
- * `openReports` / `openAvatarReports`: the overview's counts of open ones,
+ * One reported comment (backend commentReports.ts): who wrote it on which
+ * song, the words as they were reported and the recording while the comment
+ * is there, who reported it, and Remove comment (it settles every open
+ * report on that comment) or Dismiss.
+ */
+const CommentReportRow = ({ report: r, busy, onRemove, onReview }: {
+  report: AdminCommentReport; busy: boolean; onRemove: (r: AdminCommentReport) => void; onReview: (r: AdminCommentReport, status: 'dismissed' | 'open') => void;
+}) => {
+  const { t } = useTranslation();
+  const ago = useAgo();
+  const song = r.title ? `${r.artist ?? ''}${r.artist ? ' – ' : ''}${r.title}` : r.songId;
+  return (
+    <li className="flex flex-wrap items-start justify-between gap-3 px-3 sm:px-4 py-3" data-testid="comment-report">
+      <div className="flex items-start gap-3 min-w-0 flex-1">
+        <Avatar username={r.username} src={r.avatar} size={36} />
+        <div className="min-w-0 flex-1">
+          <div className="text-sm">
+            <Link to={`/u/${encodeURIComponent(r.username)}`} className="text-white hover:text-white hover:underline decoration-white/30 underline-offset-4 font-semibold">{r.username}</Link>
+            <span className="text-white/45"> · </span>
+            <Link to={`/sing/${r.songId}`} className="text-white/70 hover:text-white hover:underline decoration-white/30 underline-offset-4">{song}</Link>
+            {r.openForComment > 1 && r.status === 'open' && <span className="text-xs text-amber-300"> · {t('admin.commentReports.openForComment', { count: r.openForComment })}</span>}
+          </div>
+          {r.text && <p className="mt-1 text-sm text-white/85 whitespace-pre-line break-words">{r.text}</p>}
+          {r.voice
+            ? <VoicePlayer src={`${apiUrl}${r.voice.url}`} seconds={r.voice.seconds} peaks={r.voice.peaks} className="mt-1.5" />
+            : r.hadVoice && <p className="mt-1 text-xs text-white/45">{t('admin.commentReports.voiceGone')}</p>}
+          <div className="mt-1 text-xs text-white/55">
+            {t('admin.avatarReports.by', { name: r.reporter ?? t('admin.plays.guest') })} · {ago(r.createdAt)}
+          </div>
+          {!r.stillThere && r.status === 'open' && <div className="text-xs text-white/45">{t('admin.commentReports.gone')}</div>}
+          {r.status !== 'open' && (
+            <div className="text-xs text-white/45">
+              {r.status === 'removed' && !r.reviewedBy
+                ? t('admin.commentReports.was.deleted', { time: r.reviewedAt ? ago(r.reviewedAt) : '' })
+                : t(`admin.avatarReports.was.${r.status}`, { name: r.reviewedBy ?? '?', time: r.reviewedAt ? ago(r.reviewedAt) : '' })}
+            </div>
+          )}
+        </div>
+      </div>
+      <div className="flex items-center gap-2 flex-shrink-0">
+        {r.status === 'open' ? (
+          <>
+            {r.stillThere && <button type="button" disabled={busy} onClick={() => onRemove(r)} className={btn.danger}>{t('admin.commentReports.remove')}</button>}
+            <button type="button" disabled={busy} onClick={() => onReview(r, 'dismissed')} className={btn.quiet}>{t('admin.avatarReports.dismiss')}</button>
+          </>
+        ) : r.status === 'dismissed' && <button type="button" disabled={busy} onClick={() => onReview(r, 'open')} className={btn.quiet}>{t('admin.avatarReports.reopen')}</button>}
+      </div>
+    </li>
+  );
+};
+
+/**
+ * One reported person (backend userReports.ts): who, what it is about (their
+ * name or how they behave), the name they had then if it changed since, who
+ * reported them, and Mark resolved (something was done: a comment or picture
+ * removed, the account deleted under Accounts) or Dismiss.
+ */
+const UserReportRow = ({ report: r, busy, onReview }: { report: AdminUserReport; busy: boolean; onReview: (r: AdminUserReport, status: UserReportStatus) => void }) => {
+  const { t } = useTranslation();
+  const ago = useAgo();
+  return (
+    <li className="flex flex-wrap items-center justify-between gap-3 px-3 sm:px-4 py-3" data-testid="user-report">
+      <div className="flex items-center gap-3 min-w-0">
+        <Avatar username={r.username} src={r.avatar} size={48} />
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <Link to={`/u/${encodeURIComponent(r.username)}`} className="text-white hover:text-white hover:underline decoration-white/30 underline-offset-4 font-semibold truncate">{r.username}</Link>
+            <Badge tone={r.reason === 'name' ? 'yellow' : 'magenta'}>{t(`admin.userReports.reason.${r.reason}`)}</Badge>
+            {r.openForUser > 1 && r.status === 'open' && <span className="text-xs text-amber-300">{t('admin.avatarReports.openForUser', { count: r.openForUser })}</span>}
+          </div>
+          {r.reportedAs !== r.username && <div className="text-xs text-white/55">{t('admin.userReports.reportedAs', { name: r.reportedAs })}</div>}
+          <div className="text-xs text-white/55">
+            {t('admin.avatarReports.by', { name: r.reporter ?? t('admin.plays.guest') })} · {ago(r.createdAt)}
+          </div>
+          {r.status !== 'open' && <div className="text-xs text-white/45">{t(`admin.reports.was.${r.status}`, { name: r.reviewedBy ?? '?', time: r.reviewedAt ? ago(r.reviewedAt) : '' })}</div>}
+        </div>
+      </div>
+      <div className="flex items-center gap-2 flex-shrink-0">
+        {r.status === 'open' ? (
+          <>
+            <button type="button" disabled={busy} onClick={() => onReview(r, 'resolved')} className={btn.primary}>{t('admin.reports.resolve')}</button>
+            <button type="button" disabled={busy} onClick={() => onReview(r, 'dismissed')} className={btn.quiet}>{t('admin.reports.dismiss')}</button>
+          </>
+        ) : <button type="button" disabled={busy} onClick={() => onReview(r, 'open')} className={btn.quiet}>{t('admin.reports.reopen')}</button>}
+      </div>
+    </li>
+  );
+};
+
+/**
+ * `openReports` / `openAvatarReports` / `openCommentReports` / `openUserReports`: the overview's counts of open ones,
  * which the page reads every few seconds; when one differs from the list's,
  * that list is read again, so new reports show up by themselves.
  */
-const AdminInbox = ({ openReports, openAvatarReports, waitingTesters, iosSignups, actions }: {
-  openReports: number | undefined; openAvatarReports: number | undefined; waitingTesters: number | undefined; iosSignups: number | undefined; actions: AdminActions;
+const AdminInbox = ({ openReports, openAvatarReports, openCommentReports, openUserReports, waitingTesters, iosSignups, actions }: {
+  openReports: number | undefined; openAvatarReports: number | undefined; openCommentReports: number | undefined; openUserReports: number | undefined;
+  waitingTesters: number | undefined; iosSignups: number | undefined; actions: AdminActions;
 }) => {
   const { t } = useTranslation();
   const { busy, run, say, fail } = actions;
@@ -162,6 +258,30 @@ const AdminInbox = ({ openReports, openAvatarReports, waitingTesters, iosSignups
     if (openAvatarReports == null || !avatarReports || avatarReports.counts?.open === openAvatarReports) return;
     loadAvatarReports(avatarReportStatus);
   }, [openAvatarReports]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Reported comments, the same way
+  const [commentReportStatus, setCommentReportStatus] = useState<CommentReportStatus>('open');
+  const [commentReports, setCommentReports] = useState<ReportsState<AdminCommentReport, CommentReportStatus> | null>(null);
+  const loadCommentReports = useCallback((status: CommentReportStatus) => getAdminCommentReports(status, 0, PAGE)
+    .then(p => setCommentReports({ rows: p.data, hasMore: p.hasMore, counts: p.counts, status }))
+    .catch(fail), [fail]);
+  useEffect(() => { setCommentReports(null); loadCommentReports(commentReportStatus); }, [commentReportStatus, loadCommentReports]);
+  useEffect(() => {
+    if (openCommentReports == null || !commentReports || commentReports.counts?.open === openCommentReports) return;
+    loadCommentReports(commentReportStatus);
+  }, [openCommentReports]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Reported people, the same way
+  const [userReportStatus, setUserReportStatus] = useState<UserReportStatus>('open');
+  const [userReports, setUserReports] = useState<ReportsState<AdminUserReport, UserReportStatus> | null>(null);
+  const loadUserReports = useCallback((status: UserReportStatus) => getAdminUserReports(status, 0, PAGE)
+    .then(p => setUserReports({ rows: p.data, hasMore: p.hasMore, counts: p.counts, status }))
+    .catch(fail), [fail]);
+  useEffect(() => { setUserReports(null); loadUserReports(userReportStatus); }, [userReportStatus, loadUserReports]);
+  useEffect(() => {
+    if (openUserReports == null || !userReports || userReports.counts?.open === openUserReports) return;
+    loadUserReports(userReportStatus);
+  }, [openUserReports]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // (the "more" buttons are under a loaded list: they pass it)
   const moreReports = (loaded: ReportsState<AdminSongReport, SongReportStatus>) => run(async () => {
@@ -191,6 +311,34 @@ const AdminInbox = ({ openReports, openAvatarReports, waitingTesters, iosSignups
       await loadAvatarReports(avatarReportStatus);
     });
   };
+
+  const moreCommentReports = (loaded: ReportsState<AdminCommentReport, CommentReportStatus>) => run(async () => {
+    const p = await getAdminCommentReports(commentReportStatus, loaded.rows.length, PAGE);
+    setCommentReports(s => s && { ...s, rows: [...s.rows, ...p.data], hasMore: p.hasMore, counts: p.counts });
+  });
+  const reviewCommentReport = (r: AdminCommentReport, status: 'dismissed' | 'open') => run(async () => {
+    await adminReviewCommentReport(r.id, status);
+    say(t(`admin.commentReports.marked.${status}`, { username: r.username }));
+    await loadCommentReports(commentReportStatus);
+  });
+  const removeReportedComment = (r: AdminCommentReport) => {
+    if (!window.confirm(t('admin.commentReports.removeConfirm', { username: r.username }))) return;
+    run(async () => {
+      await adminRemoveComment(r.commentId);
+      say(t('admin.commentReports.removed', { username: r.username }));
+      await loadCommentReports(commentReportStatus);
+    });
+  };
+
+  const moreUserReports = (loaded: ReportsState<AdminUserReport, UserReportStatus>) => run(async () => {
+    const p = await getAdminUserReports(userReportStatus, loaded.rows.length, PAGE);
+    setUserReports(s => s && { ...s, rows: [...s.rows, ...p.data], hasMore: p.hasMore, counts: p.counts });
+  });
+  const reviewUserReport = (r: AdminUserReport, status: UserReportStatus) => run(async () => {
+    await adminReviewUserReport(r.id, status);
+    say(t(`admin.userReports.marked.${status}`, { username: r.username }));
+    await loadUserReports(userReportStatus);
+  });
 
   const loading = <Loading>{t('sections.loading')}</Loading>;
 
@@ -242,6 +390,54 @@ const AdminInbox = ({ openReports, openAvatarReports, waitingTesters, iosSignups
             </ul>
           )}
         {avatarReports?.hasMore && <button type="button" disabled={busy} onClick={() => moreAvatarReports(avatarReports)} className={`${btn.quiet} mt-3`}>{t('admin.showMore')}</button>}
+      </Section>
+
+      <Section
+        title={t('admin.commentReports.title')}
+        aside={(
+          <FilterButtons
+            options={['open', 'removed', 'dismissed']}
+            value={commentReportStatus}
+            onChange={setCommentReportStatus}
+            label={s => t(`admin.avatarReports.status.${s}`)}
+            counts={commentReports?.counts}
+          />
+        )}
+      >
+        <Hint>{t('admin.commentReports.hint')}</Hint>
+        {!commentReports
+          ? loading
+          : (
+            <ul className={list}>
+              {commentReports.rows.length === 0 && <li className="px-4 py-3 text-sm text-white/45">{t('admin.reports.none')}</li>}
+              {commentReports.rows.map(r => <CommentReportRow key={r.id} report={r} busy={busy} onRemove={removeReportedComment} onReview={reviewCommentReport} />)}
+            </ul>
+          )}
+        {commentReports?.hasMore && <button type="button" disabled={busy} onClick={() => moreCommentReports(commentReports)} className={`${btn.quiet} mt-3`}>{t('admin.showMore')}</button>}
+      </Section>
+
+      <Section
+        title={t('admin.userReports.title')}
+        aside={(
+          <FilterButtons
+            options={['open', 'resolved', 'dismissed']}
+            value={userReportStatus}
+            onChange={setUserReportStatus}
+            label={s => t(`admin.reports.status.${s}`)}
+            counts={userReports?.counts}
+          />
+        )}
+      >
+        <Hint>{t('admin.userReports.hint')}</Hint>
+        {!userReports
+          ? loading
+          : (
+            <ul className={list}>
+              {userReports.rows.length === 0 && <li className="px-4 py-3 text-sm text-white/45">{t('admin.reports.none')}</li>}
+              {userReports.rows.map(r => <UserReportRow key={r.id} report={r} busy={busy} onReview={reviewUserReport} />)}
+            </ul>
+          )}
+        {userReports?.hasMore && <button type="button" disabled={busy} onClick={() => moreUserReports(userReports)} className={`${btn.quiet} mt-3`}>{t('admin.showMore')}</button>}
       </Section>
 
       <AdminAppSignups platform="android" count={waitingTesters} actions={actions} />

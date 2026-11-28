@@ -96,7 +96,10 @@ import { loadSaveRecordings, storeSaveRecordings, takeMoment } from "../logic/ta
 import { DEFAULT_DIFFICULTY, TOLERANCE, loadDifficulty, storeDifficulty, type Difficulty } from "../logic/difficulty";
 import { CAMERA_LATENCY_S, cameraAction, cameraEncoderSupported, createCameraFilm, type CameraFilm } from "../logic/cameraClip";
 import CameraButton, { CameraPreview } from "../components/CameraButton";
-import { exitFullscreen, toggleFullscreen } from "../logic/fullscreen";
+import { exitFullscreen, isFullscreen, toggleFullscreen } from "../logic/fullscreen";
+import WatchPage from "../components/WatchPage";
+import { onSongHold } from "../logic/songHold";
+import { watchLayoutNow, type WatchLayout } from "../logic/watchLayout";
 import { inTvApp, MEDIA_SEEK_STEP } from "../logic/tvApp";
 import { getReferrer, getArrival } from "../logic/referrer";
 import { platformHints } from "../logic/platformHints";
@@ -1510,6 +1513,28 @@ const PartyPage = () => {
     try { if (player.getPlayerState?.() === 1) player.pauseVideo?.(); else player.playVideo?.(); } catch { /* */ }
   }, []);
 
+  // A voice comment plays on this page (VoicePlayer, logic/songHold.ts): the
+  // song the host plays waits for it and goes on when it is over, as a pause
+  // and a play pressed here would (the party's pages follow). Not if the song
+  // stood still anyway, and not if someone started it again meanwhile. A
+  // joiner's or co-host's page leaves the party's song alone: it plays for
+  // the room, not for whoever listens to a comment on their phone.
+  const voiceHoldRef = useRef(false);
+  useEffect(() => onSongHold((hold) => {
+    if (!isHostRef.current) return;
+    const player = iframePlayerRef.current;
+    let state: number | undefined;
+    try { state = player?.getPlayerState?.(); } catch { /* a player being replaced */ }
+    if (hold) {
+      if (state !== 1 && state !== 3) return;
+      voiceHoldRef.current = true;
+      try { player?.pauseVideo?.(); } catch { /* */ }
+    } else if (voiceHoldRef.current) {
+      voiceHoldRef.current = false;
+      if (state === 2) { try { player?.playVideo?.(); } catch { /* */ } }
+    }
+  }), []);
+
   // The controls come and go like a video player's (useIdleControls): a move
   // of the mouse or a key brings them, a few quiet seconds take them away.
   // They stay while the song does not play (a paused video's do too), and
@@ -1652,6 +1677,7 @@ const PartyPage = () => {
     if (!isHost) {
       playerStateRef.current = state;
     }
+    if (state === 1) voiceHoldRef.current = false; // someone started the song themselves: a voice comment's end leaves it alone
     setVideoState(state);
     if (state === 1) showTitleCover();
     // The host's own player is the song's clock: no pitch detection or
@@ -3747,6 +3773,42 @@ const PartyPage = () => {
     queuePopout.container,
   ) : null;
 
+  // The watch page (components/WatchPage.tsx): the stage as a player on a streaming site's page, beside the queue
+  // and the songs to sing next where the screen has two columns' room, over them on a phone held upright
+  // (logic/watchLayout.ts; none in our apps or on a phone on its side). In fullscreen, or asked to fill the window
+  // (the stage controls' button), the stage is the whole page as ever
+  const [watchLayout, setWatchLayout] = useState<WatchLayout | null>(watchLayoutNow);
+  useEffect(() => {
+    // (not while someone types: an open keyboard changes the window, and must not take the comment box away)
+    const typing = () => document.activeElement instanceof HTMLElement && document.activeElement.matches('textarea, input');
+    const update = () => { if (!typing()) setWatchLayout(watchLayoutNow()); };
+    window.addEventListener('resize', update);
+    window.addEventListener('orientationchange', update);
+    document.addEventListener('focusout', update);
+    return () => {
+      window.removeEventListener('resize', update);
+      window.removeEventListener('orientationchange', update);
+      document.removeEventListener('focusout', update);
+    };
+  }, []);
+  const [stageFullscreen, setStageFullscreen] = useState(isFullscreen);
+  useEffect(() => {
+    const onChange = () => setStageFullscreen(isFullscreen());
+    document.addEventListener('fullscreenchange', onChange);
+    document.addEventListener('webkitfullscreenchange', onChange);
+    return () => {
+      document.removeEventListener('fullscreenchange', onChange);
+      document.removeEventListener('webkitfullscreenchange', onChange);
+    };
+  }, []);
+  // (the Fire TV app starts with the stage filling the screen, as a TV's player does; the button shows the page)
+  const [stageWide, setStageWide] = useState(inTvApp);
+  const toggleStageWide = useCallback(() => setStageWide(w => !w), []);
+  const watch = watchLayout != null;
+  const boxed = watch && !stageFullscreen && !stageWide;
+  // Beside the player (two columns): the queue is docked there, and the page's own bar has the way home
+  const docked = boxed && watchLayout === 'wide';
+
   // Refused a seat: the host closed the party to new people (the QR code card)
   if (refused) {
     return (
@@ -3831,15 +3893,59 @@ const PartyPage = () => {
     ...endLocals.filter(l => l.songId !== endNext?.songId),
   ].slice(0, 6) : null;
 
-  return (
+  // The party's queue with its songs to add: the drawer under the bar's pill, or docked beside the player
+  const queuePanel = (
+    <QueuePanel
+      queue={queue}
+      canManage={canControl}
+      currentUserName={currentUserName}
+      playerColors={playerColors}
+      playerAvatars={playerAvatars}
+      members={members}
+      partyId={partyId}
+      onAdd={handleQueueAdd}
+      onAddJob={handleQueueAddJob}
+      onRemove={handleQueueRemove}
+      onReorder={handleQueueReorder}
+      onAssign={handleQueueAssign}
+      hosts={queueHosts}
+      onSkip={canControl && wss ? handleSkipSong : undefined}
+      suggestFrom={partySuggestFrom}
+      suggestions={!docked}
+      played={playedSongs}
+      headerAction={popOutSupported ? (
+        <div className="flex flex-wrap items-center justify-end gap-1.5">
+          {savePlaylist}
+          <PopOutButton onClick={popOutQueue} />
+        </div>
+      ) : null}
+    />
+  );
+  const queueBlocked = queuePopout.blocked && (
+    <div role="alert" className="pop p-4 text-sm text-white/85">
+      <p>{t('queue.popOutBlocked')}</p>
+      <div className="mt-2 text-right">
+        <button
+          type="button"
+          onClick={queuePopoutCtl.dismissBlocked}
+          className="btn btn-sm btn-primary"
+        >
+          {t('volume.gotIt')}
+        </button>
+      </div>
+    </div>
+  );
+
+  const stage = (
     // Fixed to the screen, not 100dvh tall: in fullscreen Chrome on Android can
     // leave dvh at a windowed height (with or without its toolbar, depending on
     // whether the toolbar had scrolled away), while a fixed box is always the
-    // visible area
-    <div ref={idleRootRef} className="fixed inset-0 flex flex-col overflow-hidden">
+    // visible area. On the watch page (boxed) it fills the player's box instead,
+    // and does not clip: its menus are taller than a player and hang out of it
+    <div ref={idleRootRef} className={boxed ? "absolute inset-0 flex flex-col" : "fixed inset-0 flex flex-col overflow-hidden"}>
       {/* The blurred thumbnail is a full-screen layer; while the video plays,
-          the player (black bars included) covers all of it */}
-      <BackgroundImage videoId={videoId} hidden={showVideo && videoState === 1} />
+          the player (black bars included) covers all of it. (Boxed: it is the player's own backdrop, below) */}
+      <BackgroundImage videoId={videoId} hidden={boxed || (showVideo && videoState === 1)} />
 
       <PartyBar
         partyId={partyId}
@@ -3887,9 +3993,9 @@ const PartyPage = () => {
         onToggleVideo={isHost ? undefined : toggleVideo}
         videoHint={videoHint}
         onDismissVideoHint={dismissVideoHint}
-        queueOpen={queueOpen}
+        queueOpen={queueOpen && !docked}
         queuePoppedOut={queuePopout.open}
-        onToggleQueue={queuePopout.open ? queuePopoutCtl.focus : toggleQueue}
+        onToggleQueue={queuePopout.open ? queuePopoutCtl.focus : docked ? undefined : toggleQueue}
         queueCount={queue.length}
         song={songMeta && songMeta.songId === activeSongId ? songMeta : null}
         live={live}
@@ -3947,7 +4053,11 @@ const PartyPage = () => {
           its hover controls never appear. Clicking the free middle toggles
           playback; while the video is not playing a blurred, darkened overlay
           hides YouTube's own UI (title bar, controls, "more videos"). */}
-      <div className="absolute inset-0 z-0">
+      <div className={`absolute inset-0 z-0 ${docked ? 'overflow-hidden rounded-2xl' : boxed ? 'overflow-hidden' : ''}`}>
+        {/* The player's backdrop on the watch page: the blurred thumbnail, kept inside the box */}
+        {boxed && videoId && !(showVideo && videoState === 1) && (
+          <div aria-hidden="true" className="absolute -inset-[5%] bg-cover bg-center blur-[15px]" style={{ backgroundImage: `url(https://i.ytimg.com/vi/${videoId}/hqdefault.jpg)` }} />
+        )}
         {/* Upright screen: the player moves up with the highway (useVideoBesideHighway),
             and where it moved away, black like its bars, not the page's purple */}
         {showVideo && videoState === 1 && <div aria-hidden="true" className="absolute inset-0 hidden portrait:block bg-black" />}
@@ -4069,8 +4179,9 @@ const PartyPage = () => {
       <div ref={stageScrollRef} className={`ui-stage relative z-20 flex-1 min-h-0 flex flex-col lg:flex-row gap-4 px-4 pt-14 pb-[calc(3.75rem+env(safe-area-inset-bottom))] overflow-y-auto lg:overflow-hidden ${stalled === 'video' ? 'pointer-events-none' : ''}`}>
         {/* Centre: the note highway floats in the middle of the video, the
             lyrics sit at the bottom (the timeline under them, StageControls);
-            the free space around them pauses / resumes on click */}
-        <div className="flex-1 min-w-0 flex flex-col min-h-[60vh] lg:min-h-0">
+            the free space around them pauses / resumes on click. (Its least height goes by the player's box on the
+            watch page, --stage-h: by the screen's it would push the lyrics out of a phone's player) */}
+        <div className="flex-1 min-w-0 flex flex-col min-h-[calc(var(--stage-h,100vh)*0.6)] lg:min-h-0">
           <button
             ref={stageTopRef}
             type="button"
@@ -4225,6 +4336,8 @@ const PartyPage = () => {
         label={t('party.timeline')}
         playing={songPlaying}
         onTogglePlay={canControl ? togglePlayback : undefined}
+        wide={stageWide}
+        onToggleWide={watch ? toggleStageWide : undefined}
       />
 
       {/* The focused highway's sign, at the screen's middle (stageSign) */}
@@ -4233,48 +4346,10 @@ const PartyPage = () => {
       {/* Queue + similar songs: a drawer under the top-right pill (unless
           the queue has a window of its own); from sm up beside the QR card
           (PartyBar: the code, its tile's and card's padding, the gap) */}
-      {queueOpen && !queuePopout.open && (
-        <div ref={queueDrawerRef} className="absolute top-[4.25rem] left-3 right-3 sm:left-auto sm:right-[calc(var(--party-qr)+3.25rem+2px)] bottom-4 z-40 sm:w-[22rem] overflow-y-auto overscroll-contain space-y-3">
-          <QueuePanel
-            queue={queue}
-            canManage={canControl}
-            currentUserName={currentUserName}
-            playerColors={playerColors}
-            playerAvatars={playerAvatars}
-            members={members}
-            partyId={partyId}
-            onAdd={handleQueueAdd}
-            onAddJob={handleQueueAddJob}
-            onRemove={handleQueueRemove}
-            onReorder={handleQueueReorder}
-            onAssign={handleQueueAssign}
-            hosts={queueHosts}
-            onSkip={canControl && wss ? handleSkipSong : undefined}
-            suggestFrom={partySuggestFrom}
-            played={playedSongs}
-            headerAction={popOutSupported ? (
-              <div className="flex flex-wrap items-center justify-end gap-1.5">
-                {savePlaylist}
-                <PopOutButton onClick={popOutQueue} />
-              </div>
-            ) : null}
-          />
-
-          {queuePopout.blocked && (
-            <div role="alert" className="pop p-4 text-sm text-white/85">
-              <p>{t('queue.popOutBlocked')}</p>
-              <div className="mt-2 text-right">
-                <button
-                  type="button"
-                  onClick={queuePopoutCtl.dismissBlocked}
-                  className="btn btn-sm btn-primary"
-                >
-                  {t('volume.gotIt')}
-                </button>
-              </div>
-            </div>
-          )}
-
+      {queueOpen && !queuePopout.open && !docked && (
+        <div ref={queueDrawerRef} className={`${boxed ? 'fixed' : 'absolute'} top-[4.25rem] left-3 right-3 sm:left-auto sm:right-[calc(var(--party-qr)+3.25rem+2px)] bottom-4 z-40 sm:w-[22rem] overflow-y-auto overscroll-contain space-y-3`}>
+          {queuePanel}
+          {queueBlocked}
         </div>
       )}
       {queueWindow}
@@ -4284,9 +4359,9 @@ const PartyPage = () => {
         // Centred; when the scores are taller than the screen (phones in
         // landscape) they scroll, and the buttons and the countdown under
         // them stay in view
-        <div className="fixed inset-0 z-50 bg-[rgba(20,15,44,0.88)] backdrop-blur-md">
-          {/* SingSpree: back to the menu (a host keeps the party, a joiner leaves it) */}
-          <Link to="/" onClick={handleGoToMenu} className="capsule fixed top-2.5 left-2.5 sm:top-3 sm:left-4 z-10 px-3 no-underline">
+        <div className={`${docked ? 'absolute rounded-2xl overflow-hidden' : 'fixed'} inset-0 z-50 bg-[rgba(20,15,44,0.88)] backdrop-blur-md`}>
+          {/* SingSpree: back to the menu (a host keeps the party, a joiner leaves it). The watch page has its own in its top bar */}
+          <Link to="/" onClick={handleGoToMenu} className={`capsule fixed top-2.5 left-2.5 sm:top-3 sm:left-4 z-10 px-3 no-underline ${docked ? 'hidden' : ''}`}>
             <Wordmark height={28} />
           </Link>
           {/* The card after a few songs sits under all this below lg: the scores make room for it (useCardRoom), so it covers no button */}
@@ -4582,6 +4657,32 @@ const PartyPage = () => {
 
       {tourStep && <PartyTour steps={tourSteps} index={tour.index} onIndexChange={tour.setIndex} onEnd={tour.end} songHeld={tourHeld} />}
     </div>
+  );
+
+  // The stage alone, or on the watch page: always through WatchPage, so the stage keeps its place in the tree
+  // (and the video goes on) when the layout changes
+  return (
+    <WatchPage
+      layout={watchLayout}
+      boxed={boxed}
+      stage={stage}
+      songId={activeSongId}
+      song={songMeta && songMeta.songId === activeSongId ? songMeta : null}
+      queue={queuePopout.open ? (
+        <button type="button" onClick={queuePopoutCtl.focus} className="pop w-full p-4 text-left text-sm text-white/75 hover:text-white cursor-pointer">
+          {t('queue.poppedOut')}
+        </button>
+      ) : (
+        <div className="space-y-3">
+          {docked && queuePanel}
+          {queueBlocked}
+        </div>
+      )}
+      suggestFrom={partySuggestFrom}
+      queuedIds={queue.flatMap(e => (e?.songId ? [e.songId] : []))}
+      onAdd={handleQueueAdd}
+      onHome={handleGoToMenu}
+    />
   );
 };
 

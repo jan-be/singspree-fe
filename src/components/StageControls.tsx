@@ -8,6 +8,9 @@ export interface StageControlsProps extends Omit<SongTimelineProps, 'timeRef' | 
   playing: boolean;
   /** play / pause: the host, or a co-host through the host's page (joiners get no button) */
   onTogglePlay?: () => void;
+  /** the watch page: whether the stage fills the window, and the button that switches (none: no button) */
+  wide?: boolean;
+  onToggleWide?: () => void;
 }
 
 /**
@@ -17,7 +20,7 @@ export interface StageControlsProps extends Omit<SongTimelineProps, 'timeRef' | 
  * (useIdleControls) the buttons fade away and the bar, as wide as before,
  * gets slim and moves to the very bottom (index.css, `.ui-bar`).
  */
-const StageControls = ({ playing, onTogglePlay, ...timeline }: StageControlsProps) => {
+const StageControls = ({ playing, onTogglePlay, wide = false, onToggleWide, ...timeline }: StageControlsProps) => {
   const { t } = useTranslation();
   const timeRef = useRef<HTMLSpanElement>(null);
 
@@ -68,6 +71,23 @@ const StageControls = ({ playing, onTogglePlay, ...timeline }: StageControlsProp
           {/* "1:05 / 3:20", written by the timeline as the song moves (or a drag) */}
           <span ref={timeRef} className={`${onTogglePlay ? 'pl-1' : 'pl-1.5'} text-[13px] font-medium tabular-nums text-white/85 whitespace-nowrap`} />
           <span className="flex-1" />
+          {/* The watch page (WatchPage): the stage as wide as the window, or back in its place on the page.
+              Not in fullscreen, which is the whole screen either way */}
+          {onToggleWide && !inFullscreen && (
+            <button
+              type="button"
+              onClick={onToggleWide}
+              title={wide ? t('watch.unwide') : t('watch.wide')}
+              aria-label={wide ? t('watch.unwide') : t('watch.wide')}
+              aria-pressed={wide}
+              data-stage-wide=""
+              className="btn-icon aria-pressed:bg-transparent"
+            >
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
+                {wide ? <><rect x="3" y="5" width="18" height="14" rx="2" /><rect x="6" y="8" width="8" height="6" rx="1" fill="currentColor" stroke="none" /></> : <rect x="2.5" y="6.5" width="19" height="11" rx="2" />}
+              </svg>
+            </button>
+          )}
           {supported && (
             <button
               type="button"

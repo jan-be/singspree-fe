@@ -13,15 +13,15 @@ export interface NotificationsContextValue extends Notifications {
   markSeen: (data: Notifications) => Promise<void>;
 }
 
-const EMPTY: Notifications = { friendRequests: [], achievements: [], unseen: 0 };
+const EMPTY: Notifications = { friendRequests: [], achievements: [], replies: [], unseen: 0 };
 
 const NotificationsContext = createContext<NotificationsContextValue>({
   ...EMPTY, requestsKey: '', refresh: async () => null, markSeen: async () => {},
 });
 
 /**
- * The signed-in user's notifications: the pending friend requests to them
- * and the achievements they recently earned, each newest first, and how many
+ * The signed-in user's notifications: the pending friend requests to them,
+ * the achievements they recently earned and the answers to their comments, each newest first, and how many
  * arrived since they last opened the bell (NotificationBell, which also keeps
  * this fresh while it is on screen). The friends list on the profile page
  * refreshes it after a change and reloads itself when the requests change

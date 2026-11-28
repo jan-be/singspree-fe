@@ -1,20 +1,16 @@
-import React, { useState, useEffect, useRef, useMemo, Suspense } from "react";
+import React, { useState, useEffect, useRef, useMemo } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useSongNames } from "../logic/useSongNames";
 import JoinPartyButton from "../components/JoinPartyButton";
-import PlaylistsButton from "../components/PlaylistsButton";
 import SearchBar from "../components/SearchBar";
 import PartyRecap from "../components/PartyRecap";
-import LanguageSwitcher from "../components/LanguageSwitcher";
-import SocialLinks from "../components/SocialLinks";
-import { CupIcon, SUPPORT_URL } from "../components/SupportLink";
 import { DuetIcon } from "../components/Icons";
-import SongFilterBar from "../components/SongFilterBar";
+import FiltersButton from "../components/FiltersButton";
+import StreamShell from "../components/StreamShell";
+import StreamChips from "../components/StreamChips";
 import { readFilters, writeFilters, filtersToQuery, hasTagFilters, listContext, type BrowseSong, type ListContext, type SongFilters } from "../logic/songFilters";
 import { useSongPages } from "../logic/useSongPages";
-import WrapperPage from "./WrapperPage";
-import Wordmark from "../components/Wordmark";
 import { apiUrl } from "../GlobalConsts";
 import { loadPartySession, clearPartySession } from "../logic/partySession";
 import { useAuth } from "../logic/AuthContext";
@@ -23,7 +19,6 @@ import AiBadge from "../components/AiBadge";
 import { trackPick, currentSearch, endSearch } from "../logic/track";
 import { probeYouTube, inMainlandChinaTimeZone } from "../logic/youtubeReachable";
 import { useChartOffer } from "../logic/useChartOffer";
-import { inOurApp } from "../logic/androidApp";
 import { ChartHint } from "../components/ChartOfferCard";
 import SingAgainCard from "../components/SingAgainCard";
 import AfterSongsPrompt from "../components/AfterSongsPrompt";
@@ -32,66 +27,6 @@ import SeasonRow from "../components/SeasonRow";
 import { useSeason } from "../seasons/seasons";
 import type { SearchBarHandle } from "../components/SearchBar";
 import type { PartyRecapInfo } from "../components/PartyRecap";
-
-// ── HeroWall ───────────────────────────────────────────────────────────
-// The wall the neon sign hangs on, as in the app icon: brick courses across
-// the width, up to a full HD screen's (wider ones keep the wall around the
-// sign, not bricks out to their far edges), lit by the sign itself (pink from
-// the S, cyan from "Spree") and fading into the page at the edges, the sides
-// to nothing. Static SVG, painted once (no blur, no animation, no CSS mask).
-// The light's colours are index.css's --wall-*, which a season changes; its
-// decorations hang in front of the bricks.
-const HeroWall = ({ decor: Decor }: { decor?: React.ComponentType }) => (
-  <div className="absolute -top-10 bottom-0 left-1/2 -translate-x-1/2 w-screen max-w-[1920px] -z-10 pointer-events-none" aria-hidden="true">
-  <svg
-    className="block w-full h-full"
-    aria-hidden="true"
-    focusable="false"
-  >
-    <defs>
-      <radialGradient id="hero-wall-base" cx="50%" cy="32%" r="64%">
-        <stop offset="0" style={{ stopColor: 'var(--wall-base)' }} stopOpacity="0.95" />
-        <stop offset="0.55" style={{ stopColor: 'var(--wall-mid)' }} stopOpacity="0.6" />
-        <stop offset="1" style={{ stopColor: 'var(--wall-edge)' }} stopOpacity="0" />
-      </radialGradient>
-      <radialGradient id="hero-wall-pink" cx="37%" cy="30%" r="36%">
-        <stop offset="0" style={{ stopColor: 'var(--wall-left)' }} stopOpacity="0.42" />
-        <stop offset="1" style={{ stopColor: 'var(--wall-left)' }} stopOpacity="0" />
-      </radialGradient>
-      <radialGradient id="hero-wall-cyan" cx="64%" cy="30%" r="36%">
-        <stop offset="0" style={{ stopColor: 'var(--wall-right)', stopOpacity: 'var(--wall-right-strength)' }} />
-        <stop offset="1" style={{ stopColor: 'var(--wall-right)' }} stopOpacity="0" />
-      </radialGradient>
-      <radialGradient id="hero-wall-fade" cx="50%" cy="36%" r="64%">
-        <stop offset="0" stopColor="#fff" />
-        <stop offset="0.55" stopColor="#fff" stopOpacity="0.7" />
-        <stop offset="1" stopColor="#fff" stopOpacity="0" />
-      </radialGradient>
-      <linearGradient id="hero-wall-sides">
-        <stop offset="0" stopColor="#000" />
-        <stop offset="0.14" stopColor="#000" stopOpacity="0" />
-        <stop offset="0.86" stopColor="#000" stopOpacity="0" />
-        <stop offset="1" stopColor="#000" />
-      </linearGradient>
-      <mask id="hero-wall-mask">
-        <rect width="100%" height="100%" fill="url(#hero-wall-fade)" />
-        <rect width="100%" height="100%" fill="url(#hero-wall-sides)" />
-      </mask>
-      <pattern id="hero-wall-bricks" width="88" height="44" patternUnits="userSpaceOnUse" x="50%">
-        <path d="M0 1H88M0 23H88M22 1V23M66 23V45" stroke="#0d0a24" strokeWidth="2.5" strokeOpacity="0.75" fill="none" />
-      </pattern>
-    </defs>
-    <g mask="url(#hero-wall-mask)">
-      <rect width="100%" height="100%" fill="url(#hero-wall-base)" />
-      <rect width="100%" height="100%" fill="url(#hero-wall-pink)" />
-      <rect width="100%" height="100%" fill="url(#hero-wall-cyan)" />
-      <rect width="100%" height="100%" fill="url(#hero-wall-bricks)" />
-    </g>
-  </svg>
-  {/* (a season's decorations load on their own, after the page: nothing in their place until then) */}
-  {Decor && <div className="absolute inset-0 overflow-hidden"><Suspense fallback={null}><Decor /></Suspense></div>}
-  </div>
-);
 
 // ── SongCard ───────────────────────────────────────────────────────────
 const SongCard = ({ song, position, context }: { song: BrowseSong; position: number; context: ListContext }) => {
@@ -153,7 +88,8 @@ const SongCard = ({ song, position, context }: { song: BrowseSong; position: num
 };
 
 // One column on phones, two on tablets, three on desktop
-const GRID = 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-5 gap-y-6 sm:gap-y-8';
+// The window's whole width beside the rail: a fourth column where there is room
+const GRID = 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-x-4 gap-y-6 sm:gap-y-7';
 
 const SongCardSkeleton = () => (
   <div aria-hidden="true">
@@ -214,9 +150,6 @@ const InfiniteScrollGrid = ({ query, emptyMessage, hint = null }: { query: strin
 const EntryPage = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  // Our apps have no footer: a TV remote's arrows never got past the endless
-  // songs to it, and an app keeps such links in a menu (AppMenu, in the top bar)
-  const [inApp] = useState(inOurApp);
   // A joiner who comes back to the menu has left the party: choosing a song
   // here starts their own. A host keeps the party (the joiners wait), sees it
   // here with the code and who is connected, and just picks the next song.
@@ -281,17 +214,6 @@ const EntryPage = () => {
     ? <ChartHint query={filters.q} offerKind={offerKind} onMake={(videoId, title) => searchBarRef.current?.makeChart(videoId, title)} />
     : null;
 
-  // The search band is pinned once the spot it started in has scrolled away
-  const pinSentinelRef = useRef<HTMLDivElement>(null);
-  const [pinned, setPinned] = useState(false);
-  useEffect(() => {
-    const el = pinSentinelRef.current;
-    if (!el || typeof IntersectionObserver === 'undefined') return;
-    const obs = new IntersectionObserver(([entry]) => setPinned(!entry.isIntersecting && entry.boundingClientRect.top < 0));
-    obs.observe(el);
-    return () => obs.disconnect();
-  }, []);
-
   // Mainland China blocks YouTube, so no song would start there: visitors on
   // its clock are told before they pick one (if YouTube is out of reach)
   const [youtubeBlocked, setYoutubeBlocked] = useState(false);
@@ -302,24 +224,9 @@ const EntryPage = () => {
     return () => { gone = true; };
   }, []);
 
-  return (
+  // What the party page sent along, and what goes on meanwhile: over the songs
+  const notices = (
     <>
-    {/* (Join Party takes the bar's free room and keeps right in it: Playlists goes after it, to stay beside it) */}
-    <WrapperPage hideFooter navActions={<><JoinPartyButton /><PlaylistsButton /></>}>
-
-      {/* Hero: the neon sign on its brick wall, like the icon */}
-      <div className="text-center pt-10 pb-12 sm:pt-14 sm:pb-16 relative isolate">
-        <HeroWall decor={season?.Decor} />
-
-        <div className="relative flex items-center justify-center mb-6">
-          <h1 className="m-0 leading-none">
-            <Wordmark height={104} className="max-w-full h-auto md:h-[140px] md:w-auto" />
-          </h1>
-        </div>
-        <p className="text-[1.3rem] sm:text-2xl leading-snug font-medium tracking-[-0.015em] text-white/90 max-w-xl mx-auto text-balance relative">
-          {t('hero.tagline')}
-        </p>
-
         {/* The host's party is still on while they pick the next song — worth
             mentioning only while somebody is actually in it */}
         {hostParty && (hostParty.connected ?? 0) >= 1 && ( // (not counted yet: none)
@@ -360,68 +267,49 @@ const EntryPage = () => {
             {t('party.youtubeBlocked')}
           </div>
         )}
-      </div>
+    </>
+  );
 
-      {/* Search and filters stay at the top while the grid scrolls under them.
-          A band across the whole width, tinted only once it is pinned (the
-          sentinel above it has left the screen). */}
-      <div ref={pinSentinelRef} aria-hidden="true" />
-      <div className={`sticky top-0 z-30 mx-[calc(50%-50vw)] px-[calc(50vw-50%)] pt-3 pb-3 mb-4 transition-[background-color,border-color,box-shadow] duration-200 border-b ${
-        pinned ? "bg-ink/85 backdrop-blur-md border-white/[0.08] shadow-[0_12px_30px_-18px_rgba(0,0,0,0.8)]" : "border-transparent"
-      }`}>
-      {/* Search — drives the grid below via the q filter */}
-      <div className="mb-3 sm:mb-4">
-        <SearchBar ref={searchBarRef} value={filters.q ?? ''} onChange={(q) => updateFilters({ q: q || null })} onLinkActive={setLinkActive} />
-      </div>
+  // Search — drives the grid below via the q filter
+  const searchBox = (
+    <SearchBar ref={searchBarRef} size="compact" canListen value={filters.q ?? ''} onChange={(q) => updateFilters({ q: q || null })} onLinkActive={setLinkActive} />
+  );
 
-      {/* Filter pills (combinable tags) + sort (SongFilterBar: the same in the queue and a playlist) */}
-      <SongFilterBar filters={filters} onChange={updateFilters} />
-      </div>
-
-      {/* Song grid — search results or the browse list, same component */}
-      <section className="mb-6 pb-12">
-        {/* The season's songs first, then what goes with the songs this browser or account sang, on the plain grid only */}
-        {!filters.q && !hasFilters && season && <SeasonRow key={season.id} season={season} />}
-        {!filters.q && !hasFilters && <ForYouRow />}
-        <InfiniteScrollGrid
-          query={query}
-          emptyMessage={filters.q ? t('search.noResults', { query: filters.q }) : undefined}
-          hint={chartHint}
-        />
-      </section>
-
-    </WrapperPage>
-
-    {/* "How do you like SingSpree?", on Android the app's test for now, for someone who has sung a few songs (logic/songPrompt.ts) */}
-    <AfterSongsPrompt where="home" />
-
-    {/* Fixed footer: compliance links, SingSpree elsewhere, the language switcher. From sm on, in one line where it
-        fits (a phone-sized screen has it in the side menu: SideMenu) */}
-    {!inApp && <div data-out="home-bar" className="hidden sm:block fixed bottom-0 left-0 right-0 z-40 bg-ink/80 backdrop-blur-md border-t border-white/[0.06]">
-      <div className="flex flex-wrap justify-center items-center gap-x-4 sm:gap-x-6 gap-y-0 px-4 py-1 text-xs sm:text-[13px]">
-        <div className="flex items-center gap-4 sm:gap-6">
-          <Link to="/privacy-policy" className="text-white/45 hover:text-white transition-colors">
-            {t('footer.privacyPolicy')}
-          </Link>
-          <Link to="/tos" className="text-white/45 hover:text-white transition-colors">
-            {t('footer.termsOfService')}
-          </Link>
-          <Link to="/contact" className="text-white/45 hover:text-white transition-colors">
-            {t('footer.contact')}
-          </Link>
-          {/* (the bar is not in our apps, as SupportLink wants) */}
-          <a href={SUPPORT_URL} target="_blank" rel="noopener" className="inline-flex items-center gap-1.5 text-white/45 hover:text-white transition-colors no-underline">
-            <CupIcon className="w-3.5 h-3.5" />
-            {t('footer.support')}
-          </a>
+  // A streaming site's page (StreamShell): the search in the top bar, a rail down the left with the lists,
+  // Playlists and what a footer holds, and one line of pills over a grid as wide as the window
+  return (
+    <>
+      <StreamShell
+        filters={filters}
+        onChange={updateFilters}
+        actions={<JoinPartyButton />}
+        search={(
+          <div className="flex items-start gap-2">
+            <div className="flex-1 min-w-0">{searchBox}</div>
+            <FiltersButton filters={filters} onChange={updateFilters} />
+          </div>
+        )}
+      >
+        <div className="text-center">{notices}</div>
+        {/* (pinned under the bar from sm on: a phone's bar is two lines tall, and its screen short) */}
+        <div className="sm:sticky sm:top-14 z-30 -mx-4 px-4 sm:-mx-6 sm:px-6 py-3 mb-3 bg-ink/90 backdrop-blur-md">
+          <StreamChips filters={filters} onChange={updateFilters} />
         </div>
-        <div className="flex items-center gap-3 sm:gap-4">
-          <SocialLinks size={15} />
-          <span className="w-px h-3.5 bg-white/15" aria-hidden="true" />
-          <LanguageSwitcher />
-        </div>
-      </div>
-    </div>}
+        {/* Song grid — search results or the browse list, same component. The season's songs first, then what goes
+            with the songs this browser or account sang, on the plain grid only */}
+        <section>
+          {!filters.q && !hasFilters && season && <SeasonRow key={season.id} season={season} />}
+          {!filters.q && !hasFilters && <ForYouRow />}
+          <InfiniteScrollGrid
+            query={query}
+            emptyMessage={filters.q ? t('search.noResults', { query: filters.q }) : undefined}
+            hint={chartHint}
+          />
+        </section>
+      </StreamShell>
+
+      {/* "How do you like SingSpree?", on Android the app's test for now, for someone who has sung a few songs (logic/songPrompt.ts) */}
+      <AfterSongsPrompt where="home" />
     </>
   );
 };

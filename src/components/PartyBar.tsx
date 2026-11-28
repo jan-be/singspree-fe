@@ -185,7 +185,7 @@ const PartyBar = ({ partyId, songId, gapData, onGoToMenu, onEndParty, onLeavePar
             lies the highway) beside it, in the room the right side leaves (flex-1 from 0) but never under
             7rem: there an "Up next" in the queue pill gives way first */}
         <div className="relative flex-none short:flex-1 flex items-center gap-3">
-        <Link to="/" onClick={() => onGoToMenu?.()} className="pointer-events-auto block no-underline flex-shrink-0 rounded-[22%] sm:rounded-full">
+        <Link to="/" onClick={() => onGoToMenu?.()} data-stage-home="" className="pointer-events-auto block no-underline flex-shrink-0 rounded-[22%] sm:rounded-full">
           {/* Phones: the icon tile on its own, as tall as the capsule */}
           <AppIcon width="46" height="46" className="sm:hidden block" />
           {/* No negative margin: the capsule must hold the mic above and the g below */}

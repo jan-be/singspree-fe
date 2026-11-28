@@ -19,7 +19,7 @@ const PrivacyPolicyContent = () => (
     <div className="max-w-[65ch] text-[15px] sm:text-base leading-[1.7] text-white/75 space-y-9">
       <header className="space-y-2">
         <h1 className="text-3xl sm:text-4xl font-semibold tracking-[-0.025em] leading-tight text-white">Privacy Policy</h1>
-        <p className="text-sm text-white/40">Last updated: 23 November 2026</p>
+        <p className="text-sm text-white/40">Last updated: 28 November 2026</p>
       </header>
 
       <section className="space-y-3">
@@ -34,6 +34,7 @@ const PrivacyPolicyContent = () => (
         <ul className={list}>
           <li>You can sing without an account.</li>
           <li>We keep what you sing: a score and pitch data for every song, and a recording unless you turn &ldquo;Save recordings&rdquo; off.</li>
+          <li>Comments and voice comments you post on a song are public, under your display name.</li>
           <li>There are no ads and no third-party analytics, and we don&apos;t sell your data.</li>
           <li>You can see, change or delete what&apos;s in your account, and ask us about anything else.</li>
         </ul>
@@ -48,17 +49,21 @@ const PrivacyPolicyContent = () => (
         <p>While &ldquo;Save recordings&rdquo; is on, the sound from your microphone during each song is uploaded too. It&apos;s on unless you turn it off in the microphone panel. A recording can include the music and people nearby. You can listen to your recordings on your profile, share them and delete them.</p>
         <p>We use both to check and improve our pitch detection and scoring.</p>
         <p><strong className={strong}>Your voice on the speakers.</strong> If you turn on &ldquo;My voice on the speakers&rdquo;, your microphone goes live to the host&apos;s screen, directly or through Cloudflare. That sound isn&apos;t stored. Your device and the host&apos;s screen can see each other&apos;s IP address.</p>
+        <p><strong className={strong}>Votes and comments.</strong> If you vote a song or a comment up or down, we keep that with your account. Others see only how many votes up a song or a comment has, not whose they are. How many votes down there are isn&apos;t shown to anyone.</p>
+        <p>A comment you post on a song, or a reply to one, is public: anyone who opens that song sees it with your display name and picture, signed in or not. A voice comment is a recording of up to 30 seconds that you make for it. Your microphone is on only while you record. We convert the recording on our server and keep it with the comment, and anyone can play it. Like any recording, it can include the music and people nearby. When someone replies to a comment of yours, you find that in your notifications for 30 days.</p>
+        <p>You can delete your comments, with their recordings, on the song&apos;s page at any time. We remove comments that break our <a href="/tos" className={link}>Terms of Service</a>. Anyone can report a comment, a profile picture or a person to us. A report on a comment keeps the comment&apos;s words as they were, so we can still see what was reported after it&apos;s gone. A report on a person says whether it&apos;s about their name or their behavior, and keeps the name they had then.</p>
+        <p><strong className={strong}>Blocking.</strong> You can block someone from the menu next to their comment or on their profile. You then don&apos;t see their comments, and their friend requests don&apos;t reach you. We don&apos;t tell them. With an account, we keep the list of people you blocked with it, so it holds on every device. Without one, the list stays in your browser. You can undo a block under a song&apos;s comments or in your settings.</p>
         <p><strong className={strong}>Things you choose to use.</strong> Share videos are made on our server from your recording and score card. Share links carry a code that lets us count how many people they bring in. Camera footage stays in your browser unless you put it in a share video, and it isn&apos;t kept on our server after that. Song recognition listens for at most 12 seconds and stores no sound. If you ask for an AI chart, we store who asked and which video it was for.</p>
         <p><strong className={strong}>How the site is used.</strong> Which songs are played, what&apos;s searched for, how songs were chosen, which links to other sites are clicked, where visitors came from and roughly which country they&apos;re in. Some of this is linked to your account or browser id. We keep your IP address and browser details with these records, and our web server logs requests.</p>
         <p><strong className={strong}>What you send us.</strong> Feedback and reports, with the name you used, your IP address and browser details. If you sign up to test an app or hear about one, your e-mail address.</p>
-        <p><strong className={strong}>In your browser.</strong> Your language, settings and recent parties stay on your device.</p>
+        <p><strong className={strong}>In your browser.</strong> Your language, settings and recent parties stay on your device. So does the list of people you blocked while not signed in.</p>
       </section>
 
       <section className="space-y-3">
         <h2 className={heading}>Why we use it</h2>
         <ul className={list}>
-          <li><strong className={strong}>To give you what you ask for</strong> (Art. 6(1)(b) GDPR): accounts, parties, scores, recordings and sharing.</li>
-          <li><strong className={strong}>Our legitimate interests</strong> (Art. 6(1)(f) GDPR): keeping the site running and safe, stopping abuse, seeing how it&apos;s used, and improving scoring.</li>
+          <li><strong className={strong}>To give you what you ask for</strong> (Art. 6(1)(b) GDPR): accounts, parties, scores, recordings, votes, comments, blocking and sharing.</li>
+          <li><strong className={strong}>Our legitimate interests</strong> (Art. 6(1)(f) GDPR): keeping the site running and safe, stopping abuse, handling reports, seeing how it&apos;s used, and improving scoring.</li>
           <li><strong className={strong}>Your consent</strong> (Art. 6(1)(a) GDPR): optional things you turn on yourself, such as the camera, Google sign-in and app sign-up lists. You can withdraw it at any time.</li>
         </ul>
       </section>
@@ -67,6 +72,7 @@ const PrivacyPolicyContent = () => (
         <h2 className={heading}>Who else gets data</h2>
         <ul className={list}>
           <li><strong className={strong}>Other people in your party</strong> see your display name, picture and score.</li>
+          <li><strong className={strong}>Everyone who opens a song</strong> sees the comments on it and can play its voice comments, with their writers&apos; display names and pictures.</li>
           <li><strong className={strong}>Amazon Web Services</strong> runs our servers in the USA and Singapore.</li>
           <li><strong className={strong}>Cloudflare</strong> delivers and protects all traffic, sees your IP address and can relay voices.</li>
           <li>
@@ -81,7 +87,7 @@ const PrivacyPolicyContent = () => (
 
       <section className="space-y-3">
         <h2 className={heading}>Where your data is stored</h2>
-        <p>Our servers are in Germany, the USA and Singapore, so the site is quick wherever you are and keeps running if one server fails. Your data is kept on all three, except recordings and share videos, which stay in Germany.</p>
+        <p>Our servers are in Germany, the USA and Singapore, so the site is quick wherever you are and keeps running if one server fails. Your data is kept on all three, except the recordings of your singing and share videos, which stay in Germany. Comments and voice comments are kept on all three.</p>
         <p>Some of the companies above are outside the EU too, mainly in the USA. In the USA your data is protected by the EU&ndash;US Data Privacy Framework or the EU&apos;s standard contractual clauses, and in Singapore by those clauses. You can ask us for a copy.</p>
       </section>
 
@@ -94,6 +100,9 @@ const PrivacyPolicyContent = () => (
         <h2 className={heading}>How long we keep it</h2>
         <ul className={list}>
           <li><strong className={strong}>Your account, scores, pitch data and recordings:</strong> until you delete them or your account. When you delete your account it&apos;s hidden from everyone at once, and you can sign in within 14 days to keep it. After that, everything we hold about you is deleted, including what you did as a guest in a browser you signed in on.</li>
+          <li><strong className={strong}>Votes, comments, replies and voice comments:</strong> until you take them back or delete them, or delete your account, or we remove a comment. A deleted comment&apos;s recording, its replies and the votes on it are deleted with it.</li>
+          <li><strong className={strong}>Blocks:</strong> until you undo them or delete your account. A block also ends when the blocked person&apos;s account is deleted.</li>
+          <li><strong className={strong}>Reports:</strong> a report about you, your comment or your picture is deleted with your account. One you made stays, without your name, once your account is gone.</li>
           <li><strong className={strong}>A guest&apos;s recordings:</strong> 30 days, unless you sign in on that browser first.</li>
           <li><strong className={strong}>A guest&apos;s scores:</strong> under the browser id, so a later account can take them over.</li>
           <li><strong className={strong}>Mixed recordings and share videos:</strong> until they haven&apos;t been used for 7 days, or the recording is deleted.</li>

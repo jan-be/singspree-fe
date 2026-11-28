@@ -205,10 +205,32 @@ export interface FriendsData {
   outgoing: FriendRequest[];
 }
 
-/** GET /notifications: the pending requests to you and the achievements you recently earned, each newest first */
+/** An answer to a comment of yours (backend songSocial.ts repliesTo): who, on which song, how it starts */
+export interface ReplyNotice {
+  /** the answer, and the comment of the song it stands under */
+  id: string;
+  threadId: string;
+  songId: string;
+  title: string | null;
+  artist: string | null;
+  username: string;
+  avatar: string | null;
+  /** the start of the words; '' for a recording without any */
+  text: string;
+  voice: boolean;
+  createdAt: string;
+  isNew: boolean;
+}
+
+/**
+ * GET /notifications: the pending requests to you, the achievements you recently earned and the answers to your
+ * comments, each newest first
+ */
 export interface Notifications {
   friendRequests: (FriendRequest & { isNew: boolean })[];
   achievements: { key: string; unlockedAt: string; isNew: boolean }[];
+  /** (none from a backend older than answers) */
+  replies?: ReplyNotice[];
   /** how many arrived since you last looked */
   unseen: number;
 }
@@ -320,6 +342,10 @@ export interface AdminOverview {
   vocalsDownWeek?: number;
   reportsOpen: number;
   avatarReportsOpen: number;
+  /** (none from a backend older than comments) */
+  commentReportsOpen?: number;
+  /** (none from a backend older than reports of people) */
+  userReportsOpen?: number;
   androidTestersWaiting: number;
   /** addresses left on the /ios page */
   iosSignups: number;
@@ -707,6 +733,53 @@ export interface AdminAvatarReport {
   stillCurrent: boolean;
 }
 
+export type CommentReportStatus = 'open' | 'removed' | 'dismissed';
+
+/** A reported comment (backend commentReports.ts): the words as reported, and its recording while it is there */
+export interface AdminCommentReport {
+  id: string;
+  commentId: string;
+  songId: string;
+  title: string | null;
+  artist: string | null;
+  videoId: string | null;
+  userId: number;
+  username: string;
+  avatar: string | null;
+  text: string;
+  voice: { url: string; seconds: number; peaks: number[] } | null;
+  hadVoice: boolean;
+  stillThere: boolean;
+  reporterId: number | null;
+  reporter: string | null;
+  status: CommentReportStatus;
+  reviewedBy: string | null;
+  reviewedAt: string | null;
+  createdAt: string;
+  openForComment: number;
+}
+
+export type UserReportStatus = 'open' | 'resolved' | 'dismissed';
+/** What a report of a person is about (backend userReports.ts) */
+export type PersonReportReason = 'name' | 'behaviour';
+
+/** A reported person (backend userReports.ts): who, what it is about, and their name when it was sent */
+export interface AdminUserReport {
+  id: string;
+  userId: number;
+  username: string;
+  avatar: string | null;
+  reportedAs: string;
+  reason: PersonReportReason;
+  reporterId: number | null;
+  reporter: string | null;
+  status: UserReportStatus;
+  reviewedBy: string | null;
+  reviewedAt: string | null;
+  createdAt: string;
+  openForUser: number;
+}
+
 /** A list of reports with the count per status */
 export type ReportsPage<R, S extends string> = Paged<R> & { counts: Record<S, number> };
 
@@ -930,6 +1003,14 @@ export function reportAvatar(path: string, where: AvatarReportWhere = {}) {
   return post<{ already: boolean }>(`/users/${pic.userId}/avatar/reports`, { v: pic.version, guestId: getGuestId(), ...where });
 }
 
+/**
+ * Report a person to the admins (anyone, guests too): what it is about, their name or how they behave. (Their
+ * picture is reported with reportAvatar, a comment with logic/songSocial.ts reportComment.) Resolves to { already }
+ * (true: your report on them for that reason is still open).
+ */
+export const reportPerson = (username: string, reason: PersonReportReason) =>
+  post<{ data: { already: boolean } }>(`/users/${encodeURIComponent(username)}/reports`, { reason, guestId: getGuestId() }).then(j => j.data);
+
 // ── Songs ────────────────────────────────────────────────────────────────
 
 /** Submit a timing correction for everyone (signed in). Resolves to { gap, sourceGap }. */
@@ -1001,6 +1082,12 @@ export const removeFriend = (username: string) => call<{ relation: Relation }>('
  * { friendRequests: [{ username, createdAt, isNew }], achievements: [{ key, unlockedAt, isNew }], unseen }:
  * pending requests to you and the achievements you recently earned, each newest first
  */
+/** Someone on your block list (backend userBlocks.ts; logic/blocks.ts keeps the list) */
+export interface BlockedPerson { username: string; avatar: string | null }
+export const getBlocks = () => get<{ data: BlockedPerson[] }>('/me/blocks').then(j => j.data);
+export const putBlock = (username: string) => call('PUT', `/me/blocks/${encodeURIComponent(username)}`);
+export const deleteBlock = (username: string) => call('DELETE', `/me/blocks/${encodeURIComponent(username)}`);
+
 export const getNotifications = () => get<{ data: Notifications }>('/notifications').then(j => j.data);
 /** Everything up to `until` (the newest createdAt / unlockedAt shown) has been seen */
 export const markNotificationsSeen = (until: string) => post('/notifications/seen', { until });
@@ -1064,6 +1151,17 @@ export const getAdminAvatarReports = (status: AvatarReportStatus | 'all' = 'open
   get<ReportsPage<AdminAvatarReport, AvatarReportStatus>>(`/admin/avatar-reports?status=${status}&offset=${offset}&limit=${limit}`);
 /** Dismiss a picture report, or open it again ('dismissed' | 'open'); removing the picture is adminRemoveAvatar. */
 export const adminReviewAvatarReport = (id: number, status: 'dismissed' | 'open') => call<{ data: { id: number; userId: string; status: AvatarReportStatus } }>('PATCH', `/admin/avatar-reports/${id}`, { status }).then(j => j.data);
+/** Reported comments: open (default) | removed | dismissed | all. */
+export const getAdminCommentReports = (status: CommentReportStatus | 'all' = 'open', offset = 0, limit = 20) =>
+  get<ReportsPage<AdminCommentReport, CommentReportStatus>>(`/admin/comment-reports?status=${status}&offset=${offset}&limit=${limit}`);
+/** Dismiss a comment report, or open it again ('dismissed' | 'open'); removing the comment is adminRemoveComment. */
+export const adminReviewCommentReport = (id: string, status: 'dismissed' | 'open') => call('PATCH', `/admin/comment-reports/${id}`, { status });
+/** Remove anyone's comment (and its recording); every open report on it is settled. */
+export const adminRemoveComment = (commentId: string) => call('DELETE', `/admin/comments/${commentId}`);
+/** Reported people, newest first, with the count per status */
+export const getAdminUserReports = (status: UserReportStatus | 'all' = 'open', offset = 0, limit = 20) =>
+  get<ReportsPage<AdminUserReport, UserReportStatus>>(`/admin/user-reports?status=${status}&offset=${offset}&limit=${limit}`);
+export const adminReviewUserReport = (id: string, status: UserReportStatus) => call('PATCH', `/admin/user-reports/${id}`, { status });
 /** AI karaoke charts: { data: jobs, hasMore, counts (per filter), stats (the tiles, with the limits) }; status 'all' | 'active' | 'done' | 'rejected' | 'failed' */
 export const getAdminChartJobs = (status: JobFilter = 'all', offset = 0, limit = 20) => get<ChartJobsPage>(`/admin/chart-jobs?status=${status}&offset=${offset}&limit=${limit}`);
 /** Who may have AI charts made: { access, stored: { access, updatedAt, updatedBy } | null, fallback: { access, from }, generator } */

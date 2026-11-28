@@ -8,7 +8,9 @@ import DifficultyTag from '../components/DifficultyTag';
 import LevelBadge from '../components/LevelBadge';
 import Avatar from '../components/Avatar';
 import { useAvatarEditor } from '../components/AvatarEditor';
-import ReportPicture from '../components/ReportPicture';
+import ReportPerson from '../components/ReportPerson';
+import { BlockPerson } from '../components/BlockedPeople';
+import { useBlocked } from '../logic/blocks';
 import { LockIcon, DuetIcon as FriendsIcon } from '../components/Icons';
 import { HEADER_PICTURE, PageHeader, Section, TrashIcon, btn, hint, input, label as fieldLabel, listBox, panel, rowBox, sm, useDate, useSecondClick, type Note } from '../components/ProfileParts';
 import { useNotifications } from '../logic/NotificationsContext';
@@ -635,16 +637,21 @@ const FriendsSection = () => {
 const PrivateProfile = ({ data, onRelation }: { data: PrivateProfileData; onRelation: (relation: Relation) => void }) => {
   const { t } = useTranslation();
   const fmt = useDate();
+  const { isBlocked } = useBlocked();
   const { user } = data;
   return (
     <WrapperPage>
       <PageHeader
         picture={<Avatar username={user.username} src={user.avatar} size={HEADER_PICTURE} />}
         title={user.username}
-        action={<FriendButton username={user.username} relation={data.relation} onChange={onRelation} />}
+        action={isBlocked(user.username) ? null : <FriendButton username={user.username} relation={data.relation} onChange={onRelation} />}
       >
         <div className="text-sm text-white/60 mt-0.5">{t('profile.memberSince', { date: fmt(user.createdAt) })}</div>
-        {user.avatar && <ReportPicture path={user.avatar} where={{ place: 'profile' }} className="mt-1.5" />}
+        {/* Faint, side by side: report the person or their picture, block them (a block ends a friendship) */}
+        <div className="flex flex-wrap items-start gap-x-2 gap-y-1 mt-1.5">
+          <ReportPerson person={user} />
+          <BlockPerson person={user} onBlocked={() => onRelation(null)} />
+        </div>
       </PageHeader>
 
       <div className={`mt-4 ${panel} px-6 py-10 text-center`}>
@@ -672,6 +679,7 @@ const GearIcon = () => (
 
 const ProfilePage = () => {
   const { t, i18n } = useTranslation();
+  const { isBlocked } = useBlocked();
   const fmt = useDate();
   const { username = '' } = useParams(); // the route's own segment: always there
   const { user, loading: authLoading, refresh: refreshMe } = useAuth();
@@ -779,7 +787,8 @@ const ProfilePage = () => {
         )}
         action={isMe
           ? <Link to="/settings" className={btn.quiet} data-settings-link=""><GearIcon />{t('settings.title')}</Link>
-          : <FriendButton username={data.user.username} relation={data.relation} onChange={(relation) => setData(d => d && { ...d, relation })} />}
+          : isBlocked(data.user.username) ? null
+            : <FriendButton username={data.user.username} relation={data.relation} onChange={(relation) => setData(d => d && { ...d, relation })} />}
       >
         {/* a phone breaks the line between the facts, not inside one */}
         <div className="text-sm text-white/60 mt-0.5">
@@ -789,8 +798,10 @@ const ProfilePage = () => {
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1.5 empty:hidden">
           {/* The level, from the XP of every finished song (logic/level.ts); with the stats, and once there is some */}
           {stats?.xp ? <LevelBadge xp={stats.xp} mine={isMe} /> : null}
-          {/* Someone else's picture can be reported to the admins (guests too) */}
-          {!isMe && data.user.avatar && <ReportPicture path={data.user.avatar} where={{ place: 'profile' }} />}
+          {/* Someone else can be reported to the admins, they or their picture (guests may too) */}
+          {!isMe && <ReportPerson person={data.user} />}
+          {/* ...and blocked (logic/blocks.ts): a block ends a friendship */}
+          {!isMe && <BlockPerson person={data.user} onBlocked={() => setData(d => d && { ...d, relation: null })} className="-ml-2" />}
           {/* Your stats kept private, or to friends: who else sees what follows */}
           {isMe && statsVisibilityOf(user) !== 'public' && (
             <Link to="/settings#privacy" title={t(statsVisibilityOf(user) === 'friends' ? 'privacy.onlyFriends' : 'privacy.onlyYou')} className={`inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-0.5 ${hint} no-underline hover:bg-white/15 hover:text-white transition-colors`}>

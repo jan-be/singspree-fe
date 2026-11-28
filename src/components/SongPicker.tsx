@@ -34,6 +34,8 @@ export interface SongPickerProps {
   /** the list's songs, most telling first: with nothing typed, the songs that fit them (useSuggestions); an empty
    * list gets "For you" */
   suggestFrom?: string[];
+  /** false: nothing listed until something is typed (the watch page lists the songs that fit beside the queue itself) */
+  suggestions?: boolean;
   /** the suggestions' heading while the list has songs */
   suggestionsLabel: string;
   /** the analytics' search session (logic/track.ts), none for null */
@@ -78,7 +80,7 @@ export const InListMark =({ label }: { label: string }) => (
  * box of their own): the list being made goes above the picker, never
  * between the box and its songs.
  */
-const SongPicker = ({ onPick, picked, pickedLabel, addLabel, full = false, suggestFrom, suggestionsLabel, searchScope = null, placeholder, chart = {}, signInNewTab = false, notice }: SongPickerProps) => {
+const SongPicker = ({ onPick, picked, pickedLabel, addLabel, full = false, suggestFrom, suggestionsLabel, suggestions = true, searchScope = null, placeholder, chart = {}, signInNewTab = false, notice }: SongPickerProps) => {
   const { t } = useTranslation();
   const namesOf = useSongNames();
   const offerKind = useChartOffer();
@@ -89,8 +91,8 @@ const SongPicker = ({ onPick, picked, pickedLabel, addLabel, full = false, sugge
 
   const searching = Boolean(filters.q);
   const query = useMemo(() => filtersToQuery(filters), [filters]);
-  const { songs: found, match, loading, loadedOnce, sentinelRef } = useSongPages(query, { pageSize: PAGE_SIZE, searchScope });
-  const suggested = useSuggestions(searching ? null : (suggestFrom ?? []), filters);
+  const { songs: found, match, loading, loadedOnce, sentinelRef } = useSongPages(query, { pageSize: PAGE_SIZE, searchScope, enabled: suggestions || searching });
+  const suggested = useSuggestions(searching || !suggestions ? null : (suggestFrom ?? []), filters);
 
   // picks the list has not shown yet (the party's queue comes back from the server): ticked already, so a second
   // click does not add the song twice; the list's next state has them, or not
@@ -115,7 +117,7 @@ const SongPicker = ({ onPick, picked, pickedLabel, addLabel, full = false, sugge
   // arrive), then the catalogue
   let rows: BrowseSong[] = [];
   if (searching) rows = found;
-  else if (suggested.songs) {
+  else if (suggestions && suggested.songs) {
     const shown = new Set(suggested.songs.map(s => s.songId));
     rows = [...suggested.songs, ...found.filter(s => !shown.has(s.songId))];
   }
@@ -146,7 +148,7 @@ const SongPicker = ({ onPick, picked, pickedLabel, addLabel, full = false, sugge
         searchScope={searchScope}
         placeholder={placeholder}
       />
-      <SongFilterBar filters={filters} onChange={update} size="compact" />
+      {(suggestions || searching) && <SongFilterBar filters={filters} onChange={update} size="compact" />}
       {showHint && (
         <ChartHint
           query={filters.q!}
@@ -164,6 +166,8 @@ const SongPicker = ({ onPick, picked, pickedLabel, addLabel, full = false, sugge
   let list: ReactNode = null;
   if (searching && loadedOnce && !found.length && !loading) {
     list = <p className="px-1 py-2 text-xs text-white/45">{t('sections.noSongs')}</p>;
+  } else if (!searching && !suggestions) {
+    list = null;
   } else if (!searching && !suggested.songs) {
     // (the rows the suggestions will take, so they do not push in from nothing)
     list = (

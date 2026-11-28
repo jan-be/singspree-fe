@@ -26,6 +26,8 @@ export interface QueueAddSongProps {
   queuedIds?: string[];
   /** the party so far, most telling first (the queue newest first, the song on, what was sung): what the suggestions fit */
   suggestFrom?: string[];
+  /** false: no songs listed until something is typed (SongPicker) */
+  suggestions?: boolean;
 }
 
 /**
@@ -36,7 +38,7 @@ export interface QueueAddSongProps {
  * is ready (who may: the backend's switch, useChartOffer; the party's limit
  * on songs being charted: maxPending, pendingCount of them now).
  */
-const QueueAddSong = ({ onAdd, onAddJob, pendingCount = 0, queuedIds, suggestFrom }: QueueAddSongProps) => {
+const QueueAddSong = ({ onAdd, onAddJob, pendingCount = 0, queuedIds, suggestFrom, suggestions = true }: QueueAddSongProps) => {
   const { t } = useTranslation();
   const maxPending = usePartyChartState(s => s.maxPending);
   const refused = usePartyChartState(s => s.notice);
@@ -58,6 +60,7 @@ const QueueAddSong = ({ onAdd, onAddJob, pendingCount = 0, queuedIds, suggestFro
       pickedLabel={t('queue.inQueue')}
       addLabel={t('queue.addSong')}
       suggestFrom={suggestFrom}
+      suggestions={suggestions}
       suggestionsLabel={t('queue.suggestions')}
       searchScope="queue"
       placeholder={t('queue.searchOrPaste')}

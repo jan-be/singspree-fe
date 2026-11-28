@@ -110,6 +110,8 @@ describe('newestNotification', () => {
     expect(newestNotification({ friendRequests: [{ createdAt: '2026-09-25T20:00:00.000Z' }], achievements: [] })).toBe('2026-09-25T20:00:00.000Z');
     expect(newestNotification({ friendRequests: [], achievements: [{ unlockedAt: '2026-09-26T08:00:00.000Z' }] })).toBe('2026-09-26T08:00:00.000Z');
     expect(newestNotification({ friendRequests: [] })).toBe(null);
+    expect(newestNotification({ friendRequests: [{ createdAt: '2026-09-25T20:00:00.000Z' }], replies: [{ createdAt: '2026-11-28T09:00:00.000Z' }] })).toBe('2026-11-28T09:00:00.000Z');
+    expect(newestNotification({ replies: [{ createdAt: '2026-11-28T09:00:00.000Z' }], achievements: [{ unlockedAt: '2026-11-28T10:00:00.000Z' }] })).toBe('2026-11-28T10:00:00.000Z');
     expect(newestNotification(null)).toBe(null);
   });
 });

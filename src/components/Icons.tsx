@@ -177,3 +177,37 @@ export const GiveBackIcon = ({ size = 14, strokeWidth = 2, className }: IconProp
     <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />
   </svg>
 );
+
+/** A thumb, up or (`down`) down: a vote on a song or a comment; `filled` once it is yours. */
+export const ThumbIcon = ({ size = 16, down = false, filled = false, className = '' }: IconProps & { down?: boolean; filled?: boolean }) => (
+  <svg
+    width={size} height={size} viewBox="0 0 24 24" fill={filled ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.9"
+    strokeLinecap="round" strokeLinejoin="round" className={`${down ? '-scale-y-100' : ''} ${className}`} aria-hidden="true"
+  >
+    <path d="M7 10.5v10.5H4.500a1.500 1.500 0 0 1-1.500-1.500v-7.500a1.500 1.500 0 0 1 1.500-1.500z" />
+    <path d="M7 10.500l3.600-7.200a2.700 2.700 0 0 1 3.100 3.300L13 10h5.400a2 2 0 0 1 1.950 2.450l-1.500 6.500A2.600 2.600 0 0 1 16.300 21H7" />
+  </svg>
+);
+
+/** A circle struck through: block someone. */
+export const BlockIcon = ({ size = 14, strokeWidth = 2, className }: IconProps) => (
+  <svg width={size} height={size} strokeWidth={strokeWidth} className={className} aria-hidden="true" {...base}>
+    <circle cx="12" cy="12" r="8.5" />
+    <path d="M6 18 18 6" />
+  </svg>
+);
+
+/** Three dots: what else can be done with this (a comment's menu). */
+export const MoreIcon = ({ size = 16, className }: IconProps) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
+    <circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" />
+  </svg>
+);
+
+/** Flag: report something to the moderators (a comment, a profile picture). */
+export const FlagIcon = ({ size = 14, strokeWidth = 2, className }: IconProps) => (
+  <svg width={size} height={size} strokeWidth={strokeWidth} className={className} aria-hidden="true" {...base}>
+    <path d="M5 21V4" />
+    <path d="M5 4.5c5-2.500 8 2.500 14 0v9c-6 2.500-9-2.500-14 0" />
+  </svg>
+);

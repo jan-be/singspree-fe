@@ -211,6 +211,10 @@
     "retry": "Nochmal versuchen"
   },
   "sections": {
+    "filters": "Filter",
+    "songs": "Songs",
+    "home": "Start",
+    "all": "Alle",
     "recommended": "Empfohlen",
     "popularAtParties": "Beliebt auf Partys",
     "newest": "Neu",
@@ -866,6 +870,7 @@
     "labelNew": "Benachrichtigungen, neu: {{count}}",
     "friendRequest": "<name>{{username}}</name> möchte mit dir befreundet sein",
     "achievement": "Erfolg freigeschaltet: <name>{{name}}</name>",
+    "reply": "<name>{{username}}</name> hat auf deinen Kommentar geantwortet",
     "none": "Keine Benachrichtigungen",
     "allFriends": "Alle Freunde",
     "allAchievements": "Alle Erfolge"
@@ -1546,6 +1551,38 @@
         "open": "Meldung zum Bild von {{username}} wieder geöffnet."
       }
     },
+    "commentReports": {
+      "title": "Gemeldete Kommentare",
+      "hint": "Kommentare zu Songs, die gemeldet wurden, neueste zuerst, mit dem Text, wie er gemeldet wurde, und der Aufnahme eines Sprachkommentars. „Kommentar entfernen“ löscht ihn für alle und erledigt alle offenen Meldungen dazu; „Verwerfen“ lässt ihn.",
+      "openForComment_one": "{{count}} offen für diesen Kommentar",
+      "openForComment_other": "{{count}} offen für diesen Kommentar",
+      "voiceGone": "Ein Sprachkommentar. Die Aufnahme ist mit dem Kommentar gelöscht.",
+      "gone": "Inzwischen gelöscht.",
+      "was": {
+        "deleted": "Vom Verfasser gelöscht {{time}}"
+      },
+      "remove": "Kommentar entfernen",
+      "removeConfirm": "Den Kommentar von {{username}} entfernen? Er lässt sich nicht wiederherstellen.",
+      "removed": "Der Kommentar von {{username}} wurde entfernt",
+      "marked": {
+        "dismissed": "Meldung zum Kommentar von {{username}} verworfen.",
+        "open": "Meldung zum Kommentar von {{username}} wieder geöffnet."
+      }
+    },
+    "userReports": {
+      "title": "Gemeldete Personen",
+      "hint": "Konten, die über das Profil gemeldet wurden, neueste zuerst, mit dem Grund. Sieh dir Profil und Kommentare an, tu das Nötige (Kommentar oder Bild entfernen oder das Konto unter „Konten“ löschen) und markiere die Meldung als erledigt; „Verwerfen“ lässt alles, wie es ist.",
+      "reason": {
+        "name": "Name",
+        "behaviour": "Verhalten"
+      },
+      "reportedAs": "Gemeldet als „{{name}}“",
+      "marked": {
+        "resolved": "Meldung zu {{username}} als erledigt markiert.",
+        "dismissed": "Meldung zu {{username}} verworfen.",
+        "open": "Meldung zu {{username}} wieder geöffnet."
+      }
+    },
     "shares": {
       "title": "Geteilte Links",
       "hint": "Jede Score-Karte, jedes Share-Video und jede Aufnahme, die jemand teilt, trägt einen zufälligen Code (singspree.com/sing/ID?r=CODE); der Server weiß, wem er gehört. Links: ausgegebene Codes, einer pro geteiltem Ding. Gesendet: wie oft das Teilen-Menü einen nahm oder die Datei heruntergeladen wurde. Ankünfte: Browser, die einen geöffnet haben, einmal pro Link, nie der eigene des Teilenden. Was diese Browser in den 30 Tagen danach taten: eine Party gestartet, einen Song gesungen, ein Konto angelegt.",
@@ -1754,6 +1791,73 @@
     "delete": "Kameraaufnahmen löschen",
     "deleteConfirm": "Löschen?",
     "turnOff": "Kamera ausschalten"
+  },
+  "watch": {
+    "plays_one": "{{n}} Wiedergabe",
+    "plays_other": "{{n}} Wiedergaben",
+    "like": "Gefällt mir",
+    "dislike": "Gefällt mir nicht",
+    "share": "Teilen",
+    "signInToLike": "Melde dich an, um Songs und Kommentare zu bewerten.",
+    "comments_one": "{{count}} Kommentar",
+    "comments_other": "{{count}} Kommentare",
+    "addComment": "Kommentar schreiben…",
+    "addCaption": "Ein paar Worte dazu (optional)",
+    "post": "Posten",
+    "posting": "Wird gepostet…",
+    "voice": "Sprachkommentar",
+    "recording": "Aufnahme läuft",
+    "stop": "Stopp",
+    "discard": "Verwerfen",
+    "playVoice": "Sprachkommentar abspielen",
+    "signInToComment": "Melde dich an, um zu kommentieren: mit Worten oder deiner Stimme",
+    "noComments": "Noch keine Kommentare. Sag etwas, oder sing es.",
+    "showMore": "Mehr Kommentare anzeigen",
+    "reply": "Antworten",
+    "addReply": "Antwort schreiben…",
+    "replies_one": "{{count}} Antwort",
+    "replies_other": "{{count}} Antworten",
+    "moreReplies": "Mehr Antworten anzeigen",
+    "delete": "Löschen",
+    "deleteConfirm": "Löschen?",
+    "report": "Melden",
+    "reportGone": "Dieser Kommentar wurde schon gelöscht.",
+    "more": "Als Nächstes singen",
+    "addToQueue": "Zur Warteschlange hinzufügen",
+    "wide": "Fenster füllen",
+    "unwide": "Zurück zur Seite",
+    "error": {
+      "failed": "Das hat nicht geklappt. Versuch es noch einmal.",
+      "rate_limited": "Das sind viele Kommentare. Versuch es später noch einmal.",
+      "too_short": "Die Aufnahme ist zu kurz.",
+      "not_audio": "Diese Aufnahme konnte nicht verwendet werden.",
+      "too_large": "Die Aufnahme ist zu groß.",
+      "mic": "Das Mikrofon konnte nicht geöffnet werden. Erlaube es im Browser, um aufzunehmen.",
+      "unauthorized": "Melde dich dafür an."
+    }
+  },
+  "block": {
+    "more": "Mehr",
+    "block": "{{name}} blockieren",
+    "confirm": "{{name}} blockieren? Du siehst dann keine Kommentare mehr von dieser Person.",
+    "yes": "Blockieren",
+    "done": "Du hast {{name}} blockiert.",
+    "undo": "Rückgängig",
+    "unblock": "Nicht mehr blockieren",
+    "hidden_one": "Kommentare von {{count}} blockierten Person sind ausgeblendet.",
+    "hidden_other": "Kommentare von {{count}} blockierten Personen sind ausgeblendet.",
+    "title": "Blockierte Personen",
+    "hint": "Kommentare von Personen, die du blockierst, siehst du nicht, und ihre Freundschaftsanfragen erreichen dich nicht. Sie erfahren nichts davon.",
+    "none": "Du hast niemanden blockiert.",
+    "failed": "Das hat nicht geklappt. Bitte versuche es noch einmal.",
+    "limit": "Deine Liste blockierter Personen ist voll. Hebe zuerst eine Blockierung auf."
+  },
+  "personReport": {
+    "report": "{{name}} melden",
+    "ask": "{{name}} den Moderatoren melden? Worum geht es?",
+    "picture": "Bild",
+    "name": "Name",
+    "behaviour": "Verhalten"
   },
   "productHunt": {
     "title": "SingSpree ist gerade auf Product Hunt gestartet",

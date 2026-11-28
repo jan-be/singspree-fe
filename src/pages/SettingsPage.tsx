@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import WrapperPage from './WrapperPage';
 import Avatar from '../components/Avatar';
 import { useAvatarEditor } from '../components/AvatarEditor';
+import { BlockedList } from '../components/BlockedPeople';
 import { GlobeIcon, LockIcon, DuetIcon as FriendsIcon } from '../components/Icons';
 import { HEADER_PICTURE, PageHeader, Section, TrashIcon, btn, hint, input, label, name as settingName, panelBox, sm, useDate, useSecondClick, type Note } from '../components/ProfileParts';
 import { PRIVACY_SECTIONS, STATS_VISIBILITY, privacyOf } from '../logic/statsPrivacy';
@@ -383,6 +384,24 @@ const AccountSection = ({ user, editor, avatarNote, onDeleted }: { user: Me; edi
   );
 };
 
+// ── Blocked people ─────────────────────────────────────────────────────
+
+/**
+ * Whom you blocked (logic/blocks.ts), from a comment or a profile: the list,
+ * and the way back for each.
+ */
+const BlockedSection = () => {
+  const { t } = useTranslation();
+  return (
+    <Section id="blocked" title={t('block.title')}>
+      <div className={panelBox} data-blocked="">
+        <p className={hint}>{t('block.hint')}</p>
+        <BlockedList className="mt-3" empty={<p className="mt-3 text-sm text-white/45">{t('block.none')}</p>} />
+      </div>
+    </Section>
+  );
+};
+
 // ── AI charts ──────────────────────────────────────────────────────────
 
 /**
@@ -565,6 +584,7 @@ const SettingsPage = () => {
       </PageHeader>
 
       <PrivacySection />
+      <BlockedSection />
       <AccountSection user={user} editor={editor} avatarNote={avatarNote} onDeleted={() => setDeleted(true)} />
       <AiChartsSection />
       <ExperimentalSection user={user} />

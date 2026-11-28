@@ -211,6 +211,10 @@
     "retry": "Try again"
   },
   "sections": {
+    "filters": "Filters",
+    "songs": "Songs",
+    "home": "Home",
+    "all": "All",
     "recommended": "Recommended",
     "popularAtParties": "Popular at Parties",
     "newest": "New",
@@ -866,6 +870,7 @@
     "labelNew": "Notifications, new: {{count}}",
     "friendRequest": "<name>{{username}}</name> wants to be your friend",
     "achievement": "Achievement unlocked: <name>{{name}}</name>",
+    "reply": "<name>{{username}}</name> replied to your comment",
     "none": "No notifications",
     "allFriends": "All friends",
     "allAchievements": "All achievements"
@@ -1546,6 +1551,38 @@
         "open": "Report on {{username}}'s picture reopened."
       }
     },
+    "commentReports": {
+      "title": "Reported comments",
+      "hint": "Comments on songs that people reported, newest first, with the words as they were reported and the recording of a voice comment. Remove comment deletes it for everyone and settles every open report on it; Dismiss leaves it.",
+      "openForComment_one": "{{count}} open for this comment",
+      "openForComment_other": "{{count}} open for this comment",
+      "voiceGone": "A voice comment. Its recording went with the comment.",
+      "gone": "Deleted since.",
+      "was": {
+        "deleted": "Deleted by its writer {{time}}"
+      },
+      "remove": "Remove comment",
+      "removeConfirm": "Remove {{username}}'s comment? It cannot be brought back.",
+      "removed": "{{username}}'s comment was removed",
+      "marked": {
+        "dismissed": "Report on {{username}}'s comment dismissed.",
+        "open": "Report on {{username}}'s comment reopened."
+      }
+    },
+    "userReports": {
+      "title": "Reported people",
+      "hint": "Accounts that people reported from the profile, newest first, with what it is about. Look at the profile and the comments, do what is needed (remove a comment or picture, or delete the account under Accounts), then mark the report resolved; Dismiss leaves everything as it is.",
+      "reason": {
+        "name": "Name",
+        "behaviour": "Behavior"
+      },
+      "reportedAs": "Reported as “{{name}}”",
+      "marked": {
+        "resolved": "Report on {{username}} marked resolved.",
+        "dismissed": "Report on {{username}} dismissed.",
+        "open": "Report on {{username}} reopened."
+      }
+    },
     "shares": {
       "title": "Share links",
       "hint": "Every score card, share video and recording a singer shares carries a random code (singspree.com/sing/ID?r=CODE); the server knows whose it is. Links: codes handed out, one per thing shared. Sent: times the share sheet took one or its file was downloaded. Arrivals: browsers that opened one, once per link, never the sharer's own. What those browsers did within 30 days of arriving: started a party, sang a song, made an account.",
@@ -1754,6 +1791,73 @@
     "delete": "Delete footage",
     "deleteConfirm": "Delete?",
     "turnOff": "Turn the camera off"
+  },
+  "watch": {
+    "plays_one": "{{n}} play",
+    "plays_other": "{{n}} plays",
+    "like": "Like",
+    "dislike": "Dislike",
+    "share": "Share",
+    "signInToLike": "Sign in to like or dislike songs and comments.",
+    "comments_one": "{{count}} comment",
+    "comments_other": "{{count}} comments",
+    "addComment": "Add a comment…",
+    "addCaption": "Add a few words (optional)",
+    "post": "Post",
+    "posting": "Posting…",
+    "voice": "Voice comment",
+    "recording": "Recording",
+    "stop": "Stop",
+    "discard": "Discard",
+    "playVoice": "Play voice comment",
+    "signInToComment": "Sign in to comment, in words or with your voice",
+    "noComments": "No comments yet. Say something, or sing it.",
+    "showMore": "Show more comments",
+    "reply": "Reply",
+    "addReply": "Add a reply…",
+    "replies_one": "{{count}} reply",
+    "replies_other": "{{count}} replies",
+    "moreReplies": "Show more replies",
+    "delete": "Delete",
+    "deleteConfirm": "Delete?",
+    "report": "Report",
+    "reportGone": "This comment has been deleted already.",
+    "more": "Sing next",
+    "addToQueue": "Add to the queue",
+    "wide": "Fill the window",
+    "unwide": "Back to the page",
+    "error": {
+      "failed": "That didn't work. Try again.",
+      "rate_limited": "That's a lot of comments. Try again later.",
+      "too_short": "The recording is too short.",
+      "not_audio": "That recording could not be used.",
+      "too_large": "The recording is too large.",
+      "mic": "The microphone could not be opened. Allow it in your browser to record.",
+      "unauthorized": "Sign in to do that."
+    }
+  },
+  "block": {
+    "more": "More",
+    "block": "Block {{name}}",
+    "confirm": "Block {{name}}? You will no longer see their comments.",
+    "yes": "Block",
+    "done": "You blocked {{name}}.",
+    "undo": "Undo",
+    "unblock": "Unblock",
+    "hidden_one": "Comments from {{count}} person you blocked are hidden.",
+    "hidden_other": "Comments from {{count}} people you blocked are hidden.",
+    "title": "Blocked people",
+    "hint": "You do not see comments from people you block, and their friend requests do not reach you. They are not told.",
+    "none": "You have not blocked anyone.",
+    "failed": "That did not work. Please try again.",
+    "limit": "Your list of blocked people is full. Unblock someone first."
+  },
+  "personReport": {
+    "report": "Report {{name}}",
+    "ask": "Report {{name}} to the moderators? What is it about?",
+    "picture": "Picture",
+    "name": "Name",
+    "behaviour": "Behavior"
   },
   "productHunt": {
     "title": "SingSpree just launched on Product Hunt",

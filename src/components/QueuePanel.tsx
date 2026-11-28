@@ -40,6 +40,8 @@ export interface QueuePanelProps {
   headerAction?: React.ReactNode;
   /** the party so far, most telling first: what the suggestions under the queue fit (QueueAddSong) */
   suggestFrom?: string[];
+  /** false: "add a song" lists nothing until something is typed (the watch page has the songs that fit under the queue) */
+  suggestions?: boolean;
   /** the songs that played in the party (while this browser was in it), oldest first, without the one on now */
   played?: readonly HistorySong[];
 }
@@ -150,7 +152,7 @@ const PlayedSongs = ({ played, queued, onAdd }: { played: readonly HistorySong[]
  */
 const NO_NAMES: readonly string[] = [];
 
-const QueuePanel = ({ queue = [], canManage, currentUserName, playerColors, playerAvatars, members, partyId, onRemove, onReorder, onAssign, hosts = NO_NAMES, onAdd, onAddJob, onSkip, headerAction, suggestFrom, played = [] }: QueuePanelProps) => {
+const QueuePanel = ({ queue = [], canManage, currentUserName, playerColors, playerAvatars, members, partyId, onRemove, onReorder, onAssign, hosts = NO_NAMES, onAdd, onAddJob, onSkip, headerAction, suggestFrom, suggestions = true, played = [] }: QueuePanelProps) => {
   const { t } = useTranslation();
   const namesOf = useSongNames();
   const [skipArmed, setSkipArmed] = useState(false);
@@ -356,6 +358,7 @@ const QueuePanel = ({ queue = [], canManage, currentUserName, playerColors, play
           pendingCount={pendingCount}
           queuedIds={queuedIds}
           suggestFrom={suggestFrom}
+          suggestions={suggestions}
         />
       </section>
     </div>

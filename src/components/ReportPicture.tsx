@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { reportAvatar, thrownField } from '../logic/authApi';
+import { FlagIcon } from './Icons';
 
 /** Where the picture was seen, sent along with the report */
 export interface ReportPictureWhere {
@@ -20,8 +21,10 @@ type ReportState = null | 'asking' | 'sending' | 'done' | 'failed' | 'limited' |
 
 /**
  * "Report picture": tells the admins that someone's profile picture should
- * not be there (backend avatarReports.ts). Anyone may, guests too. A first
- * click asks, the second sends; then it thanks you and stays done. `path` is
+ * not be there (backend avatarReports.ts). Anyone may, guests too. A faint
+ * flag where the picture is shown (it is rarely needed, and never the first
+ * thing to see): a click on it asks, the next sends; then it thanks you and
+ * stays done. `path` is
  * the picture as the server gave it; `where` { place, partyId?, nickname? }
  * goes along so the admins know where it was seen.
  */
@@ -46,8 +49,15 @@ const ReportPicture = ({ path, where, className = '' }: ReportPictureProps) => {
   }
   if (state === null) {
     return (
-      <button type="button" onClick={() => setState('asking')} className={`text-xs text-white/45 hover:text-white underline-offset-2 hover:underline ${className}`}>
-        {t('avatar.report')}
+      <button
+        type="button"
+        onClick={() => setState('asking')}
+        aria-label={t('avatar.report')}
+        title={t('avatar.report')}
+        data-report-picture=""
+        className={`w-6 h-6 -ml-1.5 rounded-full grid place-items-center text-white/30 hover:text-white hover:bg-white/10 transition-colors cursor-pointer ${className}`}
+      >
+        <FlagIcon size={13} />
       </button>
     );
   }
