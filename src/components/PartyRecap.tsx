@@ -84,13 +84,6 @@ const PartyRecap = ({ recap, onClose }: PartyRecapProps) => {
   const [night, setNight] = useState<PartyRecapData | null>(null); // null while loading, and when it could not be loaded
   const showTakes = loadSaveRecordings();
   const player = useTakePlayer(recap.partyId, night?.keptBy);
-  // below the home page's hero on a phone: brought into view
-  const sectionRef = useRef<HTMLElement>(null);
-  useEffect(() => {
-    const id = requestAnimationFrame(() => sectionRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }));
-    return () => cancelAnimationFrame(id);
-  }, []);
-
   useEffect(() => {
     let active = true;
     let timer: number | null = null;
@@ -125,8 +118,8 @@ const PartyRecap = ({ recap, onClose }: PartyRecapProps) => {
   };
 
   return (
-    <section ref={sectionRef} data-party-recap="" aria-labelledby="party-recap-title"
-      className="relative scroll-mt-4 mt-6 max-w-md mx-auto text-left rounded-3xl bg-panel border border-white/10 shadow-[0_24px_60px_-20px_rgba(0,0,0,0.8)] p-5 sm:p-6">
+    <section data-party-recap="" aria-labelledby="party-recap-title"
+      className="relative mb-6 max-w-md text-start rounded-3xl bg-panel border border-white/10 shadow-[0_24px_60px_-20px_rgba(0,0,0,0.8)] p-5 sm:p-6">
       <button type="button" onClick={onClose} className="btn-icon w-8 h-8 text-white/50 absolute right-3 top-3" aria-label={t('share.close')}>✕</button>
       <h2 id="party-recap-title" className="text-2xl font-semibold tracking-[-0.02em] text-white pr-8">{t('party.recap.title')}</h2>
       <p className="mt-1 text-sm text-white/60 text-pretty">{notice}</p>

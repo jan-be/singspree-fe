@@ -39,9 +39,9 @@ interface QuietBarProps {
 
 const quietActionClass = "flex-shrink-0 h-8 px-3 rounded-full font-medium text-white/85 hover:text-white hover:bg-white/10 transition-colors cursor-pointer disabled:cursor-default disabled:text-white/50 disabled:hover:bg-transparent";
 
-/** One quiet line: what is left, one action (or two), its ✕ */
+/** One quiet line: what is left, one action (or two), its ✕. As wide as its words, at the start of the songs' column */
 const QuietBar = ({ text, action, onAction, onClose, closeLabel, secondary }: QuietBarProps) => (
-  <div className="relative mt-4 max-w-md mx-auto flex items-center gap-1 rounded-2xl border border-white/[0.08] bg-white/[0.03] pl-4 pr-1 py-1 text-[13px] text-white/60 text-left">
+  <div data-sing-again className="relative mb-5 w-fit max-w-full flex items-center gap-1 rounded-2xl border border-white/[0.08] bg-white/[0.03] pl-4 pr-1 py-1 text-[13px] text-white/60 text-start">
     <span className="flex-1 min-w-0 text-pretty py-1">{text}</span>
     {secondary && (
       <button type="button" onClick={secondary.onClick} disabled={secondary.disabled} className={quietActionClass}>
@@ -74,14 +74,14 @@ function NextTime({ party }: { party: HostedParty }) {
   };
   const link = 'text-white/70 hover:text-white underline decoration-white/25 underline-offset-4 cursor-pointer';
   return (
-    <div className="relative mt-3 max-w-md mx-auto text-[13px] text-white/45 text-pretty">
+    <div className="relative mb-4 max-w-md text-[13px] text-white/45 text-pretty text-start">
       {t('again.nextTime')}{' '}
       {install === 'prompt' && <><button type="button" className={link} onClick={() => promptInstall()}>{t('again.addToHomeScreen')}</button>{' · '}</>}
       {install === 'ios' && <><button type="button" className={link} aria-expanded={iosHint} onClick={() => setIosHint(v => !v)}>{t('again.addToHomeScreen')}</button>{' · '}</>}
       <button type="button" className={link} aria-expanded={planning} onClick={() => setPlanning(v => !v)}>{t('again.planNext')}</button>
       {iosHint && <p className="mt-2 text-white/60">{t('again.iosHint')}</p>}
       {planning && (
-        <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
+        <div className="mt-2 flex flex-wrap items-center gap-2">
           <label className="flex items-center gap-2 text-white/55">
             {t('again.when')}
             <input
@@ -100,7 +100,7 @@ function NextTime({ party }: { party: HostedParty }) {
 }
 
 /**
- * Below the entry page's hero, rarely and quietly:
+ * Under the entry page's line of pills, where its songs begin, rarely and quietly:
  *  - a calendar entry's link (?again=…): its songs, started in one click;
  *  - the last party this browser hosted left several songs unsung
  *    (logic/partyHistory.ts leftoverParty): sing those, or ✕ for good;

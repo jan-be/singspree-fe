@@ -224,14 +224,15 @@ const EntryPage = () => {
     return () => { gone = true; };
   }, []);
 
-  // What the party page sent along, and what goes on meanwhile: over the songs
+  // What the party page sent along, and what goes on meanwhile: under the line of pills, where the songs begin
+  // (each as wide as its words, at the start of the songs' column)
   const notices = (
     <>
         {/* The host's party is still on while they pick the next song — worth
             mentioning only while somebody is actually in it */}
         {hostParty && (hostParty.connected ?? 0) >= 1 && ( // (not counted yet: none)
-          <div className="relative mt-6 max-w-md mx-auto rounded-2xl bg-panel border border-white/10 pl-4 pr-2.5 py-3 flex items-center justify-between gap-4">
-            <div className="text-left min-w-0">
+          <div className="relative mb-4 w-fit max-w-md rounded-2xl bg-panel border border-white/10 pl-4 pr-2.5 py-3 flex items-center justify-between gap-4">
+            <div className="text-start min-w-0">
               <div className="text-white text-sm font-semibold flex items-center gap-2">
                 <span className="w-2 h-2 rounded-full bg-neon-green flex-shrink-0" aria-hidden="true" />
                 {t('party.stillOn', { code: hostParty.partyId })}
@@ -253,17 +254,14 @@ const EntryPage = () => {
         {partyRecap ? (
           <PartyRecap recap={partyRecap} onClose={() => { setPartyRecap(null); setPartyNotice(null); }} />
         ) : partyNotice && (
-          <div className="relative mt-6 max-w-md mx-auto rounded-2xl bg-panel border border-white/10 pl-4 pr-2 py-2.5 flex items-center justify-between gap-4 text-sm text-white/80">
-            <span className="text-left">{partyNotice === 'account_deleted' ? t('profile.deletionScheduled') : partyNotice === 'ended' ? t('party.endedNotice') : partyNotice === 'removed' ? t('party.removedNotice') : t('party.hostLeftNotice')}</span>
+          <div className="relative mb-4 w-fit max-w-md rounded-2xl bg-panel border border-white/10 pl-4 pr-2 py-2.5 flex items-center justify-between gap-4 text-sm text-white/80">
+            <span className="text-start">{partyNotice === 'account_deleted' ? t('profile.deletionScheduled') : partyNotice === 'ended' ? t('party.endedNotice') : partyNotice === 'removed' ? t('party.removedNotice') : t('party.hostLeftNotice')}</span>
             <button type="button" onClick={() => setPartyNotice(null)} className="btn-icon w-8 h-8 text-white/50" aria-label="close">✕</button>
           </div>
         )}
 
-        {/* Rarely: a planned party's link, the last party's unsung songs, after a long one the home screen (not while it is still on) */}
-        {!hostParty && <SingAgainCard justEnded={partyNotice === 'ended'} />}
-
         {youtubeBlocked && (
-          <div role="status" className="relative mt-6 max-w-md mx-auto rounded-2xl bg-panel border border-white/10 px-4 py-3 text-sm text-white/80 text-pretty">
+          <div role="status" className="relative mb-4 w-fit max-w-md rounded-2xl bg-panel border border-white/10 px-4 py-3 text-sm text-white/80 text-pretty text-start">
             {t('party.youtubeBlocked')}
           </div>
         )}
@@ -290,7 +288,6 @@ const EntryPage = () => {
           </div>
         )}
       >
-        <div className="text-center">{notices}</div>
         {/* (pinned under the bar from sm on: a phone's bar is two lines tall, and its screen short) */}
         <div className="sm:sticky sm:top-14 z-30 -mx-4 px-4 sm:-mx-6 sm:px-6 py-3 mb-3 bg-ink/90 backdrop-blur-md">
           <StreamChips filters={filters} onChange={updateFilters} />
@@ -298,6 +295,9 @@ const EntryPage = () => {
         {/* Song grid — search results or the browse list, same component. The season's songs first, then what goes
             with the songs this browser or account sang, on the plain grid only */}
         <section>
+          {notices}
+          {/* Rarely, in the same place: a planned party's link, the last party's unsung songs, after a long one the home screen (not while it is still on) */}
+          {!hostParty && <SingAgainCard justEnded={partyNotice === 'ended'} />}
           {!filters.q && !hasFilters && season && <SeasonRow key={season.id} season={season} />}
           {!filters.q && !hasFilters && <ForYouRow />}
           <InfiniteScrollGrid
