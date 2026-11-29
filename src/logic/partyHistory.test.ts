@@ -135,18 +135,25 @@ describe('pending queue (Start again)', () => {
 
   test('taken once, without what the party already has', () => {
     savePendingQueue([song('b'), song('c'), song('d')], { now: T });
-    expect(takePendingQueue({ currentSong: { songId: 'b' }, queue: [song('d')] }, T + MIN)).toEqual({ songs: [{ songId: 'c', artist: 'Artist c', title: 'Title c', videoId: 'vc' }], playlistId: null });
-    expect(takePendingQueue({}, T + MIN)).toEqual({ songs: [], playlistId: null });
+    expect(takePendingQueue({ currentSong: { songId: 'b' }, queue: [song('d')] }, T + MIN)).toEqual({ songs: [{ songId: 'c', artist: 'Artist c', title: 'Title c', videoId: 'vc' }], playlistId: null, noSinger: false });
+    expect(takePendingQueue({}, T + MIN)).toEqual({ songs: [], playlistId: null, noSinger: false });
   });
 
   test('a stale one is dropped', () => {
     savePendingQueue([song('b')], { now: T, playlistId: 'p1' });
-    expect(takePendingQueue({}, T + 11 * MIN)).toEqual({ songs: [], playlistId: null });
+    expect(takePendingQueue({}, T + 11 * MIN)).toEqual({ songs: [], playlistId: null, noSinger: false });
   });
 
   test("a playlist's songs say which playlist they are", () => {
     savePendingQueue([song('b')], { now: T, playlistId: 'p1' });
     expect(takePendingQueue({}, T + MIN).playlistId).toBe('p1');
+  });
+
+  test('started without singers, they say so (once)', () => {
+    savePendingQueue([song('b')], { now: T, playlistId: 'p1', noSinger: true });
+    expect(takePendingQueue({}, T + MIN)).toMatchObject({ playlistId: 'p1', noSinger: true });
+    savePendingQueue([song('b')], { now: T });
+    expect(takePendingQueue({}, T + MIN).noSinger).toBe(false);
   });
 });
 

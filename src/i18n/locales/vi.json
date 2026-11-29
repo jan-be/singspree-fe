@@ -76,6 +76,8 @@
     "partyName": "Tiệc {{date}}",
     "start": "Bắt đầu",
     "startHint": "Bắt đầu bữa tiệc với bài đầu tiên, các bài còn lại vào hàng chờ",
+    "noSingers": "Bắt đầu khi chưa có ai hát",
+    "noSingersHint": "Các bài chưa có tên ai: mỗi người chọn bài của mình bằng “{{take}}”.",
     "edit": "Sửa",
     "back": "Tất cả danh sách",
     "name": "Tên danh sách",

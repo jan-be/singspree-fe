@@ -76,6 +76,8 @@
     "partyName": "Pesta {{date}}",
     "start": "Mulai",
     "startHint": "Memulai pesta dengan lagu pertama; sisanya masuk antrean",
+    "noSingers": "Mulai tanpa penyanyi",
+    "noSingersHint": "Lagu-lagunya belum ada namanya: semua memilih lagunya sendiri dengan “{{take}}”.",
     "edit": "Ubah",
     "back": "Semua playlist",
     "name": "Nama playlist",

@@ -78,6 +78,8 @@
     "partyName": "Soirée {{date}}",
     "start": "Lancer",
     "startHint": "Lance une soirée avec la première chanson ; les autres rejoignent la file d’attente",
+    "noSingers": "Lancer sans chanteurs",
+    "noSingersHint": "Aucun nom sur les chansons : chacun choisit les siennes avec « {{take}} ».",
     "edit": "Modifier",
     "back": "Toutes les playlists",
     "name": "Nom de la playlist",

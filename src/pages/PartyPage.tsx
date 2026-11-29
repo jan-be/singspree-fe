@@ -3164,11 +3164,12 @@ const PartyPage = () => {
         if (isHost) {
           notePartyQueue(recordId, state.queue);
           // Start again from the entry page: the last party's other songs join the queue, once
-          // (a playlist's Start: the party remembers the playlist, for "Save as playlist" to update)
+          // (a playlist's Start: the party remembers the playlist, for "Save as playlist" to update; started
+          // without singers, its songs carry no name and the party shares them out)
           const pending = takePendingQueue({ currentSong: state.currentSong ?? { songId: activeSongIdRef.current }, queue: state.queue });
           if (pending.playlistId) notePartyPlaylist(recordId, pending.playlistId);
           for (const song of pending.songs) {
-            sendQueueAdd(wss, { ...song, source: 'sing-again' });
+            sendQueueAdd(wss, { ...song, source: 'sing-again', noSinger: pending.noSinger });
           }
         }
         if (state.players) {

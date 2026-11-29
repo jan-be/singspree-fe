@@ -414,3 +414,19 @@ export function playlistUrl(origin: string, list: Pick<Playlist, 'name' | 'songs
   const name = cleanName(list.name);
   return `${planUrl(origin, list.songs)}${name ? `&list=${encodeURIComponent(name)}` : ''}`;
 }
+
+const NO_SINGERS_KEY = 'singspree_playlist_no_singers';
+
+/**
+ * "Start without singers" (PlaylistsButton): a started list's songs join the party's queue without a name, for
+ * everyone to pick theirs, instead of all being the host's. Remembered in this browser.
+ */
+export const loadStartNoSingers = (): boolean => {
+  try { return localStorage.getItem(NO_SINGERS_KEY) === '1'; } catch { return false; }
+};
+export const storeStartNoSingers = (on: boolean) => {
+  try {
+    if (on) localStorage.setItem(NO_SINGERS_KEY, '1');
+    else localStorage.removeItem(NO_SINGERS_KEY);
+  } catch { /* the tick still holds while the dialog is open */ }
+};

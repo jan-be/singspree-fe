@@ -78,6 +78,8 @@
     "partyName": "Party {{date}}",
     "start": "Starten",
     "startHint": "Start een party met het eerste nummer; de rest komt in de wachtrij",
+    "noSingers": "Starten zonder zangers",
+    "noSingersHint": "Er staat nog geen naam bij de nummers: iedereen kiest de zijne met “{{take}}”.",
     "edit": "Bewerken",
     "back": "Alle playlists",
     "name": "Naam van de playlist",

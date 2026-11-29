@@ -78,6 +78,8 @@
     "partyName": "Party {{date}}",
     "start": "Simulan",
     "startHint": "Sinisimulan ang party sa unang kanta; papasok sa pila ang iba",
+    "noSingers": "Simulan nang walang kakanta",
+    "noSingersHint": "Wala pang pangalan sa mga kanta: pumipili ang bawat isa ng kanila gamit ang “{{take}}”.",
     "edit": "I-edit",
     "back": "Lahat ng playlist",
     "name": "Pangalan ng playlist",

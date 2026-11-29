@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { savePendingQueue } from "../logic/partyHistory";
 import {
   usePlaylists, createPlaylist, renamePlaylist, setPlaylistSongs, duplicatePlaylist, deletePlaylist, restorePlaylist,
-  shuffled, playlistUrl, cleanName, MAX_NAME, MAX_PLAYLIST_SONGS, type Playlist,
+  shuffled, playlistUrl, cleanName, loadStartNoSingers, storeStartNoSingers, MAX_NAME, MAX_PLAYLIST_SONGS, type Playlist,
 } from "../logic/playlists";
 import { trackPick } from "../logic/track";
 import { PlaylistIcon } from "./Icons";
@@ -19,13 +19,14 @@ const UNDO_MS = 8000;
 
 const smallButton = "btn btn-sm h-8 px-3 text-[13px] bg-white/[0.07] text-white/85 hover:bg-white/[0.12] hover:text-white";
 
-/** The list's first song opens, the others wait for the party's queue (as Start again does) */
-function useStart(onStarted: () => void) {
+/** The list's first song opens, the others wait for the party's queue (as Start again does). noSingers: they join
+ *  it without a name, for the party to share out; otherwise they are the host's */
+function useStart(onStarted: () => void, noSingers: boolean) {
   const navigate = useNavigate();
   return (list: Playlist) => {
     const [first, ...rest] = list.songs;
     if (!first) return;
-    savePendingQueue(rest, { playlistId: list.id }); // (the party's "Save as playlist" offers to update this one)
+    savePendingQueue(rest, { playlistId: list.id, noSinger: noSingers }); // (the party's "Save as playlist" offers to update this one)
     trackPick('playlist', { songId: first.songId, position: 0 });
     onStarted();
     navigate(`/sing/${first.songId}`);
@@ -33,12 +34,30 @@ function useStart(onStarted: () => void) {
 }
 
 /**
+ * "Start without singers", under the Start buttons (the list of playlists, and a list's own screen): ticked, a
+ * started list's songs carry nobody's name in the party's queue, and everyone picks theirs there ("I'll sing it",
+ * QueuePanel). Kept for the next time.
+ */
+const NoSingersCheck = ({ on, onChange }: { on: boolean; onChange: (on: boolean) => void }) => {
+  const { t } = useTranslation();
+  return (
+    <label className="flex items-start gap-2 text-xs text-white/55 cursor-pointer select-none">
+      <input type="checkbox" checked={on} onChange={e => onChange(e.target.checked)} className="accent-hot mt-0.5 flex-shrink-0" />
+      <span className="text-pretty">
+        <span className="block text-white/85 font-medium">{t('playlists.noSingers')}</span>
+        {t('playlists.noSingersHint', { take: t('queue.take') })}
+      </span>
+    </label>
+  );
+};
+
+/**
  * One list: its name, its songs in order (dragged into place as in the queue:
  * useDragReorder), more songs (SongPicker: the songs that fit the list, newest
  * songs counting most, and the entry page's search), and what can be done
  * with it.
  */
-const PlaylistEditor = ({ list, onBack, onStart, onDeleted }: { list: Playlist; onBack: () => void; onStart: (list: Playlist) => void; onDeleted: (gone: { playlist: Playlist; index: number }) => void }) => {
+const PlaylistEditor = ({ list, onBack, onStart, onDeleted, startOptions }: { list: Playlist; onBack: () => void; onStart: (list: Playlist) => void; onDeleted: (gone: { playlist: Playlist; index: number }) => void; startOptions?: ReactNode }) => {
   const { t } = useTranslation();
   const [name, setName] = useState(list.name);
   const [copied, setCopied] = useState(false);
@@ -96,6 +115,7 @@ const PlaylistEditor = ({ list, onBack, onStart, onDeleted }: { list: Playlist; 
           {t('playlists.delete')}
         </button>
       </div>
+      {songs.length > 1 && startOptions}
 
       <div className="text-white/45 text-xs">{t('again.songs', { count: songs.length })}</div>
       <div ref={listRef}>
@@ -150,7 +170,9 @@ export const PlaylistsDialog = ({ onClose }: { onClose: () => void }) => {
   const [openId, setOpenId] = useState<string | null>(null);
   const [gone, setGone] = useState<{ playlist: Playlist; index: number } | null>(null);
   const [noRoom, setNoRoom] = useState(false);
-  const start = useStart(onClose);
+  const [noSingers, setNoSingers] = useState(loadStartNoSingers);
+  const start = useStart(onClose, noSingers);
+  const startOptions = <NoSingersCheck on={noSingers} onChange={on => { setNoSingers(on); storeStartNoSingers(on); }} />;
   const panelRef = useRef<HTMLDivElement>(null);
   const open = lists.find(p => p.id === openId) ?? null;
 
@@ -203,7 +225,7 @@ export const PlaylistsDialog = ({ onClose }: { onClose: () => void }) => {
         )}
 
         {open ? (
-          <PlaylistEditor list={open} onBack={() => setOpenId(null)} onStart={start} onDeleted={deleted} />
+          <PlaylistEditor list={open} onBack={() => setOpenId(null)} onStart={start} onDeleted={deleted} startOptions={startOptions} />
         ) : (
           <>
             {lists.length === 0 ? (
@@ -230,6 +252,7 @@ export const PlaylistsDialog = ({ onClose }: { onClose: () => void }) => {
                 ))}
               </ul>
             )}
+            {lists.some(list => list.songs.length > 1) && <div className="mb-3.5 px-2">{startOptions}</div>}
             <button type="button" onClick={make} className={smallButton}>+ {t('playlists.new')}</button>
             {noRoom && <div className="text-white/45 text-xs mt-2">{t('playlists.tooMany')}</div>}
           </>

@@ -230,25 +230,32 @@ export function historySongIds(parties = read(), limit = 100): string[] {
  * Start again: the songs after the first wait in sessionStorage until the
  * new party's page is in its party (takePendingQueue), the first is the song
  * the page opens with. `playlistId`: they are a playlist's (its Start), which
- * the party then remembers (notePartyPlaylist).
+ * the party then remembers (notePartyPlaylist). `noSinger`: they join the
+ * queue without a name, for the party to share out (the playlists' "Start
+ * without singers"); otherwise they are the host's.
  */
-export function savePendingQueue(songs: readonly HistorySongInput[], { now = Date.now(), playlistId }: { now?: number; playlistId?: string } = {}) {
+export function savePendingQueue(songs: readonly HistorySongInput[], { now = Date.now(), playlistId, noSinger }: { now?: number; playlistId?: string; noSinger?: boolean } = {}) {
   try {
-    sessionStorage.setItem(PENDING_KEY, JSON.stringify({ at: now, songs: songs.map(songOf).filter(Boolean).slice(0, MAX_SONGS), ...(playlistId ? { playlistId } : {}) }));
+    sessionStorage.setItem(PENDING_KEY, JSON.stringify({
+      at: now, songs: songs.map(songOf).filter(Boolean).slice(0, MAX_SONGS), ...(playlistId ? { playlistId } : {}), ...(noSinger ? { noSinger: true } : {}),
+    }));
   } catch { /* */ }
 }
 
-/** The songs waiting for this party's queue (once: they are gone after), minus what it has already, and the playlist they came from */
-export function takePendingQueue(party: PartyQueueState = {}, now = Date.now()): { songs: HistorySong[]; playlistId: string | null } {
-  let pending: { at: number; songs: HistorySong[]; playlistId?: unknown } | null = null;
+/** The songs waiting for this party's queue (once: they are gone after), minus what it has already, the playlist
+ *  they came from, and whether they join without a singer's name */
+export function takePendingQueue(party: PartyQueueState = {}, now = Date.now()): { songs: HistorySong[]; playlistId: string | null; noSinger: boolean } {
+  const none = () => ({ songs: [], playlistId: null, noSinger: false });
+  let pending: { at: number; songs: HistorySong[]; playlistId?: unknown; noSinger?: unknown } | null = null;
   try {
     pending = JSON.parse(sessionStorage.getItem(PENDING_KEY) || 'null');
     sessionStorage.removeItem(PENDING_KEY);
-  } catch { return { songs: [], playlistId: null }; }
-  if (!pending || !Array.isArray(pending.songs) || now - pending.at > PENDING_MS) return { songs: [], playlistId: null };
+  } catch { return none(); }
+  if (!pending || !Array.isArray(pending.songs) || now - pending.at > PENDING_MS) return none();
   const has = new Set([party.currentSong?.songId, ...(party.queue ?? []).map(e => e.songId)].filter(Boolean));
   return {
     songs: pending.songs.filter(s => s?.songId && !has.has(s.songId)),
     playlistId: typeof pending.playlistId === 'string' && pending.playlistId ? pending.playlistId : null,
+    noSinger: pending.noSinger === true,
   };
 }

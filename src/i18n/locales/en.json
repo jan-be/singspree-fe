@@ -78,6 +78,8 @@
     "partyName": "Party {{date}}",
     "start": "Start",
     "startHint": "Starts a party with the first song; the others join its queue",
+    "noSingers": "Start without singers",
+    "noSingersHint": "Nobody’s name is on the songs yet: everyone picks theirs with “{{take}}”.",
     "edit": "Edit",
     "back": "All playlists",
     "name": "Playlist name",

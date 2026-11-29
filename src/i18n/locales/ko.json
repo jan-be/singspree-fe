@@ -76,6 +76,8 @@
     "partyName": "파티 {{date}}",
     "start": "시작",
     "startHint": "첫 곡으로 파티를 시작하고 나머지는 대기열에 들어가요",
+    "noSingers": "부를 사람 없이 시작",
+    "noSingersHint": "곡에 아직 이름이 없어요. 각자 “{{take}}”로 자기 곡을 골라요.",
     "edit": "편집",
     "back": "모든 플레이리스트",
     "name": "플레이리스트 이름",

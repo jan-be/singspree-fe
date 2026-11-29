@@ -139,9 +139,10 @@ const PlayedSongs = ({ played, queued, onAdd }: { played: readonly HistorySong[]
  *
  * canManage: the host or a co-host, who may remove any entry and reorder them (everyone else removes their own):
  * by dragging, or the arrows above and below the drag handle straight to the top (plays next) or the bottom.
- * Who sings what (onAssign): the mic puts your name on a song nobody sings yet, or (everyone but the hosts) on one
- * the host or a co-host added (hosts: a playlist's); the arrow takes your name off again, and for the host and
- * co-hosts anyone's. A song you took is not yours to remove.
+ * Who sings what (onAssign): "I'll sing it", a button under the title, puts your name on a song nobody sings yet
+ * (a playlist started without singers has only those), or (everyone but the hosts) on one the host or a co-host
+ * added (hosts: a playlist's); the arrow takes your name off again, and for the host and co-hosts anyone's. A song
+ * you took is not yours to remove.
  * played: what already played, folded away above the queue (PlayedSongs), each one's "+" queues it again.
  * onSkip (host and co-hosts): skip the current song — armed on first click, fires on the second.
  * onAddJob(jobId, videoTitle): queue a song being charted (QueueAddSong)
@@ -203,7 +204,7 @@ const QueuePanel = ({ queue = [], canManage, currentUserName, playerColors, play
             const open = !item.addedBy;
             // (the server's rule: everyone else removes what they added, while it has their name or nobody's)
             const canRemove = canManage || (open ? item.claimedFrom === currentUserName : mine && !item.claimedFrom);
-            // The mic: "I'll sing it", on a song nobody sings yet, or one the host or a co-host added (their playlist's)
+            // The button with its name, "I'll sing it": on a song nobody sings yet, or one the host or a co-host added (their playlist's)
             const canTake = !!onAssign && !mine && (open || (!canManage && hosts.includes(item.addedBy!)));
             // The arrow takes the name off again: your own, or for the host and co-hosts anyone's
             const canLetGo = !!onAssign && !open && (mine || canManage);
@@ -264,24 +265,32 @@ const QueuePanel = ({ queue = [], canManage, currentUserName, playerColors, play
                   <div className={`text-sm truncate ${failed ? 'text-white/45 line-through decoration-white/35' : 'text-white'}`} lang={names.lang}>
                     {names.title || t('chartJob.pill.making')}
                   </div>
-                  <div className="flex items-center gap-1.5 text-white/55 text-xs min-w-0">
-                    {names.artist && <span className="truncate min-w-0" lang={names.lang}>{names.artist}</span>}
-                    {names.artist && <span aria-hidden="true">·</span>}
-                    <AddedBy name={item.addedBy} mine={mine} taken={!!item.claimedFrom} playerColors={playerColors} playerAvatars={playerAvatars} />
+                  {/* (wraps: where the row is too narrow for both, the button goes under the names) */}
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <div className="flex items-center gap-1.5 text-white/55 text-xs min-w-0 max-w-full">
+                      {names.artist && <span className="truncate min-w-0" lang={names.lang}>{names.artist}</span>}
+                      {/* (a song nobody sings yet says so with the button, where there is one) */}
+                      {!(open && canTake) && (
+                        <>
+                          {names.artist && <span aria-hidden="true">·</span>}
+                          <AddedBy name={item.addedBy} mine={mine} taken={!!item.claimedFrom} playerColors={playerColors} playerAvatars={playerAvatars} />
+                        </>
+                      )}
+                    </div>
+                    {canTake && (
+                      <button
+                        type="button"
+                        onClick={() => onAssign?.(index, item, currentUserName)}
+                        className="btn h-7 px-2.5 gap-1 text-xs flex-shrink-0 bg-white/[0.09] text-white/90 hover:bg-[#ff5cd6] hover:text-white"
+                        aria-label={`${t('queue.take')}: ${names.title}`}
+                      >
+                        <MicIcon size={12} />
+                        {t('queue.take')}
+                      </button>
+                    )}
                   </div>
                   {pending && <PendingProgress entry={item} waitsAtFront={index === frontPending && (nextIndex === -1 || index < nextIndex)} />}
                 </div>
-                {canTake && (
-                  <button
-                    type="button"
-                    onClick={() => onAssign?.(index, item, currentUserName)}
-                    className="btn-icon w-8 h-8 -mr-1 text-white/45 hover:text-white"
-                    title={t('queue.take')}
-                    aria-label={`${t('queue.take')}: ${names.title}`}
-                  >
-                    <MicIcon size={15} />
-                  </button>
-                )}
                 {canLetGo && (
                   <button
                     type="button"

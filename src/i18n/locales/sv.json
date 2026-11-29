@@ -78,6 +78,8 @@
     "partyName": "Fest {{date}}",
     "start": "Starta",
     "startHint": "Startar en fest med första låten, resten hamnar i kön",
+    "noSingers": "Starta utan sångare",
+    "noSingersHint": "Låtarna har inget namn än: alla väljer sina med ”{{take}}”.",
     "edit": "Redigera",
     "back": "Alla spellistor",
     "name": "Spellistans namn",

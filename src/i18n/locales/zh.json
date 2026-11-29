@@ -76,6 +76,8 @@
     "partyName": "派对 {{date}}",
     "start": "开始",
     "startHint": "用第一首歌开始派对,其余的歌加入播放队列",
+    "noSingers": "开始时不指定歌手",
+    "noSingersHint": "歌曲上还没有名字：每个人用“{{take}}”选自己的歌。",
     "edit": "编辑",
     "back": "全部歌单",
     "name": "歌单名称",

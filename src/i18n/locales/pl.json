@@ -82,6 +82,8 @@
     "partyName": "Impreza {{date}}",
     "start": "Zacznij",
     "startHint": "Zaczyna imprezę od pierwszej piosenki, reszta trafia do kolejki",
+    "noSingers": "Zacznij bez śpiewających",
+    "noSingersHint": "Piosenki nie mają jeszcze imion: każdy wybiera swoje przyciskiem „{{take}}”.",
     "edit": "Edytuj",
     "back": "Wszystkie playlisty",
     "name": "Nazwa playlisty",

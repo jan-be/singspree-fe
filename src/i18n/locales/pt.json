@@ -78,6 +78,8 @@
     "partyName": "Festa {{date}}",
     "start": "Começar",
     "startHint": "Começa uma festa com a primeira música; as outras entram na fila",
+    "noSingers": "Começar sem cantores",
+    "noSingersHint": "As músicas ainda não têm nome: cada um escolhe as suas com “{{take}}”.",
     "edit": "Editar",
     "back": "Todas as playlists",
     "name": "Nome da playlist",
