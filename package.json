@@ -42,6 +42,7 @@
   ],
   "scripts": {
     "dev": "vite",
+    "dev:live": "vite --mode live",
     "build": "vite build && npm run prerender",
     "prerender": "vite build --ssr src/prerender/render.tsx --outDir .prerender --logLevel warn && bun .prerender/render.js",
     "preview": "vite preview",

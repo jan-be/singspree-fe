@@ -33,6 +33,10 @@ const BE_ROOT = ['singspree-be', 'singpro-be'].map(n => path.resolve(SINGSPREE_R
   ?? path.resolve(SINGSPREE_ROOT, 'singspree-be');
 // iris.mp3 and iris2.mp3, sung recordings kept outside the repos
 const RECORDINGS_DIR = path.resolve(SINGSPREE_ROOT, 'claude-generated', 'singpro-perf');
+// Where they are missing (a clone on another machine, the pull request checks),
+// the tests that listen to them are skipped
+const NO_IRIS = !existsSync(path.resolve(RECORDINGS_DIR, 'iris.mp3'));
+const NO_IRIS2 = !existsSync(path.resolve(RECORDINGS_DIR, 'iris2.mp3'));
 const MODEL_PATH = path.resolve(ROOT, 'public', 'model.onnx');
 
 // --- Shared helpers ---
@@ -249,7 +253,9 @@ describe('Model and pipeline sanity checks', () => {
     // No hard failure if model doesn't detect synthetic audio
   });
 
-  it('parses Iris lyrics correctly', () => {
+  it('parses Iris lyrics correctly', ({ skip }) => {
+    // The lyrics come from the backend, running or checked out next to this repo (beforeAll above)
+    skip(!lyricData, 'no backend to read the Iris lyrics from');
     expect(lyricData.bpm).toBeGreaterThan(0);
     expect(lyricData.gap).toBeGreaterThanOrEqual(0);
     expect(lyricData.lyricLines.length).toBeGreaterThan(10);
@@ -268,7 +274,7 @@ const withinCount = (stats: RecordingStats, n: number) => {
   return entry[1];
 };
 
-describe('Pitch accuracy: iris.mp3', () => {
+describe.skipIf(NO_IRIS)('Pitch accuracy: iris.mp3', () => {
   let stats: RecordingStats;
 
   beforeAll(async () => {
@@ -300,7 +306,7 @@ describe('Pitch accuracy: iris.mp3', () => {
   });
 });
 
-describe('Pitch accuracy: iris2.mp3', () => {
+describe.skipIf(NO_IRIS2)('Pitch accuracy: iris2.mp3', () => {
   let stats: RecordingStats;
 
   beforeAll(async () => {
@@ -337,7 +343,7 @@ describe('Pitch accuracy: iris2.mp3', () => {
 // swift-f0's internal STFT hop is 256 samples, so:
 //   1280 → ~5 output frames, 960 → ~3-4, 640 → ~2-3, 480 → ~1-2, 320 → ~1, 256 → ~1
 
-describe('Sample size benchmark: inference time + accuracy', () => {
+describe.skipIf(NO_IRIS2)('Sample size benchmark: inference time + accuracy', () => {
   // The wrapped second network (tools/ort-minimal/make_model.py) needs at least
   // 768 samples; the app sends 1280 (scored) and 768 (the opt-in provisional pitch)
   const WINDOW_SIZES = [1280, 1024, 960, 768];
@@ -439,7 +445,7 @@ describe('Sample size benchmark: inference time + accuracy', () => {
 
 // --- Accuracy at different window sizes against lyrics ---
 
-describe('Sample size accuracy against lyrics', () => {
+describe.skipIf(NO_IRIS2)('Sample size accuracy against lyrics', () => {
   const WINDOW_SIZES_ACCURACY = [1280, 960, 768];
 
   for (const winSize of WINDOW_SIZES_ACCURACY) {
@@ -511,7 +517,7 @@ describe('Sample size accuracy against lyrics', () => {
 // calibration (levelCalibration.ts) lifts a quiet voice toward one level
 // before the model; these bars only keep the model from getting worse.
 
-describe('Gain invariance: ONNX model pitch consistency', () => {
+describe.skipIf(NO_IRIS2)('Gain invariance: ONNX model pitch consistency', () => {
   let baselinePitches: number[];
   let audio16k: Float32Array;
 

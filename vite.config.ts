@@ -14,22 +14,39 @@ const apiProxy = {
   },
 };
 
-export default defineConfig(({ isSsrBuild }) => ({
+// `--mode live` (bun run dev:live): the API is singspree.com's own, for working
+// on the frontend without a backend on this machine (CONTRIBUTING.md).
+const LIVE = 'https://singspree.com';
+const liveApiProxy = {
+  '/api': {
+    target: LIVE,
+    changeOrigin: true,
+    ws: true,
+    // The live API opens a party's socket for its own pages only: any other
+    // Origin gets a 403.
+    headers: { origin: LIVE },
+  },
+};
+// A port of its own, and no other: the end-to-end tests go to :3001
+// (playwright.config.ts) and start parties and bot singers there, which must
+// never be the live site's.
+const LIVE_PORT = 3003;
+
+const serverOptions = (live: boolean) => ({
+  port: live ? LIVE_PORT : 3001,
+  strictPort: live,
+  host: true,
+  proxy: live ? liveApiProxy : apiProxy,
+});
+
+export default defineConfig(({ isSsrBuild, mode }) => ({
   plugins: [
     react(),
     svgr(),
     tailwindcss(),
   ],
-  server: {
-    port: 3001,
-    host: true,
-    proxy: apiProxy,
-  },
-  preview: {
-    port: 3001,
-    host: true,
-    proxy: apiProxy,
-  },
+  server: serverOptions(mode === 'live'),
+  preview: serverOptions(mode === 'live'),
   build: {
     // TV browsers run years-old WebViews (a Fire OS 7 stick is the case that
     // found this), and Vite's default target assumes far more. Lowering it

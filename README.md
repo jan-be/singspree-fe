@@ -89,3 +89,9 @@ tools/           Building the minimal ONNX Runtime, the crawler list, song pitch
 docs/            The screenshots in this README
 ```
 </details>
+
+<details>
+<summary><b>Contributing</b></summary>
+
+The app runs on your machine without the backend: `bun install`, then `bun run dev:live`, and it uses singspree.com's songs and parties. [CONTRIBUTING.md](CONTRIBUTING.md) has the details.
+</details>
