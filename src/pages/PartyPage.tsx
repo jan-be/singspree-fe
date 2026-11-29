@@ -67,7 +67,7 @@ import {
   parseStanding,
   parseBinaryBatch,
 } from "../logic/WebsocketHandling";
-import QueuePanel from "../components/QueuePanel";
+import QueuePanel, { pendingChartCount } from "../components/QueuePanel";
 import QueueWindow, { PopOutButton } from "../components/QueueWindow";
 import SavePlaylistButton from "../components/SavePlaylistButton";
 import { handlePartyMessage, usePartyChartJobs, firstPlayable } from "../logic/partyChartJobs";
@@ -4866,6 +4866,8 @@ const PartyPage = () => {
       suggestFrom={partySuggestFrom}
       queuedIds={queue.flatMap(e => (e?.songId ? [e.songId] : []))}
       onAdd={handleQueueAdd}
+      onAddJob={handleQueueAddJob}
+      pendingCount={pendingChartCount(queue)}
       onHome={handleGoToMenu}
     />
   );

@@ -28,6 +28,10 @@ export interface QueueAddSongProps {
   suggestFrom?: string[];
   /** false: no songs listed until something is typed (SongPicker) */
   suggestions?: boolean;
+  /** the songs found hang under the box (the party page's top bar: SongPicker) */
+  dropdown?: boolean;
+  /** an artist's songs, asked for by the song page (SongPicker) */
+  asked?: { artist: string; n: number } | null;
 }
 
 /**
@@ -38,7 +42,7 @@ export interface QueueAddSongProps {
  * is ready (who may: the backend's switch, useChartOffer; the party's limit
  * on songs being charted: maxPending, pendingCount of them now).
  */
-const QueueAddSong = ({ onAdd, onAddJob, pendingCount = 0, queuedIds, suggestFrom, suggestions = true }: QueueAddSongProps) => {
+const QueueAddSong = ({ onAdd, onAddJob, pendingCount = 0, queuedIds, suggestFrom, suggestions = true, dropdown = false, asked = null }: QueueAddSongProps) => {
   const { t } = useTranslation();
   const maxPending = usePartyChartState(s => s.maxPending);
   const refused = usePartyChartState(s => s.notice);
@@ -72,6 +76,8 @@ const QueueAddSong = ({ onAdd, onAddJob, pendingCount = 0, queuedIds, suggestFro
         allowed: Boolean(onAddJob) && maxPending > 0,
       }}
       notice={notice}
+      dropdown={dropdown}
+      asked={asked}
     />
   );
 };

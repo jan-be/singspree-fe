@@ -48,6 +48,9 @@ export interface QueuePanelProps {
 
 const FAILED = new Set<string | undefined>(['failed', 'rejected']);
 
+/** Songs of the queue whose charts are still being made (the party's limit counts them) */
+export const pendingChartCount = (queue: QueueEntry[]) => queue.filter(e => isPendingEntry(e) && !FAILED.has(e.job.status)).length;
+
 /** Whose song an entry is: their avatar and name ("you" for your own); `taken`: someone else added it.
  *  Without a name nobody sings it yet, and it says so */
 const AddedBy = ({ name, mine, taken, playerColors, playerAvatars }: { name?: string; mine: boolean; taken: boolean; playerColors?: PlayerColors; playerAvatars?: AvatarPaths }) => {
@@ -181,7 +184,7 @@ const QueuePanel = ({ queue = [], canManage, currentUserName, playerColors, play
   const nextIndex = queue.findIndex(e => e?.songId);
   // the first song still being charted ahead of the next one to play says why it is passed over
   const frontPending = queue.findIndex(e => isPendingEntry(e) && !FAILED.has(e.job.status));
-  const pendingCount = queue.filter(e => isPendingEntry(e) && !FAILED.has(e.job.status)).length;
+  const pendingCount = pendingChartCount(queue);
   const queuedIds = useMemo(() => queue.flatMap(e => (e?.songId ? [e.songId] : [])), [queue]);
   const queuedSet = useMemo(() => new Set(queuedIds), [queuedIds]);
   // the add box does not move while someone adds (each add makes the queue above it a row longer)

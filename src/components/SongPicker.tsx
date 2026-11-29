@@ -10,6 +10,7 @@ import SearchBar, { type FoundSong, type SearchBarHandle } from "./SearchBar";
 import SongFilterBar from "./SongFilterBar";
 import SongThumb from "./SongThumb";
 import { ChartHint } from "./ChartOfferCard";
+import { endSearch } from "../logic/track";
 
 /** A song a picker hands on: from its list, a pasted link, the AI hint, a chart made here */
 export type PickedSong = FoundSong & { title: string; artist: string };
@@ -47,6 +48,14 @@ export interface SongPickerProps {
   signInNewTab?: boolean;
   /** a line under the box (the queue's: why a song was refused) */
   notice?: ReactNode;
+  /**
+   * The songs found hang under the box in a panel of their own (the party page's top bar), while the box or the
+   * panel has the focus; a press elsewhere or Escape closes it. Else they are right under the box, in the page.
+   */
+  dropdown?: boolean;
+  /** an artist's songs, asked for from outside (the song page's artist name; `n` tells two asks apart): the box
+   * shows the name, the list the songs they are credited on, until the box is changed */
+  asked?: { artist: string; n: number } | null;
 }
 
 /** The tick of a song in the list */
@@ -80,17 +89,59 @@ export const InListMark =({ label }: { label: string }) => (
  * box of their own): the list being made goes above the picker, never
  * between the box and its songs.
  */
-const SongPicker = ({ onPick, picked, pickedLabel, addLabel, full = false, suggestFrom, suggestionsLabel, suggestions = true, searchScope = null, placeholder, chart = {}, signInNewTab = false, notice }: SongPickerProps) => {
+const SongPicker = ({ onPick, picked, pickedLabel, addLabel, full = false, suggestFrom, suggestionsLabel, suggestions = true, searchScope = null, placeholder, chart = {}, signInNewTab = false, notice, dropdown = false, asked = null }: SongPickerProps) => {
   const { t } = useTranslation();
   const namesOf = useSongNames();
   const offerKind = useChartOffer();
   const [filters, setFilters] = useState<SongFilters>(NO_FILTERS);
+  // the artist whose songs are listed (asked), while the box still shows their name
+  const [artist, setArtist] = useState<string | null>(null);
   const [linkActive, setLinkActive] = useState(false);
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
   const barRef = useRef<SearchBarHandle>(null);
   const update = useCallback((patch: Partial<SongFilters>) => setFilters(f => ({ ...f, ...patch })), []);
 
+  useEffect(() => {
+    if (!asked) return;
+    if (searchScope) endSearch(searchScope); // (a pick from these is no pick from what was typed before)
+    setFilters(f => ({ ...f, q: asked.artist }));
+    setArtist(asked.artist);
+    setOpen(true);
+    // In the page: the box comes into sight, under a phone's player, which stays at the top (its scroll-margin).
+    // (not 'nearest': with the songs under it the picker is taller than the screen, and then nothing moves)
+    const root = rootRef.current;
+    if (!dropdown && root?.scrollIntoView) {
+      const { top } = root.getBoundingClientRect();
+      const margin = parseFloat(getComputedStyle(root).scrollMarginTop) || 0;
+      if (top < margin || top > window.innerHeight - 64) root.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    }
+  }, [asked?.n]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // The panel closes on a press elsewhere (a press on the video reaches no listener here: the window loses the
+  // focus to its frame) or on Escape
+  useEffect(() => {
+    if (!dropdown || !open) return undefined;
+    const away = (e: PointerEvent) => { if (!(e.target instanceof Node && rootRef.current?.contains(e.target))) setOpen(false); };
+    const escape = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    const blur = () => setOpen(false);
+    document.addEventListener('pointerdown', away);
+    document.addEventListener('keydown', escape);
+    window.addEventListener('blur', blur);
+    return () => {
+      document.removeEventListener('pointerdown', away);
+      document.removeEventListener('keydown', escape);
+      window.removeEventListener('blur', blur);
+    };
+  }, [dropdown, open]);
+
   const searching = Boolean(filters.q);
-  const query = useMemo(() => filtersToQuery(filters), [filters]);
+  const query = useMemo(() => {
+    if (!artist) return filtersToQuery(filters);
+    const params = new URLSearchParams(filtersToQuery({ ...filters, q: null }));
+    params.set('artist', artist);
+    return params.toString();
+  }, [filters, artist]);
   const { songs: found, match, loading, loadedOnce, sentinelRef } = useSongPages(query, { pageSize: PAGE_SIZE, searchScope, enabled: suggestions || searching });
   const suggested = useSuggestions(searching || !suggestions ? null : (suggestFrom ?? []), filters);
 
@@ -129,38 +180,35 @@ const SongPicker = ({ onPick, picked, pickedLabel, addLabel, full = false, sugge
   const showHint = searching && (filters.q?.length ?? 0) >= 3 && !linkActive
     && (match === 'weak' || match === 'none') && (offerKind === 'offer' || offerKind === 'signIn') && chart.allowed !== false;
 
-  const search = (
-    <div className="space-y-2">
-      <SearchBar
-        ref={barRef}
-        size="compact"
-        canListen={false}
-        value={filters.q ?? ''}
-        onChange={q => update({ q: q || null })}
-        onLinkActive={setLinkActive}
-        onSong={(song, source) => pick(song, source)}
-        onChartJob={chart.onJob}
-        chartHandedText={chart.handedText}
-        chartBlocked={chart.blocked}
-        signInNewTab={signInNewTab}
-        charts={chart.allowed !== false}
-        doneLabel={addLabel}
-        searchScope={searchScope}
-        placeholder={placeholder}
-      />
-      {(suggestions || searching) && <SongFilterBar filters={filters} onChange={update} size="compact" />}
-      {showHint && (
-        <ChartHint
-          query={filters.q!}
-          offerKind={offerKind}
-          onMake={(videoId, title) => barRef.current?.makeChart(videoId, title)}
-          onSong={pickById}
-          songLabel={addLabel}
-          signInNewTab={signInNewTab}
-          compact
-        />
-      )}
-    </div>
+  const box = (
+    <SearchBar
+      ref={barRef}
+      size="compact"
+      canListen={false}
+      value={filters.q ?? ''}
+      onChange={q => { setArtist(null); update({ q: q || null }); }}
+      onLinkActive={setLinkActive}
+      onSong={(song, source) => pick(song, source)}
+      onChartJob={chart.onJob}
+      chartHandedText={chart.handedText}
+      chartBlocked={chart.blocked}
+      signInNewTab={signInNewTab}
+      charts={chart.allowed !== false}
+      doneLabel={addLabel}
+      searchScope={searchScope}
+      placeholder={placeholder}
+    />
+  );
+  const hint = showHint && (
+    <ChartHint
+      query={filters.q!}
+      offerKind={offerKind}
+      onMake={(videoId, title) => barRef.current?.makeChart(videoId, title)}
+      onSong={pickById}
+      songLabel={addLabel}
+      signInNewTab={signInNewTab}
+      compact
+    />
   );
 
   let list: ReactNode = null;
@@ -217,9 +265,29 @@ const SongPicker = ({ onPick, picked, pickedLabel, addLabel, full = false, sugge
     );
   }
 
+  if (dropdown) {
+    // (no filters here: their menus would open inside the panel's scroll)
+    return (
+      <div ref={rootRef} className="relative" onFocus={() => setOpen(true)}>
+        {box}
+        {open && searching && (hint || notice || list) && (
+          <div data-search-results="" className="pop absolute inset-x-0 top-full mt-2 z-50 p-2 space-y-2 max-h-[min(36rem,calc(100vh-5.5rem))] overflow-y-auto overscroll-contain">
+            {hint}
+            {notice}
+            {list}
+          </div>
+        )}
+      </div>
+    );
+  }
+
   return (
-    <div className="space-y-2.5">
-      {search}
+    <div ref={rootRef} className="space-y-2.5 scroll-mt-[calc(var(--watch-player,0px)+0.75rem)]">
+      <div className="space-y-2">
+        {box}
+        {(suggestions || searching) && <SongFilterBar filters={filters} onChange={update} size="compact" />}
+        {hint}
+      </div>
       {notice}
       {list}
     </div>

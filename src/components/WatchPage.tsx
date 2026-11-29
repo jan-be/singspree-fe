@@ -8,7 +8,8 @@ import { useSuggestions } from "../logic/useSuggestions";
 import { commentIdOf, compactNumber, fetchPlays, fetchSocial, likesAfter, nextVote, setVote, type SongSocial } from "../logic/songSocial";
 import type { SongNamesSource } from "../logic/lyricsScripts";
 import type { WatchLayout } from "../logic/watchLayout";
-import type { AddToQueue } from "./QueueAddSong";
+import type { AddJobToParty } from "../logic/partyChartJobs";
+import QueueAddSong, { type AddToQueue } from "./QueueAddSong";
 import { StreamBar } from "./StreamShell";
 import SongComments from "./SongComments";
 import StarRating from "./StarRating";
@@ -46,11 +47,12 @@ function useSongSocial(songId: string | null) {
 /**
  * Under the player: the song's names, its plays, your best on it, the two
  * thumbs (how many are up is shown; how many are down nobody is told) and the
- * share button
+ * share button. The artist's name lists their songs (onArtist: the page's search)
  */
-const SongInfo = ({ songId, song, social, onSocial }: {
+const SongInfo = ({ songId, song, social, onSocial, onArtist }: {
   songId: string; song: (SongNamesSource & { generated?: boolean; beta?: boolean }) | null; social: SongSocial | null;
   onSocial: (update: (s: SongSocial | null) => SongSocial | null) => void;
+  onArtist?: (artist: string) => void;
 }) => {
   const { t, i18n } = useTranslation();
   const { user, best } = useAuth();
@@ -100,7 +102,18 @@ const SongInfo = ({ songId, song, social, onSocial }: {
           {names.title}
         </h1>
         <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-white/60">
-          <span className="text-white/85 font-medium">{names.artist}</span>
+          {onArtist && song?.artist ? (
+            <button
+              type="button"
+              onClick={() => onArtist(song.artist!)}
+              data-song-artist=""
+              className="p-0 bg-transparent border-0 text-white/85 font-medium cursor-pointer hover:text-white hover:underline underline-offset-2 text-left"
+            >
+              {names.artist}
+            </button>
+          ) : (
+            <span className="text-white/85 font-medium">{names.artist}</span>
+          )}
           {social && (
             <>
               <span aria-hidden="true">·</span>
@@ -320,6 +333,9 @@ export interface WatchPageProps {
   suggestFrom: string[];
   queuedIds: string[];
   onAdd?: AddToQueue;
+  /** a song whose chart is being made joins the queue (the search's pasted link), and how many are now */
+  onAddJob?: AddJobToParty;
+  pendingCount?: number;
   /** the wordmark's click: the party page's goodbye before it goes home */
   onHome: () => void;
 }
@@ -353,8 +369,13 @@ const isTextField = (target: EventTarget) => target instanceof HTMLElement && ta
  *
  * The player's box tells the stage its height (--stage-h): what the stage
  * sizes by the screen's height (the highway) goes by the box's there.
+ *
+ * The song search is the front page's, adding to the queue (QueueAddSong): in
+ * the top bar with the songs in a panel under it ('wide'), or under a phone's
+ * player with the songs under it in the page. The artist's name under the
+ * player looks for their songs there.
  */
-const WatchPage = ({ layout, boxed, stage, songId, song, queue, suggestFrom, queuedIds, onAdd, onHome }: WatchPageProps) => {
+const WatchPage = ({ layout, boxed, stage, songId, song, queue, suggestFrom, queuedIds, onAdd, onAddJob, pendingCount = 0, onHome }: WatchPageProps) => {
   const boxRef = useRef<HTMLDivElement>(null);
   const on = layout != null;
   const wide = layout === 'wide';
@@ -368,6 +389,21 @@ const WatchPage = ({ layout, boxed, stage, songId, song, queue, suggestFrom, que
   const askedFor = useRef<{ id: string; songId: string } | null>(null);
   if (asked && askedFor.current?.id !== asked) askedFor.current = { id: asked, songId };
   const focus = asked && askedFor.current?.songId === songId ? asked : null;
+  // An artist's songs, asked for by their name under the player
+  const [artistAsked, setArtistAsked] = useState<{ artist: string; n: number } | null>(null);
+  const askArtist = useCallback((artist: string) => setArtistAsked(a => ({ artist, n: (a?.n ?? 0) + 1 })), []);
+  const searchBox = on && (
+    <QueueAddSong
+      dropdown={wide}
+      suggestions={false}
+      onAdd={onAdd}
+      onAddJob={onAddJob}
+      pendingCount={pendingCount}
+      queuedIds={queuedIds}
+      suggestFrom={suggestFrom}
+      asked={artistAsked}
+    />
+  );
 
   useLayoutEffect(() => {
     const box = boxRef.current;
@@ -382,7 +418,7 @@ const WatchPage = ({ layout, boxed, stage, songId, song, queue, suggestFrom, que
   return (
     <div className={boxed ? 'min-h-screen' : 'contents'} data-watch={on ? (boxed ? layout : 'stage') : undefined}>
       {/* (contents: the bar sticks to the top of the page, not of a box of its own) */}
-      {wide && <div className={boxed ? 'contents' : 'hidden'}><StreamBar onHome={onHome} solid /></div>}
+      {wide && <div className={boxed ? 'contents' : 'hidden'}><StreamBar onHome={onHome} solid>{searchBox}</StreamBar></div>}
       <div className={!boxed ? 'contents' : wide ? WIDE_PAGE : 'pb-24'}>
         <div className={boxed && wide ? 'min-w-0' : 'contents'}>
           <div ref={boxRef} className={!boxed ? 'contents' : wide ? WIDE_BOX : typing ? COLUMN_BOX_TYPING : COLUMN_BOX}>
@@ -394,7 +430,8 @@ const WatchPage = ({ layout, boxed, stage, songId, song, queue, suggestFrom, que
               onFocus={e => { if (isTextField(e.target)) setTyping(true); }}
               onBlur={e => { if (isTextField(e.target)) setTyping(false); }}
             >
-              <SongInfo songId={songId} song={song} social={social} onSocial={setSocial} />
+              {!wide && <div className="mt-3" data-watch-search="">{searchBox}</div>}
+              <SongInfo songId={songId} song={song} social={social} onSocial={setSocial} onArtist={askArtist} />
               {!wide && <Recommendations row suggestFrom={suggestFrom} queuedIds={queued} onAdd={onAdd} />}
               <div className="mt-6 pt-6 border-t border-white/[0.08]">
                 <SongComments
