@@ -114,6 +114,8 @@ import { stemPlayback } from "../logic/stemPlayback";
 import { VideoClock, readPlayer } from "../logic/videoClock";
 import { HostClock, Leg, songTimeAhead } from "../logic/hostClock";
 import { catchUpRate, clampSpeed } from "../logic/playbackSpeed";
+import { clampKey, heardKey, readKey, toChartKey } from "../logic/songKey";
+import { createKeyShift, keyShiftPaths, type KeyShift } from "../logic/keyShift";
 import { shouldRestart } from "../logic/stemSync";
 import { audioLatencyHint } from "../logic/audioLatencyFlag";
 import { leadEstimate, nextLead } from "../logic/outputLead";
@@ -623,8 +625,8 @@ const PartyPage = () => {
   const [playerAvatars, setPlayerAvatars] = useState<AvatarPaths>({});
   const learnPlayerAvatars = useCallback((players: Parameters<typeof learnAvatars>[1]) => setPlayerAvatars(prev => learnAvatars(prev, players)), []);
   const [members, setMembers] = useState<string[]>([]);
-  // Who runs the party with the host (co-hosts), whether new people may join
-  // and the voices on the speakers: the server's party:settings
+  // Who runs the party with the host (co-hosts), whether new people may join,
+  // the host page's auto-skip and the voices on the speakers: the server's party:settings
   // (logic/partyRoles.ts). The host's name, and the seats that are another
   // microphone of a page (no people: never co-hosts), for the QR code card.
   const [partySettings, setPartySettings] = useState(NO_SETTINGS);
@@ -662,8 +664,46 @@ const PartyPage = () => {
     return () => { active = false; };
   }, [songEnded, activeSongId]); // eslint-disable-line react-hooks/exhaustive-deps
   // The video's intros, outros and other non-music stretches (SponsorBlock):
-  // the host's page skips them, always (the frame loop)
+  // the host's page skips them by itself while auto-skip is on (the frame
+  // loop); off, the host and co-hosts get a Skip button while one plays
+  const [activeSkipSegment, setActiveSkipSegmentState] = useState<SkipSegment | null>(null); // current skippable segment or null
+  // The frame loop asks every frame; only a different segment is a state change
+  const activeSkipRef = useRef<SkipSegment | null>(null);
+  const setActiveSkipSegment = useCallback((seg: SkipSegment | null) => {
+    if (activeSkipRef.current === seg) return;
+    activeSkipRef.current = seg;
+    setActiveSkipSegmentState(seg);
+  }, []);
   const skipSegmentsRef = useRef<SkipSegment[]>([]); // [{start, end, category}] from SponsorBlock
+
+  // Auto-skip toggle (the settings menu): when enabled, host auto-seeks past
+  // SponsorBlock segments without needing to press the Skip button. Persisted
+  // to localStorage.
+  const [autoSkip, setAutoSkip] = useState(() => {
+    try {
+      const stored = localStorage.getItem('singspree_auto_skip');
+      return stored === null ? true : stored === 'true'; // default ON
+    }
+    catch { return true; }
+  });
+  const autoSkipRef = useRef(autoSkip);
+  autoSkipRef.current = autoSkip;
+  // The host page's switch, also when a co-host flips it (party:settings): the
+  // host page tells the party what it does, so co-hosts see it in their menu
+  const applyAutoSkip = useCallback((next: boolean) => {
+    autoSkipRef.current = next;
+    setAutoSkip(next);
+    try { localStorage.setItem('singspree_auto_skip', String(next)); } catch { /* */ }
+  }, []);
+  const toggleAutoSkip = useCallback(() => {
+    const w = wssRef.current;
+    if (isHostRef.current) {
+      applyAutoSkip(!autoSkipRef.current);
+      if (w) sendPartySettings(w, { autoSkip: autoSkipRef.current });
+    } else if (w && partyAutoSkipRef.current !== null) {
+      sendPartySettings(w, { autoSkip: !partyAutoSkipRef.current }); // done on the host page, which tells everyone
+    }
+  }, [applyAutoSkip]);
 
   // The song's speed (the speed slider in the settings menu, the host's and
   // co-hosts'). The host's page plays its video and its stems at it and tells
@@ -676,6 +716,24 @@ const PartyPage = () => {
   songRateRef.current = songRate;
   // A co-host's move of the slider: the host's word on it is on its way for a moment (see the video:time handler)
   const rateAskedAtRef = useRef(-Infinity);
+
+  // The song's key (the Key slider next to the speed's, the host's and
+  // co-hosts'; songKey.ts): how many semitones from its recording the song
+  // plays. Only the stems can be moved (keyShift.ts), so the host page's
+  // stems decide: that page tells the party the key its speakers play with
+  // every video:time (`key`), and every page takes its microphones' pitch
+  // back by the key it hears (micKey), so the chart, the score and the
+  // highway stay as they are. Here: on the host's page the key asked for,
+  // elsewhere the one the host's last video:time said. A new song starts in
+  // its own key again (a key is one song's, for one singer).
+  const [songKey, setSongKey] = useState(0);
+  const songKeyRef = useRef(0);
+  songKeyRef.current = songKey;
+  const keyAskedAtRef = useRef(-Infinity); // (as rateAskedAtRef)
+  // This device's pitch shifter could not be had (no AudioWorklet, or it did not load)
+  const [keyFailed, setKeyFailed] = useState(false);
+  // What the page does when its stems' key changed (set below, where the stems' sync is)
+  const onKeyShiftRef = useRef<() => void>(() => {});
 
   // ── Stem audio: when both karaoke + vocals are available, mute YouTube and
   //    play both stems from our server with independent volume control. ──
@@ -750,7 +808,8 @@ const PartyPage = () => {
   const stemPlayerRef = useRef<PageStemPlayer | null>(null);    // StemPlayer: both stems decoded, played on the context's clock
   // The shared AudioContext and its two GainNodes (instrumental, vocals), made together, and
   // `music`: both stems' mix (no output of its own), which the voices on the speakers are measured against
-  const audioRef = useRef<{ ctx: AudioContext; karaoke: GainNode; vocals: GainNode; music: GainNode } | null>(null);
+  // (out to the speakers, straight or through the key's pitch shifter: `key`, keyShift.ts)
+  const audioRef = useRef<{ ctx: AudioContext; karaoke: GainNode; vocals: GainNode; music: GainNode; key: KeyShift } | null>(null);
   const sessionKeeperRef = useRef<HTMLAudioElement | null>(null); // silent <audio> looping while the stems play (see keepAudioSession)
 
   hasStemsRef.current = hasStems;
@@ -781,13 +840,16 @@ const PartyPage = () => {
       return null;
     }
     const kGain = made.createGain();
-    kGain.connect(made.destination);
     const vGain = made.createGain();
-    vGain.connect(made.destination);
+    // Both stems as they are heard, on their way to the speakers: in the song's
+    // own key straight from their gains, in another through the pitch shifter
     const music = made.createGain();
-    kGain.connect(music);
-    vGain.connect(music);
-    audio = { ctx: made, karaoke: kGain, vocals: vGain, music };
+    music.connect(made.destination);
+    const key = createKeyShift(made, keyShiftPaths({ karaoke: kGain, vocals: vGain }), music, {
+      onChange: () => onKeyShiftRef.current(),
+      log: line => debugLog('stems', line),
+    });
+    audio = { ctx: made, karaoke: kGain, vocals: vGain, music, key };
     audioRef.current = audio;
     applyStemGains();
     return audio;
@@ -1037,7 +1099,8 @@ const PartyPage = () => {
   // it, a joiner's host clock), and the lead in song seconds at it (the lead is
   // the audio's way in seconds of ours: at 0.8× that is 0.8 of it in song time)
   const clockRate = () => (isHostRef.current ? videoClock.rate : hostClock.rate);
-  const stemLead = () => stemLeadRef.current * clockRate();
+  // (in another key the sound also comes out of the pitch shifter later, by its fixed delay: keyShift.ts)
+  const stemLead = () => (stemLeadRef.current + (audioRef.current?.key.latency ?? 0)) * clockRate();
   const alignStems = useCallback((clockTime: number, immediate = false) => {
     const player = stemPlayerRef.current;
     if (!player?.loaded) return;
@@ -1098,6 +1161,38 @@ const PartyPage = () => {
     stemPlayerRef.current?.pause();
     sessionKeeperRef.current?.pause();
   }, []);
+
+  // This device's stems play in the song's key, while it has stems and plays
+  // them (a joiner with the sound off loads no shifter for nothing). The
+  // shifter comes with the first key that is not the recording's.
+  useEffect(() => {
+    const key = hasStems && joinerSoundOn ? songKey : 0;
+    if (key !== 0) pageAudio()?.key.set(key);
+    else audioRef.current?.key.set(0);
+  }, [songKey, hasStems, joinerSoundOn, pageAudio]);
+  // Their key changed, or the shifter turned out not to work here: the moved
+  // sound comes out later by the shifter's delay (stemLead), so the stems
+  // jump to their new place at once rather than at the next check
+  onKeyShiftRef.current = () => {
+    const shift = audioRef.current?.key;
+    if (!shift) return;
+    setKeyFailed(shift.state === 'failed');
+    if (stemPlayerRef.current?.playing) alignStems(isHostRef.current ? hostVideoTime() : getHostVideoTime(), true);
+  };
+  // The host's page: a new song plays in its own key, and so does one whose
+  // sound YouTube carries here (nothing of ours to move) or whose shifter failed
+  useEffect(() => { if (isHost) setSongKey(0); }, [isHost, activeSongId]);
+  useEffect(() => {
+    if (isHost && songKey !== 0 && (keyFailed || (stemsKnown && !hasStems))) setSongKey(0);
+  }, [isHost, songKey, keyFailed, stemsKnown, hasStems]);
+  // The key this device's microphones hear the song in: sung pitches are taken back by it (songKey.ts)
+  const micKey = () => heardKey({
+    partyKey: songKeyRef.current,
+    ownSound: isHostRef.current || joinerSoundOnRef.current,
+    ownKey: audioRef.current?.key.key ?? 0,
+  });
+  const micKeyRef = useRef(micKey);
+  micKeyRef.current = micKey;
 
   // The host's stems wait for the picture after a seek of ours (seekVideo)
   // and through a long stall, and start once the clock shows the video
@@ -1211,6 +1306,8 @@ const PartyPage = () => {
   isHostRef.current = isHost;
   const isCohostRef = useRef(isCohost);
   isCohostRef.current = isCohost;
+  const partyAutoSkipRef = useRef<boolean | null>(null); // the host page's auto-skip, as the party heard it
+  partyAutoSkipRef.current = partySettings.autoSkip;
   const canControlRef = useRef(canControl);
   canControlRef.current = canControl;
   const activeSongIdRef = useRef(activeSongId);
@@ -1463,7 +1560,7 @@ const PartyPage = () => {
     if (!preview) alignStems(seconds, true); // the stems jump with it, not at the next sync
     showTitleCover();
   }, [showTitleCover, alignStems]);
-  // A co-host's seek (the timeline, a lyric line) is the host page's to do.
+  // A co-host's seek (the timeline, a lyric line, a skipped intro) is the host page's to do.
   // A drag along the timeline asks on every move: the host page gets the
   // latest position five times a second, not sixty seeks
   const coSeekRef = useRef<{ at: number; timer: number | null; time: number }>({ at: 0, timer: null, time: 0 }); // (time: set before every send)
@@ -1481,6 +1578,8 @@ const PartyPage = () => {
     else if (!s.timer) s.timer = setTimeout(send, wait);
   }, []);
   useEffect(() => () => clearTimeout(coSeekRef.current.timer), []);
+  // The segment a co-host asked to skip: not offered again while the host's time still shows it
+  const skippedSegRef = useRef<SkipSegment | null>(null);
   // The speed slider (the host and co-hosts). On the host's page the video
   // plays at it at once; the stems follow the video's clock, and the next
   // video:time tells the party. A co-host's goes to the host's page
@@ -1499,6 +1598,18 @@ const PartyPage = () => {
     setSongRate(r);
     sendPlaybackControl(w, { action: 'speed', rate: r });
   }, [applySpeed]);
+  // The Key slider (the host and co-hosts), as the speed's: the host's page
+  // moves its stems, and its next video:time tells the party; a co-host's
+  // goes to the host's page. Only a song with stems on the host's page moves.
+  const changeKey = useCallback((key: number) => {
+    const k = clampKey(key);
+    if (isHostRef.current) { if (k === 0 || hasStemsRef.current) setSongKey(k); return; }
+    const w = wssRef.current;
+    if (!isCohostRef.current || !w) return;
+    keyAskedAtRef.current = performance.now();
+    setSongKey(k);
+    sendPlaybackControl(w, { action: 'key', key: k });
+  }, []);
   const togglePlayback = useCallback(() => {
     // The host pauses the song; a co-host has the host's page do it. A
     // joiner's own pause stopped its copy of the video and the music until
@@ -2026,6 +2137,7 @@ const PartyPage = () => {
           titles: jsonObj.data.titles, language: jsonObj.data.language,
         });
         skipSegmentsRef.current = jsonObj.data.skipSegments ?? [];
+        setActiveSkipSegment(null);
         // (the chart came from a site without the stems: this browser's pass for them, and for its take, at the site that has them)
         const homePass = homePassOf(jsonObj.home);
         rememberHomePass(activeSongId, homePass);
@@ -2176,13 +2288,24 @@ const PartyPage = () => {
               }
             }
 
-            // The host's page skips intros, outros and other non-music stretches:
-            // a seek past the segment. Without a player yet (loading, or a failed
-            // video coming back) the clock stands at 0:00, inside an intro: the seek
-            // waits for the player. The clock stands at seg.end from the seek on (seekVideo).
-            if (isHostRef.current && player && skipSegmentsRef.current.length > 0) {
+            // Check if current time is inside a skippable segment (host only)
+            if (isHostRef.current && skipSegmentsRef.current.length > 0) {
               const seg = skipSegmentsRef.current.find(s => videoTime >= s.start && videoTime < s.end);
-              if (seg) seekVideo(seg.end);
+              if (autoSkipRef.current) {
+                // Auto-skip: seek past the segment, never offer the Skip button. Without a
+                // player yet (loading, or a failed video coming back) the clock stands at 0:00,
+                // inside an intro: the seek waits for the player, and the button stays away
+                // (it showed there before). The clock stands at seg.end from the seek on (seekVideo).
+                if (seg && player) seekVideo(seg.end);
+                setActiveSkipSegment(null);
+              } else {
+                setActiveSkipSegment(seg ?? null);
+              }
+            } else if (isCohostRef.current && skipSegmentsRef.current.length > 0) {
+              // A co-host is offered the button where the host's page does not skip by itself
+              const seg = skipSegmentsRef.current.find(s => videoTime >= s.start && videoTime < s.end) ?? null;
+              if (seg !== skippedSegRef.current) skippedSegRef.current = null;
+              setActiveSkipSegment(partyAutoSkipRef.current === false && seg !== skippedSegRef.current ? seg : null);
             }
 
             const w = wssRef.current;
@@ -2201,6 +2324,8 @@ const PartyPage = () => {
                     duration: player.getDuration?.(),
                     // The speed the video plays at, as its player reports it: the joiners' clocks run at it
                     rate: videoClock.rate,
+                    // The key this page's stems play in (0 with YouTube's sound): every microphone takes its singer's pitch back by it
+                    key: audioRef.current?.key.key ?? 0,
                     // The sliders, while the song has stems: how often a party turns the singer down (song_playtime)
                     ...(hasStemsRef.current ? { mix: { v: vocalsLevelRef.current, i: instrumentalLevelRef.current } } : {}),
                   });
@@ -2366,7 +2491,7 @@ const PartyPage = () => {
   const startRecordingIfActive = useCallback((songId: string | undefined, info: SongApiData | null, ld: LyricData | null, recorderInstance?: MicRecorder) => {
     const rec = recorderInstance || micRecorderRef.current;
     if (!rec || !songId || songId === 'none' || !saveRecordingsRef.current) return;
-    if (songRateRef.current !== 1) return; // (see the take effect below)
+    if (songRateRef.current !== 1 || songKeyRef.current !== 0) return; // (see the take effects below)
     const sessionId = getSessionId();
     const play = currentPlayRef.current;
     rec.start({
@@ -2397,6 +2522,13 @@ const PartyPage = () => {
     micRecorderRef.current.discard();
     debugLog('mic', `speed ${songRate}: no take of this song`);
   }, [songRate]);
+  // Nor of a song in another key: the take is played back over the song's
+  // instrumental as recorded, and a voice a few semitones off it is no keepsake
+  useEffect(() => {
+    if (songKey === 0 || !micRecorderRef.current?.isRecording) return;
+    micRecorderRef.current.discard();
+    debugLog('mic', `key ${songKey}: no take of this song`);
+  }, [songKey]);
 
   // The microphone panel's difficulty slider: at once, for the song so far too (the server counts every level)
   const handleDifficultyChange = useCallback((level: Difficulty) => {
@@ -2514,7 +2646,7 @@ const PartyPage = () => {
     // Underruns (where the browser counts them): the audio thread missed its deadline
     const ps = ctx?.playbackStats;
     const underruns = ps ? ` underruns=${ps.underrunEvents ?? ps.fallbackFramesEvents ?? '?'} (${ms(ps.underrunDuration ?? ps.fallbackFramesDuration ?? null)}) avg=${ms(ps.averageLatency ?? null)}` : '';
-    lines.push(`audioCtx: ${ctx ? `${ctx.state} ${ctx.sampleRate}Hz hint=${audioLatencyHint() ?? 'default'} base=${ms(ctx.baseLatency)} out=${ms(ctx.outputLatency)}${underruns}` : 'none'} gain k=${audio?.karaoke.gain.value.toFixed(2) ?? '-'} v=${audio?.vocals.gain.value.toFixed(2) ?? '-'}`);
+    lines.push(`audioCtx: ${ctx ? `${ctx.state} ${ctx.sampleRate}Hz hint=${audioLatencyHint() ?? 'default'} base=${ms(ctx.baseLatency)} out=${ms(ctx.outputLatency)}${underruns}` : 'none'} gain k=${audio?.karaoke.gain.value.toFixed(2) ?? '-'} v=${audio?.vocals.gain.value.toFixed(2) ?? '-'} key=${audio ? `${audio.key.key} (${audio.key.state}${audio.key.latency ? ` +${ms(audio.key.latency)}` : ''})` : '-'} party=${songKeyRef.current}`);
     const sp = stemPlayerRef.current;
     const keeper = sessionKeeperRef.current;
     lines.push(sp
@@ -2772,7 +2904,8 @@ const PartyPage = () => {
         : hostVideoTime();
       // The recording out of the speakers is not this singer: such a window
       // goes on without its pitch, as if nobody had sung (recordingVoice.ts)
-      const heard = msg.data.freq;
+      // (sung along to a song in another key: taken back to the chart's first, so everything below sees the chart's key)
+      const heard = toChartKey(msg.data.freq, micKeyRef.current());
       const recording = heard > 0 && (recordingVoiceRef.current?.push(videoTime, heard) ?? false);
       const freq = recording ? 0 : heard;
       // Everyone sings along to what the speakers play, and that reaches this
@@ -2827,7 +2960,7 @@ const PartyPage = () => {
       const username = currentUserNameRef.current;
       const line = live.provisional?.username === username ? live.provisional : (live.provisional = { username, notes: [] });
       if (line.notes.length >= MAX_PROVISIONAL) line.notes.shift(); // nobody draws them while the page is hidden
-      line.notes.push({ videoTime: videoTime - lastDelayRef.current, freq, at: performance.now() });
+      line.notes.push({ videoTime: videoTime - lastDelayRef.current, freq: toChartKey(freq, micKeyRef.current()), at: performance.now() });
     });
   }, [setOnProvisional, isSongPlaying, hostVideoTime, songTimeHeld]);
 
@@ -2872,6 +3005,7 @@ const PartyPage = () => {
         chart: () => live.frame.tickData?.lyricData,
         isSongPlaying,
         held: songTimeHeld,
+        songKey: () => micKeyRef.current(),
         gpu: isPitchGpuEnabled(),
         voice: voicesRef.current?.extraVoice(slot.name.trim()),
         onState: st => setExtraStates(prev => ({ ...prev, [id]: st })),
@@ -3055,6 +3189,8 @@ const PartyPage = () => {
       // Lyrics for server-side scoring go with it (may have been fetched before WS connected)
       if (isHost) {
         announceSong(wsInstance);
+        // What this page does with intros and outros: co-hosts see it and can switch it
+        sendPartySettings(wsInstance, { autoSkip: autoSkipRef.current });
         if (pageSpeed.slow) sendPartyPace(wsInstance, true); // (the server keeps it per socket)
       }
 
@@ -3207,15 +3343,20 @@ const PartyPage = () => {
       // The voices on the speakers: their connections' setup, the host coming back, someone leaving
       voicesRef.current?.onMessage(jsonObj);
 
-      // Co-hosts, the joining switch, the voices (also in party:state)
+      // Co-hosts, the joining switch, the host page's auto-skip, the voices (also in party:state)
       if (jsonObj.type === "party:state" || jsonObj.type === "party:settings") {
         setPartySettings(prev => readSettings(prev, jsonObj.data));
+        // A co-host switched auto-skip: this page is the one that skips. Not
+        // from party:state, which comes before this page's own word (onOpen).
+        if (isHost && jsonObj.type === "party:settings" && typeof jsonObj.data?.autoSkip === 'boolean' && jsonObj.data.autoSkip !== autoSkipRef.current) {
+          applyAutoSkip(jsonObj.data.autoSkip);
+        }
       }
 
-      // A co-host's play, pause, seek, duet switch or speed: this page plays the
+      // A co-host's play, pause, seek, duet switch, speed or key: this page plays the
       // song, so it is done here (its video:time and lyrics tell the others)
       if (isHost && jsonObj.type === "playback:control") {
-        const { action, time, on, rate } = jsonObj.data ?? {};
+        const { action, time, on, rate, key } = jsonObj.data ?? {};
         const player = iframePlayerRef.current;
         try {
           if (action === 'pause') player?.pauseVideo?.();
@@ -3223,6 +3364,7 @@ const PartyPage = () => {
           else if (action === 'seek' && time !== undefined && Number.isFinite(time) && player) seekVideo(time);
           else if (action === 'duet' && typeof on === 'boolean' && on !== duetModeRef.current) applyDuetMode(on);
           else if (action === 'speed' && typeof rate === 'number') changeSpeed(rate);
+          else if (action === 'key' && typeof key === 'number') changeKey(key);
         } catch { /* a player being replaced: the co-host can press again */ }
       }
 
@@ -3380,6 +3522,13 @@ const PartyPage = () => {
         if (hostClock.rate !== songRateRef.current && performance.now() - rateAskedAtRef.current > 2000) {
           songRateRef.current = hostClock.rate;
           setSongRate(hostClock.rate);
+        }
+        // The key the host's speakers play the song in (none: the recording's): this page's stems
+        // and microphones follow. A co-host who just moved the slider keeps theirs for a moment.
+        const hostKey = readKey(jsonObj.data.key);
+        if (hostKey !== songKeyRef.current && performance.now() - keyAskedAtRef.current > 2000) {
+          songKeyRef.current = hostKey;
+          setSongKey(hostKey);
         }
         // The host's video length (newer hosts send it): same-state updates do not re-render
         const hostDuration = Number(jsonObj.data.duration);
@@ -3887,7 +4036,12 @@ const PartyPage = () => {
   const queuedNext = firstPlayable(queue);
   const endNext = queuedNext ?? nextSongInfo;
   // Where the song ends, for the queue pill's "Up next" in its last seconds: an outro the host's page skips ends it early
-  const upNextEnd = songEndAt(videoDuration, skipSegmentsRef.current);
+  // The Key slider: only a song with stems can be moved, on the page that plays them to the
+  // room (the host's own stems; a co-host goes by whether the song has any)
+  const keyState = !activeSongId || activeSongId === 'none' || !stemsKnown ? 'idle' as const
+    : isHost && keyFailed ? 'failed' as const
+      : (isHost ? hasStems : stemsFor.has || stemsFor.listed) ? 'ready' as const : 'noStems' as const;
+  const upNextEnd = songEndAt(videoDuration, (isHost ? autoSkip : partySettings.autoSkip !== false) ? skipSegmentsRef.current : []);
   const endLocals = (endSuggestions ?? []).filter(s => s.videoId);
   const endTiles: QueueSong[] | null = canControl && !queuedNext && (endNext?.songId || endLocals.length > 0) ? [
     ...(endNext && hasSongId(endNext) ? [endNext] : []),
@@ -3955,9 +4109,14 @@ const PartyPage = () => {
         onGoToMenu={handleGoToMenu}
         onEndParty={handleEndParty}
         onLeaveParty={handleLeaveParty}
+        autoSkip={isHost ? autoSkip : partySettings.autoSkip}
+        onToggleAutoSkip={isHost || (isCohost && partySettings.autoSkip !== null) ? toggleAutoSkip : undefined}
         speed={songRate}
         onSpeedChange={canControl ? changeSpeed : undefined}
         speedNote={stemsSatOut}
+        songKey={songKey}
+        onKeyChange={canControl ? changeKey : undefined}
+        keyState={keyState}
         isFixingTiming={isFixingTiming}
         onFixingTimingChange={setIsFixingTiming}
         gapData={gapData}
@@ -4302,6 +4461,27 @@ const PartyPage = () => {
             {...stageButtonProps}
             className={`${stageButtonProps.className} ui-room`}
           />
+
+          {/* Skip Intro / Outro / Interruption — Netflix-style button above the lyrics,
+              while auto-skip is off. Label depends on SponsorBlock segment category. */}
+          {activeSkipSegment && (isHost ? !autoSkip : isCohost && partySettings.autoSkip === false) && (
+            <div className="flex justify-end pb-2">
+              <button
+                onClick={() => {
+                  if (!isHost) { seekViaHost(activeSkipSegment.end); skippedSegRef.current = activeSkipSegment; }
+                  else if (iframePlayerRef.current?.seekTo) seekVideo(activeSkipSegment.end);
+                  setActiveSkipSegment(null);
+                }}
+                className="btn btn-primary shadow-[0_10px_30px_-10px_rgba(0,0,0,0.9)]"
+              >
+                {activeSkipSegment.category === 'outro'
+                  ? t('party.skipOutro')
+                  : activeSkipSegment.category === 'music_offtopic'
+                    ? t('party.skipInterruption')
+                    : t('party.skipIntro')}
+              </button>
+            </div>
+          )}
 
           {/* No backdrop-filter on anything that stays over the playing video: a
               blur reads the video every frame, and in landscape this box sits

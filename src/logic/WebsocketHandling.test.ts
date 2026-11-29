@@ -239,6 +239,10 @@ describe('sendVideoTime', () => {
       sendVideoTime(mockWs, { videoTime: 3, isPlaying: true, rate: 1 });
       now += 400;
       sendVideoTime(mockWs, { videoTime: 3.3, isPlaying: true, rate: 0.85 });
+      now += 400;
+      sendVideoTime(mockWs, { videoTime: 3.6, isPlaying: true, key: 0 });
+      now += 400;
+      sendVideoTime(mockWs, { videoTime: 4, isPlaying: true, key: -2 });
     } finally { clock.mockRestore(); }
     expect(sent.map(m => m.data)).toEqual([
       { videoTime: 0, isPlaying: false },
@@ -246,6 +250,8 @@ describe('sendVideoTime', () => {
       { videoTime: 2, isPlaying: true, duration: 165.2 },
       { videoTime: 3, isPlaying: true }, // normal speed: no rate
       { videoTime: 3.3, isPlaying: true, rate: 0.85 },
+      { videoTime: 3.6, isPlaying: true }, // the recording's key: no key
+      { videoTime: 4, isPlaying: true, key: -2 },
     ]);
   });
 });
@@ -284,6 +290,7 @@ describe('host and co-host messages', () => {
     // @ts-expect-error a truthy non-boolean `on` still goes out as true
     expect(capture(ws => sendPlaybackControl(ws, { action: 'duet', on: 1 }))).toEqual([{ type: 'playback:control', data: { action: 'duet', on: true } }]);
     expect(capture(ws => sendPlaybackControl(ws, { action: 'speed', rate: 0.8, time: 3 }))).toEqual([{ type: 'playback:control', data: { action: 'speed', rate: 0.8 } }]);
+    expect(capture(ws => sendPlaybackControl(ws, { action: 'key', key: -2, rate: 0.8 }))).toEqual([{ type: 'playback:control', data: { action: 'key', key: -2 } }]);
   });
 
   it('co-hosts and the joining switch', () => {

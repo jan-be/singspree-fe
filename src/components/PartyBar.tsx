@@ -23,9 +23,13 @@ import { partyJoinUrl } from "../logic/referrer";
 import { useSongNames } from "../logic/useSongNames";
 import type { SongNamesSource } from "../logic/lyricsScripts";
 import { SPEED_MAX, SPEED_MIN, SPEED_STEP, speedLabel } from "../logic/playbackSpeed";
+import { KEY_MAX, KEY_MIN, clampKey, keyLabel } from "../logic/songKey";
 
 // What goes while nobody touches the page (useIdleControls; index.css, .ui-fade)
 const FADE = 'ui-fade [--ui-idle-transform:translateY(-0.25rem)]';
+
+/** Whether the song on stage can be moved to another key (PartyPage keyState) */
+export type KeyState = 'ready' | 'idle' | 'noStems' | 'failed';
 
 export interface PartyBarProps
   extends Pick<VolumeControlProps, "volume" | "restoreVolume" | "vocalsLevel" | "instrumentalLevel" | "onVolumeChange" | "onVocalsLevelChange"
@@ -40,11 +44,22 @@ export interface PartyBarProps
   onGoToMenu?: () => void;
   onEndParty?: () => void;
   onLeaveParty?: () => void;
+  /** whether the host's page skips intros, outros and breaks by itself (null: not known yet); onToggleAutoSkip for the host and co-hosts, who get the switch */
+  autoSkip?: boolean | null;
+  onToggleAutoSkip?: () => void;
   /** the song's speed (1: normal); onSpeedChange for the host and co-hosts, who get the slider */
   speed?: number;
   onSpeedChange?: (speed: number) => void;
   /** this device's stems sit out the other speed: YouTube's sound, vocals and all (PartyPage stemsSitOut) */
   speedNote?: boolean;
+  /**
+   * the song's key, in semitones from its recording's (0: its own); onKeyChange for the host and co-hosts, who get
+   * the slider. keyState: 'ready' — the song can be moved; 'idle' — no song on stage yet; 'noStems' — its sound is
+   * YouTube's here, which cannot be moved; 'failed' — this device has no pitch shifter
+   */
+  songKey?: number;
+  onKeyChange?: (key: number) => void;
+  keyState?: KeyState;
   isHost: boolean;
   isFixingTiming: boolean;
   onFixingTimingChange: (fixing: boolean) => void;
@@ -81,7 +96,7 @@ export interface PartyBarProps
 // canControl: the host or a co-host (logic/partyRoles.ts), who also get the
 // party's door in the QR code card: joiningOpen and its switch, and `people`
 // with their co-host switches (onSetCohost(name, on), onSetJoiningOpen(open)).
-const PartyBar = ({ partyId, songId, gapData, onGoToMenu, onEndParty, onLeaveParty, speed = 1, onSpeedChange, speedNote = false, isHost, isFixingTiming, onFixingTimingChange, volume, restoreVolume, vocalsLevel, instrumentalLevel, onVolumeChange, onVocalsLevelChange, onInstrumentalLevelChange, hasStems, volumeTooltip, stemsHint, onDismissStemsHint,
+const PartyBar = ({ partyId, songId, gapData, onGoToMenu, onEndParty, onLeaveParty, autoSkip, onToggleAutoSkip, speed = 1, onSpeedChange, speedNote = false, songKey = 0, onKeyChange, keyState = 'idle', isHost, isFixingTiming, onFixingTimingChange, volume, restoreVolume, vocalsLevel, instrumentalLevel, onVolumeChange, onVocalsLevelChange, onInstrumentalLevelChange, hasStems, volumeTooltip, stemsHint, onDismissStemsHint,
   micActive, micPhase, micError, onJoinSinging, onLeaveSinging, micStatsRef, micDeviceId, onMicDeviceChange, multiMic, onMicPanelOpenChange, ownColor, onColorChange, latency,
   difficulty, onDifficultyChange, saveRecordings, onSaveRecordingsChange, camera,
   showVideo, onToggleVideo, videoHint, onDismissVideoHint, queueOpen, queuePoppedOut, onToggleQueue, queueCount = 0, song = null, live, upNextEnd = 0, upNextSong = null, onFreeClick,
@@ -289,7 +304,7 @@ const PartyBar = ({ partyId, songId, gapData, onGoToMenu, onEndParty, onLeavePar
             </div>
           )}
 
-          {/* Settings: the song's speed (host and co-hosts) + fix timing */}
+          {/* Settings: the song's speed, its key and auto-skip (host and co-hosts) + fix timing */}
           <div className="relative" ref={menuRef}>
             <button
               onClick={() => setMenuOpen(p => !p)}
@@ -315,6 +330,27 @@ const PartyBar = ({ partyId, songId, gapData, onGoToMenu, onEndParty, onLeavePar
                     <SpeedSlider speed={speed} onChange={onSpeedChange} note={speedNote} />
                     <div className="my-1 h-px bg-white/8" aria-hidden="true" />
                   </>
+                )}
+                {onKeyChange && (
+                  <>
+                    <KeySlider songKey={songKey} onChange={onKeyChange} state={keyState} />
+                    <div className="my-1 h-px bg-white/8" aria-hidden="true" />
+                  </>
+                )}
+                {onToggleAutoSkip && (
+                  <button
+                    onClick={onToggleAutoSkip}
+                    title={t('bottom.autoSkipHint')}
+                    role="menuitemcheckbox"
+                    aria-checked={!!autoSkip}
+                    className={`menu-item ${autoSkip ? 'text-neon-green hover:text-neon-green' : ''}`}
+                  >
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true">
+                      <polygon points="13,6 23,12 13,18" />
+                      <polygon points="2,6 12,12 2,18" />
+                    </svg>
+                    {autoSkip ? t('bottom.autoSkipOn') : t('bottom.autoSkipOff')}
+                  </button>
                 )}
                 {canFixTiming && (
                   <button
@@ -501,6 +537,57 @@ const SpeedSlider = ({ speed, onChange, note }: { speed: number; onChange: (spee
         <span className={`w-1 h-1 rounded-full ${speed === 1 ? 'bg-white' : 'bg-white/30'}`} />
       </div>
       {note && <p className="mt-1.5 text-xs text-white/45 leading-snug max-w-56">{t('bottom.speedNote')}</p>}
+    </div>
+  );
+};
+
+/**
+ * The song's key, for the whole party: up to half an octave down or up in
+ * semitones, the recording's own in the middle (a mark under it). The value
+ * ("+2", as on a karaoke machine), when not the recording's, takes it back there. A song whose sound cannot be
+ * moved shows the slider at rest and says why.
+ */
+const KeySlider = ({ songKey, onChange, state }: { songKey: number; onChange: (key: number) => void; state: KeyState }) => {
+  const { t } = useTranslation();
+  const id = useId();
+  const at = (clampKey(songKey) - KEY_MIN) / (KEY_MAX - KEY_MIN);
+  const off = state !== 'ready';
+  return (
+    <div className="px-3 pt-2 pb-2.5" data-key="">
+      <div className="flex items-center justify-between gap-3 text-sm">
+        <span id={`${id}-label`} className={`flex items-center gap-2.5 ${off ? 'text-white/45' : 'text-white/85'}`}>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M9 18V5l11-2v13" />
+            <circle cx="6" cy="18" r="3" />
+            <circle cx="17" cy="16" r="3" />
+          </svg>
+          {t('bottom.key')}
+        </span>
+        {songKey !== 0 ? (
+          <button type="button" onClick={() => onChange(0)} title={t('bottom.keyReset')} className="text-xs font-semibold text-neon-cyan tabular-nums hover:text-white">
+            {keyLabel(songKey)}
+          </button>
+        ) : (
+          <span className="text-xs text-white/45">{t('bottom.keyOriginal')}</span>
+        )}
+      </div>
+      {/* (left to right in every language: lower to higher) */}
+      <input
+        type="range" min={KEY_MIN} max={KEY_MAX} step={1} value={clampKey(songKey)}
+        onChange={e => onChange(Number(e.target.value))}
+        disabled={off}
+        dir="ltr"
+        aria-labelledby={`${id}-label`}
+        aria-valuetext={songKey === 0 ? t('bottom.keyOriginal') : keyLabel(songKey)}
+        className="range mt-1.5 disabled:opacity-40"
+        style={{ '--v': `${at * 100}%`, '--accent': 'var(--color-neon-cyan)' } as React.CSSProperties}
+      />
+      <div dir="ltr" aria-hidden="true" className="flex justify-center -mt-0.5">
+        <span className={`w-1 h-1 rounded-full ${songKey === 0 && !off ? 'bg-white' : 'bg-white/30'}`} />
+      </div>
+      {(state === 'noStems' || state === 'failed') && (
+        <p className="mt-1.5 text-xs text-white/45 leading-snug max-w-56">{t(state === 'failed' ? 'bottom.keyFailed' : 'bottom.keyNoStems')}</p>
+      )}
     </div>
   );
 };

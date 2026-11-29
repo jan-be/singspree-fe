@@ -131,7 +131,7 @@ describe('extra microphone slots', () => {
 });
 
 describe('an extra microphone as a singer', () => {
-  const setup = ({ playing = true, fail = null }: { playing?: boolean, fail?: Error | null } = {}) => {
+  const setup = ({ playing = true, fail = null, songKey }: { playing?: boolean, fail?: Error | null, songKey?: () => number } = {}) => {
     const sock = fakeSocket();
     const keep = vi.fn(({ onOpen }: SingerSocketOptions) => { onOpen(sock, { reconnect: false }); return { close: vi.fn() }; });
     const mic = fakeMic();
@@ -139,7 +139,7 @@ describe('an extra microphone as a singer', () => {
     const states: ExtraSingerState[] = [];
     const singer = createExtraSinger({
       slot: { name: 'Mic 2', deviceId: 'dev2', color: 200, guestId: 'mic-x', difficulty: 'easy' }, partyId: 'ABCD',
-      songTime: () => 12.5, isSongPlaying: () => playing, onState: st => states.push(st), initMic, keep,
+      songTime: () => 12.5, isSongPlaying: () => playing, songKey, onState: st => states.push(st), initMic, keep,
     });
     // (the pitch as far as the singer reads it: no level)
     return { singer, sock, keep, mic, initMic, states, pitch: (data: Omit<ProcessedPitch, 'volume'>) => mic.feed({ volume: 0, ...data }) };
@@ -160,6 +160,18 @@ describe('an extra microphone as a singer', () => {
     singer.close();
     expect(mic.stopMicInput).toHaveBeenCalled();
     expect(sock.sent.at(-1)).toEqual({ type: 'party:leave', data: {} });
+  });
+
+  test("a song played in another key: the sung pitch goes out in the chart's", async () => {
+    let key = 2;
+    const { singer, sock, pitch } = setup({ songKey: () => key });
+    await singer.openMic();
+    pitch({ freq: 220 * 2 ** (2 / 12), fric: 0, pos: 3 }); // an A3 of the chart, sung two semitones up with the music
+    expect(new DataView(lastNote(sock)).getFloat32(1, true)).toBeCloseTo(220, 3);
+    key = 0;
+    pitch({ freq: 220, fric: 0, pos: 4 });
+    expect(new DataView(lastNote(sock)).getFloat32(1, true)).toBeCloseTo(220, 3);
+    singer.close();
   });
 
   test('sings at its own level: joins with it, changes it once, and a rejoin keeps it', () => {

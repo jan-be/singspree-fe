@@ -12,7 +12,7 @@ import { PlaylistIcon } from "./Icons";
 import SongThumb from "./SongThumb";
 import SongPicker from "./SongPicker";
 import { useStayPut } from "../logic/useStayPut";
-import { useDragReorder, DragHandle, DRAG_OVER_CLASS } from "./DragReorder";
+import { useDragReorder, DragHandle } from "./DragReorder";
 
 /** How long a deleted list can still be put back */
 const UNDO_MS = 8000;
@@ -67,7 +67,7 @@ const PlaylistEditor = ({ list, onBack, onStart, onDeleted, startOptions }: { li
   const newestFirst = useMemo(() => songs.map(s => s.songId).reverse(), [songs]);
   // "Add songs" does not move while someone adds (each add makes the list above it a row longer)
   const { listRef, addRef } = useStayPut<HTMLDivElement, HTMLDivElement>();
-  const { dragOverIndex, itemProps } = useDragReorder(songs.length, (from, to) => {
+  const { dragOverClass, itemProps } = useDragReorder(songs.length, (from, to) => {
     const next = [...songs];
     const [moved] = next.splice(from, 1);
     next.splice(to, 0, moved);
@@ -124,7 +124,7 @@ const PlaylistEditor = ({ list, onBack, onStart, onDeleted, startOptions }: { li
         ) : (
           <ol className="max-h-[38vh] overflow-y-auto overscroll-contain -mx-1.5 px-1.5 divide-y divide-white/[0.06]" aria-label={t('playlists.title')}>
             {songs.map((s, i) => (
-              <li key={s.songId} className={`flex items-center gap-2.5 px-1.5 py-1.5 transition-colors ${dragOverIndex === i ? DRAG_OVER_CLASS : ''}`} {...itemProps(i)}>
+              <li key={s.songId} className={`flex items-center gap-2.5 px-1.5 py-1.5 transition-colors ${dragOverClass(i)}`} {...itemProps(i)}>
                 <DragHandle enabled position={i + 1} />
                 <SongThumb videoId={s.videoId} />
                 <div className="min-w-0 flex-1 text-sm">

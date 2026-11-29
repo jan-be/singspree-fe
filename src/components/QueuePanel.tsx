@@ -11,7 +11,7 @@ import QueueAddSong, { type AddToQueue } from "./QueueAddSong";
 import ChartJobProgress from "./ChartJobProgress";
 import { InListMark } from "./SongPicker";
 import SongThumb from "./SongThumb";
-import { useDragReorder, DragHandle, DRAG_OVER_CLASS } from "./DragReorder";
+import { useDragReorder, DragHandle } from "./DragReorder";
 import { DropdownChevron } from "./Dropdown";
 import { ToTopIcon, ToBottomIcon, MicIcon, GiveBackIcon } from "./Icons";
 import Avatar from "./Avatar";
@@ -176,7 +176,7 @@ const QueuePanel = ({ queue = [], canManage, currentUserName, playerColors, play
   };
 
   // Reordering by drag (host and co-hosts)
-  const { dragOverIndex, itemProps } = useDragReorder(queue.length, onReorder);
+  const { dragOverClass, itemProps } = useDragReorder(queue.length, onReorder);
 
   const nextIndex = queue.findIndex(e => e?.songId);
   // the first song still being charted ahead of the next one to play says why it is passed over
@@ -211,7 +211,6 @@ const QueuePanel = ({ queue = [], canManage, currentUserName, playerColors, play
             const letGoLabel = mine ? t('queue.letGo') : t('queue.letGoOf', { name: item.addedBy });
             const canDrag = canManage;
             const arrows = canDrag && queue.length > 1;
-            const isDragOver = dragOverIndex === index;
             const pending = isPendingEntry(item);
             const failed = pending && FAILED.has(item.job.status);
             const isNext = index === nextIndex;
@@ -221,7 +220,7 @@ const QueuePanel = ({ queue = [], canManage, currentUserName, playerColors, play
               <li
                 key={item.job ? `job-${item.job.id}` : `${item.songId}-${index}`}
                 className={`relative flex items-start gap-2.5 p-3 transition-colors ${
-                  isDragOver ? DRAG_OVER_CLASS : ''
+                  dragOverClass(index)
                 } ${isNext ? 'bg-white/[0.05]' : ''} ${pending && !failed ? 'bg-neon-purple/[0.08]' : ''}`}
                 {...itemProps(index, canDrag)}
               >

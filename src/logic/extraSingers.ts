@@ -15,6 +15,7 @@ import { initMicInput, micErrorKind } from './MicrophoneInput';
 import { createBleedController, FALLBACK_DELAY } from './bleedController';
 import { DEFAULT_DIFFICULTY, isDifficulty, loadDifficulty } from './difficulty';
 import { createSingingGate } from './singingGate';
+import { toChartKey } from './songKey';
 import { createRecordingVoice, type RecordingVoice } from './recordingVoice';
 import type { SongPitch } from './songPitch';
 import { keepWebSocket, sendPartyJoin, sendPartyLeave, sendPingReply, sendPlayerDifficulty, sendPlayerNote, sendRtcSignal } from './WebsocketHandling';
@@ -225,11 +226,13 @@ export function syncBleedSong(bleed: BleedController | null, current: string | n
  *   chart()      the chart sung (lyricData), for telling singing from talking (singingGate.ts)
  *   isSongPlaying()
  *   held()       the song time is not the party's yet (the host's page on its way to its spot): no notes
+ *   songKey()    the key this device hears the song in (semitones from its recording, songKey.ts): the sung
+ *                pitch is taken back by it, to the chart's
  *   onState(s)   { phase: 'off' | 'starting' | 'on', error: null | 'taken' | 'closed' | mic error kind, stats }
  *   voice        its voice on the host's speakers (ExtraVoice), if the page offers it
  * initMic / keep: for tests.
  */
-export function createExtraSinger({ slot, partyId, songTime, chart = () => undefined, isSongPlaying, held = () => false, onState = () => {}, gpu = false,
+export function createExtraSinger({ slot, partyId, songTime, chart = () => undefined, isSongPlaying, held = () => false, songKey = () => 0, onState = () => {}, gpu = false,
   voice, initMic = initMicInput, keep = keepWebSocket }: {
   slot: Pick<ExtraMicSlot, 'name' | 'deviceId' | 'color' | 'guestId' | 'difficulty'>,
   partyId: string,
@@ -238,6 +241,7 @@ export function createExtraSinger({ slot, partyId, songTime, chart = () => undef
   chart?: () => GateLyrics | undefined,
   isSongPlaying: () => boolean,
   held?: () => boolean,
+  songKey?: () => number,
   onState?: (state: ExtraSingerState) => void,
   gpu?: boolean,
   voice?: ExtraVoice,
@@ -292,7 +296,8 @@ export function createExtraSinger({ slot, partyId, songTime, chart = () => undef
     const { fric, pos } = msg.data;
     if (!isSongPlaying() || held()) return;
     const t = songTime();
-    const freq = msg.data.freq > 0 && recordingVoice?.push(t, msg.data.freq) ? 0 : msg.data.freq;
+    const sung = toChartKey(msg.data.freq, songKey()); // (sung along to a song in another key: back to the chart's)
+    const freq = sung > 0 && recordingVoice?.push(t, sung) ? 0 : sung;
     // the speakers reach this microphone late too: its own measured delay
     if (bleed && pos !== undefined) bleed.pushStamp(pos, t);
     bleed?.pushNote(chart(), t, freq);

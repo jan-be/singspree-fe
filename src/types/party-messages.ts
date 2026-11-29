@@ -56,6 +56,8 @@ export interface PartyStatePlayer {
 export type PartySettingsData = {
   cohosts?: string[];
   joiningOpen?: boolean;
+  /** whether the host's page skips intros, outros and breaks by itself (null until that page said) */
+  autoSkip?: boolean | null;
   /** the singers' microphones on the host page's speakers */
   voices?: boolean;
 };
@@ -127,7 +129,7 @@ export type PartyServerMessage =
   | { type: 'party:lanes'; data: { pinned: string[] | null; spotlight: string[] | null } }
   | { type: 'party:state'; data: PartyStateData }
   | { type: 'party:settings'; data: PartySettingsData }
-  | { type: 'playback:control'; data: { action?: 'play' | 'pause' | 'seek' | 'duet' | 'speed'; time?: number; on?: boolean; rate?: number; by?: string } }
+  | { type: 'playback:control'; data: { action?: 'play' | 'pause' | 'seek' | 'duet' | 'speed' | 'key'; time?: number; on?: boolean; rate?: number; key?: number; by?: string } }
   | { type: 'player:color_changed'; data: { username: string; color: number | null } }
   | { type: 'player:avatar'; data: { username: string; avatar?: string | null } }
   | { type: 'player:renamed'; data: { from: string; to: string } }
@@ -144,8 +146,8 @@ export type PartyServerMessage =
   | { type: 'party:song_ended'; data: { scores?: EndScore[]; nextSong?: NextSong | null } }
   | { type: 'party:achievements'; data: { players?: { username: string; keys?: string[] }[] } }
   | { type: 'party:countdown_cancelled'; data: Record<string, never> }
-  /** rate: the speed the host's video plays at (none: 1) */
-  | { type: 'video:time'; data: { videoTime: number; isPlaying?: boolean; duration?: number; rate?: number; username?: string } }
+  /** rate: the speed the host's video plays at (none: 1); key: semitones from the recording's key the host's speakers play it in (none: 0) */
+  | { type: 'video:time'; data: { videoTime: number; isPlaying?: boolean; duration?: number; rate?: number; key?: number; username?: string } }
   | { type: 'ping:request'; data: { serverTs: number } }
   | { type: 'ping:ack'; data: { latencyMs?: number } }
   | { type: 'party:gap'; data: { gap?: number; songId?: string } }
