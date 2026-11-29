@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState, useCallback, useMemo } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState, useCallback, useMemo } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { useSongNames } from "../logic/useSongNames";
@@ -305,6 +305,10 @@ const PartyPage = () => {
   const routerState = useLocation().state as PartyRouteState | null;
   const navigate = useNavigate();
   const { songId: urlSongId } = useParams();
+
+  // The router keeps the window's scroll from the page before (the entry page's
+  // grid, scrolled down): the party page opens at its top, before its first paint
+  useLayoutEffect(() => { window.scrollTo(0, 0); }, []);
 
   // Restore session from sessionStorage if router state is missing (e.g. page reload)
   const savedSession = loadPartySession();

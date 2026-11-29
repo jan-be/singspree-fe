@@ -11,6 +11,7 @@ import StreamShell from "../components/StreamShell";
 import StreamChips from "../components/StreamChips";
 import { readFilters, writeFilters, filtersToQuery, hasTagFilters, listContext, type BrowseSong, type ListContext, type SongFilters } from "../logic/songFilters";
 import { useSongPages } from "../logic/useSongPages";
+import { useKeptSpot } from "../logic/keptSpot";
 import { apiUrl } from "../GlobalConsts";
 import { loadPartySession, clearPartySession } from "../logic/partySession";
 import { useAuth } from "../logic/AuthContext";
@@ -47,6 +48,7 @@ const SongCard = ({ song, position, context }: { song: BrowseSong; position: num
     <Link
       to={`/sing/${song.songId}`}
       onClick={picked}
+      data-song-id={song.songId}
       className="group block rounded-2xl no-underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white/70"
     >
       <div className="relative aspect-video overflow-hidden rounded-2xl bg-white/[0.04] ring-1 ring-inset ring-white/[0.1] transition-shadow duration-300 group-hover:shadow-[0_18px_40px_-16px_rgba(var(--hot-glow),0.5)] group-hover:ring-white/20 group-focus-visible:shadow-[0_18px_40px_-16px_rgba(var(--hot-glow),0.5)]">
@@ -106,7 +108,7 @@ const SongCardSkeleton = () => (
 const PAGE_SIZE = 30;
 
 const InfiniteScrollGrid = ({ query, emptyMessage, hint = null }: { query: string; emptyMessage?: string; hint?: React.ReactNode }) => {
-  const { songs, match, loading, loadedOnce, sentinelRef } = useSongPages(query, { pageSize: PAGE_SIZE, searchScope: 'entry' });
+  const { songs, match, loading, loadedOnce, sentinelRef } = useSongPages(query, { pageSize: PAGE_SIZE, searchScope: 'entry', keep: 'entry' });
   const { t } = useTranslation();
   // What the grid is showing, for the pick events
   const context = useMemo(() => listContext(query), [query]);
@@ -203,6 +205,16 @@ const EntryPage = () => {
   const hasFilters = hasTagFilters(filters);
   const updateFilters = (patch: Partial<SongFilters>) =>
     setSearchParams(writeFilters(searchParams, { ...filters, ...patch }), { replace: true });
+
+  // Back from a song (or another page) to the same list: where it was left; else from the top (logic/keptSpot.ts)
+  useKeptSpot(location.pathname + location.search, Boolean(location.state?.partyNotice || location.state?.partyRecap));
+  // A new search or filter: its best songs are at the top, so the page goes there
+  const shownQuery = useRef(query);
+  useEffect(() => {
+    if (shownQuery.current === query) return;
+    shownQuery.current = query;
+    window.scrollTo(0, 0);
+  }, [query]);
 
   // Nothing found answers the search well: say that a song can be made from
   // its YouTube link, to whoever the backend's switch offers it (after a few
