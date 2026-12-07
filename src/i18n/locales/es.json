@@ -882,7 +882,46 @@
     "reply": "<name>{{username}}</name> ha respondido a tu comentario",
     "none": "No hay notificaciones",
     "allFriends": "Todos los amigos",
-    "allAchievements": "Todos los logros"
+    "allAchievements": "Todos los logros",
+    "reportFixed": "El problema del que informaste en <name>{{song}}</name> ya está solucionado",
+    "reportAnswered": "Sobre el problema del que informaste en <name>{{song}}</name>"
+  },
+  "notify": {
+    "what": "Qué te contamos y cómo",
+    "none": "Nada",
+    "site": "En la web",
+    "email": "Correo",
+    "topic": {
+      "reports": "Respuestas a tus informes",
+      "news": "Novedades de SingSpree"
+    },
+    "hint": {
+      "reports": "Cuando se soluciona un problema del que informaste en una canción",
+      "achievements": "Cuando desbloqueas uno",
+      "news": "Funciones nuevas y cosas por el estilo. Aún no hemos enviado ninguna."
+    },
+    "emailNote": "Correo significa la campana de la web y un correo. Cada correo incluye un botón para desactivarlos.",
+    "noAddress": "Tu cuenta aún no tiene dirección de correo. Añade una en «{{account}}» para recibir correos."
+  },
+  "unsubscribe": {
+    "working": "Un momento…",
+    "offTitle": "Correos desactivados",
+    "onTitle": "Correos activados de nuevo",
+    "off": {
+      "reports": "Ya no te enviaremos un correo cuando se solucione un problema del que hayas informado. Lo seguirás viendo en la campana de la web.",
+      "achievements": "Ya no te enviaremos correos sobre logros. Los seguirás viendo en la campana de la web.",
+      "news": "Ya no te enviaremos por correo las novedades de SingSpree."
+    },
+    "on": {
+      "reports": "Volveremos a enviarte un correo cuando se solucione un problema del que hayas informado.",
+      "achievements": "Volveremos a enviarte correos cuando desbloquees logros.",
+      "news": "Volveremos a enviarte por correo las novedades de SingSpree."
+    },
+    "turnOn": "Activar de nuevo",
+    "turnOff": "Desactivar de nuevo",
+    "settings": "Ajustes de notificaciones",
+    "failedTitle": "Este enlace no funcionó",
+    "failed": "Puede que esté cortado o que pertenezca a una cuenta que ya no existe. Puedes cambiar lo que te enviamos en tus ajustes de notificaciones."
   },
   "achievements": {
     "title": "Logros",

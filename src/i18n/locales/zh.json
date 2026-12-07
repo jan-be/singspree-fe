@@ -877,7 +877,46 @@
     "reply": "<name>{{username}}</name> 回复了你的评论",
     "none": "暂无通知",
     "allFriends": "全部好友",
-    "allAchievements": "全部成就"
+    "allAchievements": "全部成就",
+    "reportFixed": "你报告的 <name>{{song}}</name> 的问题已修复",
+    "reportAnswered": "关于你报告的 <name>{{song}}</name> 的问题"
+  },
+  "notify": {
+    "what": "我们通知你什么，以及怎么通知",
+    "none": "关闭",
+    "site": "站内",
+    "email": "邮件",
+    "topic": {
+      "reports": "问题报告的回复",
+      "news": "SingSpree 的最新消息"
+    },
+    "hint": {
+      "reports": "你报告的歌曲问题修复时",
+      "achievements": "解锁成就时",
+      "news": "新功能之类的消息。我们还没有发送过。"
+    },
+    "emailNote": "选择“邮件”时，除了网站上的铃铛，还会给你发一封邮件。每封邮件里都有关闭按钮。",
+    "noAddress": "你的账号还没有邮箱地址。要接收邮件，请在“{{account}}”中添加。"
+  },
+  "unsubscribe": {
+    "working": "请稍候…",
+    "offTitle": "邮件已关闭",
+    "onTitle": "邮件已重新打开",
+    "off": {
+      "reports": "你报告的问题修复时，我们不会再给你发邮件。你仍可以在网站上的铃铛里看到。",
+      "achievements": "我们不会再给你发关于成就的邮件。你仍可以在网站上的铃铛里看到。",
+      "news": "我们不会再通过邮件给你发 SingSpree 的最新消息。"
+    },
+    "on": {
+      "reports": "你报告的问题修复时，我们会再次给你发邮件。",
+      "achievements": "你解锁成就时，我们会再次给你发邮件。",
+      "news": "我们会再次通过邮件给你发 SingSpree 的最新消息。"
+    },
+    "turnOn": "重新打开",
+    "turnOff": "再次关闭",
+    "settings": "通知设置",
+    "failedTitle": "此链接无法使用",
+    "failed": "链接可能不完整，或者所属的账号已不存在。你可以在通知设置中更改我们发给你的内容。"
   },
   "achievements": {
     "title": "成就",

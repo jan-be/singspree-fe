@@ -4636,10 +4636,14 @@ const PartyPage = () => {
                                 {shown.map(key => {
                                   const info = achievementInfo(key);
                                   if (!info) return null; // (none: scoreCardChips shows known keys only)
+                                  // What it took ("Sing 10 songs"): the name is a song line and says nothing of that.
+                                  // On your own card it is written out; on everyone else's it is the chip's tooltip
+                                  const took = t(`achievements.desc.${key}`);
                                   return (
-                                    <span key={key} title={`${t('achievements.unlocked')} ${info.name} (♪ ${creditLine(info)})`} className={chip}>
+                                    <span key={key} title={`${t('achievements.unlocked')} ${info.name}: ${took} (♪ ${creditLine(info)})`} className={chip} data-achievement-chip={key}>
                                       <span aria-hidden="true">{info.icon}</span>
                                       <span className="truncate">{info.name}</span>
+                                      {isMe && <span className="truncate font-normal text-white/70" data-achievement-desc="">· {took}</span>}
                                     </span>
                                   );
                                 })}

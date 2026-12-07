@@ -1,4 +1,5 @@
 import { startRegistration, startAuthentication, browserSupportsWebAuthn, browserSupportsWebAuthnAutofill } from '@simplewebauthn/browser';
+import type { NotifySettings } from './notifyPrefs';
 import type { PublicKeyCredentialCreationOptionsJSON, PublicKeyCredentialRequestOptionsJSON } from '@simplewebauthn/browser';
 import { apiUrl } from '../GlobalConsts';
 import { getGuestId } from './sessionId';
@@ -58,6 +59,10 @@ export interface Me extends PublicUser {
   privacy: PrivacySettings;
   /** the party's camera button for share videos with you in them (experimental; SettingsPage, logic/cameraClip.ts) */
   influencerMode: boolean;
+  /** what you want to hear from us and how (logic/notifyPrefs.ts; none from a backend older than the settings) */
+  notify?: Partial<NotifySettings>;
+  /** the language your e-mails are written in: the one this account last used the site in (AuthContext keeps it current) */
+  lang?: string | null;
   passkeys: Passkey[];
   /** the Google account that signs in here, with its address, or null */
   google: { email: string | null } | null;
@@ -231,8 +236,24 @@ export interface Notifications {
   achievements: { key: string; unlockedAt: string; isNew: boolean }[];
   /** (none from a backend older than answers) */
   replies?: ReplyNotice[];
+  /** the answers to problems you reported with a song (none from a backend older than them, or when you turned them off) */
+  reports?: ReportAnswer[];
   /** how many arrived since you last looked */
   unseen: number;
+}
+
+/** The answer to a problem you reported with a song (backend songReports.ts answersFor), when an admin chose to tell you: fixed, or looked into with a line for you */
+export interface ReportAnswer {
+  id: number;
+  songId: string;
+  title: string | null;
+  artist: string | null;
+  status: 'resolved' | 'dismissed';
+  /** what we wrote you, if anything (as written: in no particular language) */
+  reply: string | null;
+  /** when it was closed */
+  at: string;
+  isNew: boolean;
 }
 
 /** One singer on a song's board (backend scoreStore.ts songLeaderboard) */
@@ -636,6 +657,14 @@ export interface AdminSongReport {
   partyId: string | null;
   status: SongReportStatus;
   adminNote: string | null;
+  /** the admin chose to tell the reporter when closing it */
+  notify?: boolean;
+  /** what the reporter is told, if a line was written for them */
+  reply?: string | null;
+  /** when the e-mail about the answer went out or was settled as not wanted */
+  notifiedAt?: string | null;
+  /** how the reporter hears back: 'none' | 'site' | 'email', or null for a guest's report (nobody to tell) */
+  reporterNotify?: string | null;
   reviewedBy: string | null;
   reviewedAt: string | null;
   createdAt: string;
@@ -963,7 +992,7 @@ export const verifyEmailCode = async (email: string, code: string, username?: st
 // Every sign-in carries the browser's guest id: the scores sung as a guest on it become the account's.
 export const loginPassword = (email: string, password: string) => post<{ user: Me }>('/auth/password/login', { email, password, guestId: getGuestId() }).then(j => j.user);
 /** Rename and/or set a password: { username?, newPassword? }. Resolves to the updated user. */
-export const updateAccount = (changes: { username?: string; newPassword?: string; statsVisibility?: Visibility; privacy?: Partial<PrivacySettings>; influencerMode?: boolean; }) =>
+export const updateAccount = (changes: { username?: string; newPassword?: string; statsVisibility?: Visibility; privacy?: Partial<PrivacySettings>; influencerMode?: boolean; notify?: Partial<NotifySettings>; lang?: string; }) =>
   call<{ user: Me }>('PATCH', '/auth/me', changes).then(j => j.user);
 export const deleteAccount = () => call('DELETE', '/auth/me');
 export const deletePasskey = (id: string) => call<{ passkeys: Passkey[] }>('DELETE', `/auth/passkeys/${encodeURIComponent(id)}`).then(j => j.passkeys);
@@ -1091,6 +1120,12 @@ export const deleteBlock = (username: string) => call('DELETE', `/me/blocks/${en
 export const getNotifications = () => get<{ data: Notifications }>('/notifications').then(j => j.data);
 /** Everything up to `until` (the newest createdAt / unlockedAt shown) has been seen */
 export const markNotificationsSeen = (until: string) => post('/notifications/seen', { until });
+/**
+ * The link of one of our e-mails (UnsubscribePage): turns that topic's e-mails off for the account the token names,
+ * or back on (`on`). No sign-in needed. Answers the topic and whether e-mails are on now.
+ */
+export const unsubscribeByLink = (t: string, on = false) =>
+  call<{ data: { topic: string; email: boolean } }>('POST', '/notifications/unsubscribe', { t, ...(on ? { on: true } : {}) }).then(j => j.data);
 
 // ── Admin (routes/admin.ts; 403 for everyone without the flag) ───────────
 
@@ -1136,7 +1171,9 @@ export const getAdminOutbound = (days = 30) => get<{ data: AdminOutbound }>(`/ad
 /** { data: reports, hasMore, counts: { open, resolved, dismissed } }; status 'open' | 'resolved' | 'dismissed' | 'all' */
 export const getAdminReports = (status: SongReportStatus | 'all' = 'open', offset = 0, limit = 20) =>
   get<ReportsPage<AdminSongReport, SongReportStatus>>(`/admin/reports?status=${status}&offset=${offset}&limit=${limit}`);
-export const adminReviewReport = (id: number, status: SongReportStatus, note?: string) => call<{ data: { id: number; songId: string; status: SongReportStatus } }>('PATCH', `/admin/reports/${id}`, { status, ...(note ? { note } : {}) }).then(j => j.data);
+/** `reply`: a line for the reporter (their bell, and their inbox where they want that) */
+/** `notify`: also tell the reporter ("Fixed and notify"; a dismissed report tells them only with a `reply` line) */
+export const adminReviewReport = (id: number, status: SongReportStatus, note?: string, reply?: string, notify = false) => call<{ data: { id: number; songId: string; status: SongReportStatus } }>('PATCH', `/admin/reports/${id}`, { status, ...(note ? { note } : {}), ...(notify ? { notify: true } : {}), ...(notify && reply ? { reply } : {}) }).then(j => j.data);
 /** How people like SingSpree in the last `days` (0: all): { data: answers, hasMore, summary } */
 export const getAdminFeedback = (days = 0, filter: FeedbackFilter = 'all', offset = 0, limit = 20) =>
   get<Paged<AdminFeedback> & { summary: FeedbackSummary }>(`/admin/feedback?days=${days}&filter=${filter}&offset=${offset}&limit=${limit}`);

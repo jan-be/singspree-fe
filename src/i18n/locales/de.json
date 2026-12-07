@@ -886,7 +886,46 @@
     "reply": "<name>{{username}}</name> hat auf deinen Kommentar geantwortet",
     "none": "Keine Benachrichtigungen",
     "allFriends": "Alle Freunde",
-    "allAchievements": "Alle Erfolge"
+    "allAchievements": "Alle Erfolge",
+    "reportFixed": "Das Problem, das du bei <name>{{song}}</name> gemeldet hast, ist behoben",
+    "reportAnswered": "Zu dem Problem, das du bei <name>{{song}}</name> gemeldet hast"
+  },
+  "notify": {
+    "what": "Was wir dir mitteilen, und wie",
+    "none": "Aus",
+    "site": "Auf der Seite",
+    "email": "E-Mail",
+    "topic": {
+      "reports": "Antworten auf deine Meldungen",
+      "news": "Neues von SingSpree"
+    },
+    "hint": {
+      "reports": "Wenn ein Problem behoben ist, das du bei einem Song gemeldet hast",
+      "achievements": "Wenn du einen freischaltest",
+      "news": "Neue Funktionen und Ähnliches. Bisher haben wir noch nichts verschickt."
+    },
+    "emailNote": "E-Mail heißt: die Glocke auf der Seite und eine E-Mail. Jede E-Mail hat einen Knopf zum Abbestellen.",
+    "noAddress": "Dein Konto hat noch keine E-Mail-Adresse. Trag unter „{{account}}“ eine ein, um E-Mails zu bekommen."
+  },
+  "unsubscribe": {
+    "working": "Einen Moment …",
+    "offTitle": "E-Mails abbestellt",
+    "onTitle": "E-Mails wieder eingeschaltet",
+    "off": {
+      "reports": "Wir schicken dir keine E-Mail mehr, wenn ein von dir gemeldetes Problem behoben ist. In der Glocke auf der Seite siehst du es weiterhin.",
+      "achievements": "Wir schicken dir keine E-Mails mehr zu Erfolgen. In der Glocke auf der Seite siehst du sie weiterhin.",
+      "news": "Wir schicken dir keine Neuigkeiten von SingSpree mehr per E-Mail."
+    },
+    "on": {
+      "reports": "Wir schicken dir wieder eine E-Mail, wenn ein von dir gemeldetes Problem behoben ist.",
+      "achievements": "Wir schicken dir wieder E-Mails, wenn du Erfolge freischaltest.",
+      "news": "Wir schicken dir wieder Neuigkeiten von SingSpree per E-Mail."
+    },
+    "turnOn": "Wieder einschalten",
+    "turnOff": "Wieder abbestellen",
+    "settings": "Benachrichtigungen einstellen",
+    "failedTitle": "Dieser Link hat nicht funktioniert",
+    "failed": "Vielleicht ist er abgeschnitten oder gehört zu einem Konto, das es nicht mehr gibt. Was wir dir schicken, kannst du in deinen Benachrichtigungseinstellungen ändern."
   },
   "achievements": {
     "title": "Erfolge",
@@ -1442,14 +1481,15 @@
     },
     "reports": {
       "title": "Song-Meldungen",
-      "hint": "Probleme, die Sänger bei Songs gemeldet haben, neueste zuerst. Öffne einen Song, um sein Timing zu korrigieren (Timing anpassen im Party-Menü), und markiere die Meldung dann als erledigt.",
+      "hint": "Probleme, die Sänger bei Songs gemeldet haben, neueste zuerst. Öffne einen Song, um sein Timing zu korrigieren (Timing anpassen im Party-Menü), und drücke dann Behoben. Behoben und benachrichtigen sagt es außerdem der meldenden Person: nur, wenn das Problem sicher weg ist.",
       "status": {
         "open": "Offen",
         "resolved": "Erledigt",
         "dismissed": "Verworfen"
       },
       "none": "Hier ist nichts.",
-      "resolve": "Als erledigt markieren",
+      "resolve": "Behoben",
+      "resolveNotify": "Behoben und benachrichtigen",
       "dismiss": "Verwerfen",
       "reopen": "Wieder öffnen",
       "openForSong_one": "{{count}} offen für diesen Song",
@@ -1466,6 +1506,7 @@
       },
       "marked": {
         "resolved": "„{{title}}“ als erledigt markiert.",
+        "resolvedNotify": "„{{title}}“ als erledigt markiert, die meldende Person wird benachrichtigt.",
         "dismissed": "„{{title}}“ verworfen.",
         "open": "„{{title}}“ wieder geöffnet."
       },
@@ -1474,7 +1515,16 @@
       "micFailed": "Mikrofon nicht gestartet ({{kind}})",
       "micOn": "Mikrofon an: {{windows}} Fenster, {{gated}} unter dem Rauschfilter, {{pitched}} mit Tonhöhe, Verstärkung {{gain}}×, {{verdict}}",
       "micSinging": "als Gesang gewertet",
-      "micTalk": "als Reden gewertet"
+      "micTalk": "als Reden gewertet",
+      "replyPlaceholder": "Eine Zeile an die meldende Person (optional; geht mit Behoben und benachrichtigen oder Verwerfen raus)",
+      "hears": {
+        "email": "Behoben und benachrichtigen sagt es der meldenden Person in ihrer Glocke und per E-Mail; Behoben allein sagt es niemandem",
+        "site": "Behoben und benachrichtigen sagt es der meldenden Person in ihrer Glocke (E-Mails hat sie abgestellt); Behoben allein sagt es niemandem",
+        "none": "Die meldende Person hat Antworten auf Meldungen ausgeschaltet",
+        "guest": "Ohne Konto gesendet: niemand, dem man antworten könnte"
+      },
+      "told": "An die meldende Person: {{reply}}",
+      "toldPlain": "Die meldende Person wurde benachrichtigt."
     },
     "testers": {
       "title": "Android-Tester",

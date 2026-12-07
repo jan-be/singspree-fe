@@ -882,7 +882,46 @@
     "reply": "<name>{{username}}</name> yorumuna yanıt verdi",
     "none": "Bildirim yok",
     "allFriends": "Tüm arkadaşlar",
-    "allAchievements": "Tüm başarımlar"
+    "allAchievements": "Tüm başarımlar",
+    "reportFixed": "<name>{{song}}</name> için bildirdiğin sorun düzeltildi",
+    "reportAnswered": "<name>{{song}}</name> için bildirdiğin sorun hakkında"
+  },
+  "notify": {
+    "what": "Sana neyi, nasıl bildiriyoruz",
+    "none": "Kapalı",
+    "site": "Sitede",
+    "email": "E-posta",
+    "topic": {
+      "reports": "Sorun bildirimlerine yanıtlar",
+      "news": "SingSpree’den haberler"
+    },
+    "hint": {
+      "reports": "Bir şarkıda bildirdiğin sorun düzeltildiğinde",
+      "achievements": "Yeni bir tane kazandığında",
+      "news": "Yeni özellikler ve benzeri. Henüz hiç göndermedik."
+    },
+    "emailNote": "E-posta, sitedeki zil ve bir e-posta demektir. Her e-postada bunu kapatmak için bir düğme var.",
+    "noAddress": "Hesabında henüz e-posta adresi yok. E-posta almak için “{{account}}” bölümünden bir adres ekle."
+  },
+  "unsubscribe": {
+    "working": "Bir saniye…",
+    "offTitle": "E-postalar kapatıldı",
+    "onTitle": "E-postalar yeniden açıldı",
+    "off": {
+      "reports": "Bildirdiğin bir sorun düzeltildiğinde artık sana e-posta göndermeyeceğiz. Bunu sitedeki zilde yine görürsün.",
+      "achievements": "Başarımlarla ilgili artık sana e-posta göndermeyeceğiz. Onları sitedeki zilde yine görürsün.",
+      "news": "Artık sana SingSpree haberlerini e-postayla göndermeyeceğiz."
+    },
+    "on": {
+      "reports": "Bildirdiğin bir sorun düzeltildiğinde sana yeniden e-posta göndereceğiz.",
+      "achievements": "Başarım kazandığında sana yeniden e-posta göndereceğiz.",
+      "news": "SingSpree haberlerini sana yeniden e-postayla göndereceğiz."
+    },
+    "turnOn": "Yeniden aç",
+    "turnOff": "Yeniden kapat",
+    "settings": "Bildirim ayarları",
+    "failedTitle": "Bu bağlantı çalışmadı",
+    "failed": "Bağlantı eksik ya da artık var olmayan bir hesaba ait olabilir. Sana ne gönderdiğimizi bildirim ayarlarından değiştirebilirsin."
   },
   "achievements": {
     "title": "Başarımlar",

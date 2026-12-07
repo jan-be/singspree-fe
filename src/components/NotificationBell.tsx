@@ -2,20 +2,21 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Trans, useTranslation } from 'react-i18next';
 import { useNotifications } from '../logic/NotificationsContext';
-import { acceptFriend, removeFriend, type Notifications, type ReplyNotice } from '../logic/authApi';
+import { acceptFriend, removeFriend, type Notifications, type ReplyNotice, type ReportAnswer } from '../logic/authApi';
 import { achievementInfo, creditLine, type AchievementInfo } from '../logic/achievements';
 import { timeAgo } from '../logic/timeAgo';
 import Avatar from './Avatar';
 
 type FriendRequestItem = Notifications['friendRequests'][number];
 type AchievementItem = Notifications['achievements'][number];
-type Feed = Pick<Notifications, 'friendRequests' | 'achievements' | 'replies'>;
+type Feed = Pick<Notifications, 'friendRequests' | 'achievements' | 'replies' | 'reports'>;
 
-/** One line of the panel: a friend request, an achievement (a known one, with its info), or an answer to a comment */
+/** One line of the panel: a friend request, an achievement (a known one, with its info), an answer to a comment, or the answer to a report */
 type FeedItem = { id: string; at: string; isNew: boolean } & (
-  | { request: FriendRequestItem; achievement?: undefined; reply?: undefined }
-  | { achievement: AchievementItem; info: AchievementInfo; request?: undefined; reply?: undefined }
-  | { reply: ReplyNotice; request?: undefined; achievement?: undefined });
+  | { request: FriendRequestItem; achievement?: undefined; reply?: undefined; report?: undefined }
+  | { achievement: AchievementItem; info: AchievementInfo; request?: undefined; reply?: undefined; report?: undefined }
+  | { reply: ReplyNotice; request?: undefined; achievement?: undefined; report?: undefined }
+  | { report: ReportAnswer; request?: undefined; achievement?: undefined; reply?: undefined });
 
 const POLL_MS = 60_000;
 const BADGE_MAX = 9;
@@ -34,14 +35,15 @@ const BellIcon = (props: React.SVGProps<SVGSVGElement>) => (
   </svg>
 );
 
-/** One list, newest first: friend requests, achievements and answers to comments, each with an id for the "new" marks. */
-const feed = ({ friendRequests, achievements, replies }: Partial<Feed>): FeedItem[] => [
+/** One list, newest first: friend requests, achievements, answers to comments and to reports, each with an id for the "new" marks. */
+const feed = ({ friendRequests, achievements, replies, reports }: Partial<Feed>): FeedItem[] => [
   ...(friendRequests ?? []).map(r => ({ id: `r:${r.username}`, at: r.createdAt, isNew: r.isNew, request: r })),
   ...(achievements ?? []).flatMap(a => {
     const info = achievementInfo(a.key); // (an unknown key is left out)
     return info ? [{ id: `a:${a.key}`, at: a.unlockedAt, isNew: a.isNew, achievement: a, info }] : [];
   }),
   ...(replies ?? []).map(r => ({ id: `c:${r.id}`, at: r.createdAt, isNew: r.isNew, reply: r })),
+  ...(reports ?? []).map(r => ({ id: `p:${r.id}`, at: r.at, isNew: r.isNew, report: r })),
 ].sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime());
 
 /** Where an answer is read: its song's page, with the comment it stands under first (WatchPage reads `c`) */
@@ -51,8 +53,11 @@ export const replyLink = (r: Pick<ReplyNotice, 'songId' | 'threadId'>) => `/sing
  * The bell next to the avatar in the page header (signed in only). Its badge
  * counts the friend requests, achievements and answers to your comments that
  * arrived since the panel was last opened; the panel lists every pending
- * request with accept and decline, the achievements earned lately, and the
- * answers of the last weeks (each opens its song at that comment). Opening it marks what it
+ * request with accept and decline, the achievements earned lately (each with
+ * what it took), the answers of the last weeks (each opens its song at that
+ * comment) and what became of the problems you reported with a song (each
+ * opens the song). What you turned off in your settings (/settings#notifications)
+ * is not sent at all. Opening it marks what it
  * shows as seen, so a request left pending stops lighting the badge but
  * stays in the list until it is answered.
  *
@@ -62,7 +67,7 @@ export const replyLink = (r: Pick<ReplyNotice, 'songId' | 'threadId'>) => `/sing
  */
 const NotificationBell = ({ username }: { username: string }) => {
   const { t, i18n } = useTranslation();
-  const { friendRequests, achievements = [], replies = [], unseen, refresh, markSeen } = useNotifications();
+  const { friendRequests, achievements = [], replies = [], reports = [], unseen, refresh, markSeen } = useNotifications();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState<string | null>(null); // username being answered
   const [fresh, setFresh] = useState(() => new Set<string>()); // new when the panel opened: stays marked while it is open
@@ -90,7 +95,7 @@ const NotificationBell = ({ username }: { username: string }) => {
 
   const toggle = async () => {
     if (open) { setOpen(false); return; }
-    setFresh(newIds({ friendRequests, achievements, replies }));
+    setFresh(newIds({ friendRequests, achievements, replies, reports }));
     setOpen(true);
     // What is marked seen is what the panel shows: the latest, not the last poll
     const data = await refresh();
@@ -108,7 +113,7 @@ const NotificationBell = ({ username }: { username: string }) => {
 
   const close = () => setOpen(false);
   const profile = (username: string) => `/u/${encodeURIComponent(username)}`;
-  const items = feed({ friendRequests, achievements, replies });
+  const items = feed({ friendRequests, achievements, replies, reports });
 
   return (
     <div ref={ref}>
@@ -162,6 +167,8 @@ const NotificationBell = ({ username }: { username: string }) => {
                           <span className="block text-sm text-white/75 break-words">
                             <Trans i18nKey="notifications.achievement" values={{ name: info.name }} components={{ name: <span className="font-semibold text-white" /> }} />
                           </span>
+                          {/* what it took: the name alone is a song line and says nothing of that */}
+                          <span className="block text-[13px] text-white/60 break-words" data-achievement-desc="">{t(`achievements.desc.${info.key}`)}</span>
                           <span className="block text-[11px] text-hot/80 truncate">♪ {creditLine(info)}</span>
                           {when}
                         </span>
@@ -183,6 +190,25 @@ const NotificationBell = ({ username }: { username: string }) => {
                           {/* how it starts, or that it is spoken */}
                           <span className="block text-[13px] text-white/60 truncate">{a.text || (a.voice ? t('watch.voice') : '')}</span>
                           {song && <span className="block text-[11px] text-hot/80 truncate">♪ {song}</span>}
+                          {when}
+                        </span>
+                      </Link>
+                    </li>
+                  );
+                }
+                if (item.report) {
+                  const a = item.report;
+                  const song = a.title ? `${a.artist ? `${a.artist} – ` : ''}${a.title}` : a.songId;
+                  return (
+                    <li key={id} className={isFresh ? 'bg-hot/[0.06]' : ''} data-report-notice={a.status}>
+                      <Link to={`/sing/${encodeURIComponent(a.songId)}`} onClick={close} className="flex gap-3 px-4 py-3 no-underline hover:bg-white/[0.04] transition-colors">
+                        <span aria-hidden="true" className="flex-shrink-0 w-8 h-8 rounded-full bg-gradient-to-br from-emerald-400/25 to-neon-cyan/20 ring-1 ring-inset ring-white/15 flex items-center justify-center text-base">{a.status === 'resolved' ? '🛠️' : '💬'}</span>
+                        <span className="min-w-0 flex-1 block">
+                          <span className="block text-sm text-white/75 break-words">
+                            <Trans i18nKey={a.status === 'resolved' ? 'notifications.reportFixed' : 'notifications.reportAnswered'} values={{ song }} components={{ name: <span className="font-semibold text-white" /> }} />
+                          </span>
+                          {/* a line from us, as it was written */}
+                          {a.reply && <span className="block text-[13px] text-white/60 break-words whitespace-pre-line">{a.reply}</span>}
                           {when}
                         </span>
                       </Link>

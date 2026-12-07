@@ -27,13 +27,23 @@ type ReportsState<R, S extends string> = { rows: R[]; hasMore: boolean; counts: 
 
 const PAGE = 20;
 
+/** Closing a report AND telling its reporter (their bell, their inbox where they want that), with a line for them or none */
+type ReportTell = { reply: string };
+
 /**
  * One song report (backend songReports.ts): the song (opens it, where Fix
  * timing is), what is wrong, the reporter's note and what their device knew
  * then, and the buttons to settle it.
  */
-const ReportRow = ({ report: r, busy, onReview }: { report: AdminSongReport; busy: boolean; onReview: (r: AdminSongReport, status: SongReportStatus) => void }) => {
+const ReportRow = ({ report: r, busy, onReview }: { report: AdminSongReport; busy: boolean; onReview: (r: AdminSongReport, status: SongReportStatus, tell?: ReportTell) => void }) => {
   const { t } = useTranslation();
+  // A line for the reporter: it goes out with "Fixed and notify", or with Dismiss (which tells them only with a line)
+  const [reply, setReply] = useState('');
+  // How the reporter hears back: an account's setting; a guest's report has nobody to tell
+  const hears = r.username ? (r.reporterNotify === 'none' ? 'none' : r.reporterNotify === 'site' ? 'site' : 'email') : 'guest';
+  // "Fixed" closes the report and tells nobody; "Fixed and notify" is for what we are sure is fixed
+  const canTell = hears === 'email' || hears === 'site';
+  const line = reply.trim();
   const ago = useAgo();
   const name = useName();
   const c: Partial<NonNullable<AdminSongReport['context']>> = r.context ?? {};
@@ -65,7 +75,8 @@ const ReportRow = ({ report: r, busy, onReview }: { report: AdminSongReport; bus
             ? (
               <>
                 <button type="button" disabled={busy} onClick={() => onReview(r, 'resolved')} className={btn.primary}>{t('admin.reports.resolve')}</button>
-                <button type="button" disabled={busy} onClick={() => onReview(r, 'dismissed')} className={btn.quiet}>{t('admin.reports.dismiss')}</button>
+                {canTell && <button type="button" disabled={busy} onClick={() => onReview(r, 'resolved', { reply: line })} className={btn.primary} data-report-notify="">{t('admin.reports.resolveNotify')}</button>}
+                <button type="button" disabled={busy} onClick={() => onReview(r, 'dismissed', canTell && line ? { reply: line } : undefined)} className={btn.quiet}>{t('admin.reports.dismiss')}</button>
               </>
             )
             : <button type="button" disabled={busy} onClick={() => onReview(r, 'open')} className={btn.quiet}>{t('admin.reports.reopen')}</button>}
@@ -82,10 +93,19 @@ const ReportRow = ({ report: r, busy, onReview }: { report: AdminSongReport; bus
         {r.partyId ? ` · ${t('admin.plays.inParty', { partyId: r.partyId })}` : ''} · {ago(r.updatedAt ?? r.createdAt)}
         {facts.length ? ` · ${facts.join(' · ')}` : ''}
       </div>
+      {r.status === 'open' && hears !== 'guest' && (
+        <label className="block" data-report-reply="">
+          <span className="block text-xs text-white/45 mb-1">{t(`admin.reports.hears.${hears}`)}</span>
+          <input type="text" value={reply} onChange={e => setReply(e.target.value)} maxLength={500} disabled={busy || hears === 'none'}
+            placeholder={t('admin.reports.replyPlaceholder')} className="field h-9 px-3 text-sm w-full" />
+        </label>
+      )}
+      {r.status === 'open' && hears === 'guest' && <div className="text-xs text-white/35">{t('admin.reports.hears.guest')}</div>}
       {r.status !== 'open' && (
         <div className="text-xs text-white/45">
           {t(`admin.reports.was.${r.status}`, { name: r.reviewedBy ?? '?', time: r.reviewedAt ? ago(r.reviewedAt) : '' })}
           {r.adminNote ? ` — ${r.adminNote}` : ''}
+          {r.notify ? <span className="block mt-0.5 text-white/60" data-report-told="">{r.reply ? t('admin.reports.told', { reply: r.reply }) : t('admin.reports.toldPlain')}</span> : null}
         </div>
       )}
     </li>
@@ -288,9 +308,9 @@ const AdminInbox = ({ openReports, openAvatarReports, openCommentReports, openUs
     const p = await getAdminReports(reportStatus, loaded.rows.length, PAGE);
     setReports(s => s && { ...s, rows: [...s.rows, ...p.data], hasMore: p.hasMore, counts: p.counts });
   });
-  const reviewReport = (r: AdminSongReport, status: SongReportStatus) => run(async () => {
-    await adminReviewReport(r.id, status);
-    say(t(`admin.reports.marked.${status}`, { title: r.title ?? r.songId }));
+  const reviewReport = (r: AdminSongReport, status: SongReportStatus, tell?: ReportTell) => run(async () => {
+    await adminReviewReport(r.id, status, undefined, tell?.reply || undefined, Boolean(tell));
+    say(t(`admin.reports.marked.${tell && status === 'resolved' ? 'resolvedNotify' : status}`, { title: r.title ?? r.songId }));
     await loadReports(reportStatus);
   });
 

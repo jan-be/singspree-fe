@@ -882,7 +882,46 @@
     "reply": "<name>{{username}}</name> a répondu à votre commentaire",
     "none": "Aucune notification",
     "allFriends": "Tous les amis",
-    "allAchievements": "Tous les succès"
+    "allAchievements": "Tous les succès",
+    "reportFixed": "Le problème que vous avez signalé sur <name>{{song}}</name> est corrigé",
+    "reportAnswered": "À propos du problème que vous avez signalé sur <name>{{song}}</name>"
+  },
+  "notify": {
+    "what": "Ce dont nous vous informons, et comment",
+    "none": "Rien",
+    "site": "Sur le site",
+    "email": "E-mail",
+    "topic": {
+      "reports": "Réponses à vos signalements",
+      "news": "Nouveautés de SingSpree"
+    },
+    "hint": {
+      "reports": "Quand un problème que vous avez signalé sur une chanson est corrigé",
+      "achievements": "Quand vous en débloquez un",
+      "news": "Nouvelles fonctionnalités et choses du même genre. Nous n’avons encore rien envoyé."
+    },
+    "emailNote": "E-mail signifie la cloche sur le site et un e-mail. Chaque e-mail comporte un bouton pour les désactiver.",
+    "noAddress": "Votre compte n’a pas encore d’adresse e-mail. Ajoutez-en une dans « {{account}} » pour recevoir des e-mails."
+  },
+  "unsubscribe": {
+    "working": "Un instant…",
+    "offTitle": "E-mails désactivés",
+    "onTitle": "E-mails réactivés",
+    "off": {
+      "reports": "Nous ne vous enverrons plus d’e-mail quand un problème que vous avez signalé sera corrigé. Vous le verrez toujours dans la cloche sur le site.",
+      "achievements": "Nous ne vous enverrons plus d’e-mails au sujet des succès. Vous les verrez toujours dans la cloche sur le site.",
+      "news": "Nous ne vous enverrons plus les nouveautés de SingSpree par e-mail."
+    },
+    "on": {
+      "reports": "Nous vous enverrons de nouveau un e-mail quand un problème que vous avez signalé sera corrigé.",
+      "achievements": "Nous vous enverrons de nouveau des e-mails quand vous débloquerez des succès.",
+      "news": "Nous vous enverrons de nouveau les nouveautés de SingSpree par e-mail."
+    },
+    "turnOn": "Réactiver",
+    "turnOff": "Désactiver de nouveau",
+    "settings": "Paramètres de notification",
+    "failedTitle": "Ce lien n’a pas fonctionné",
+    "failed": "Il est peut-être tronqué, ou lié à un compte qui n’existe plus. Vous pouvez modifier ce que nous vous envoyons dans vos paramètres de notification."
   },
   "achievements": {
     "title": "Succès",

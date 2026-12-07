@@ -19,7 +19,7 @@ const PrivacyPolicyContent = () => (
     <div className="max-w-[65ch] text-[15px] sm:text-base leading-[1.7] text-white/75 space-y-9">
       <header className="space-y-2">
         <h1 className="text-3xl sm:text-4xl font-semibold tracking-[-0.025em] leading-tight text-white">Privacy Policy</h1>
-        <p className="text-sm text-white/40">Last updated: 28 November 2026</p>
+        <p className="text-sm text-white/40">Last updated: 6 December 2026</p>
       </header>
 
       <section className="space-y-3">
@@ -42,7 +42,7 @@ const PrivacyPolicyContent = () => (
 
       <section className="space-y-3">
         <h2 className={heading}>What we keep</h2>
-        <p><strong className={strong}>Your account, if you make one.</strong> Your e-mail address, display name, sign-in details (a passkey&apos;s public key, a hashed password or your link to Google), profile picture and sessions. We use your address to sign you in and to tell you about changes to your account, never for newsletters. Other signed-in users who know your exact address can find your display name.</p>
+        <p><strong className={strong}>Your account, if you make one.</strong> Your e-mail address, display name, sign-in details (a passkey&apos;s public key, a hashed password or your link to Google), profile picture and sessions. We use your address to sign you in, to tell you about changes to your account, and for the e-mails you choose in your notification settings: the answer when a problem you reported with a song is fixed (on until you turn it off), and achievements or news from us (only if you turn them on). Each of those e-mails has a button that turns it off without signing in. We also keep the language you last used the site in, so that these e-mails reach you in it. Other signed-in users who know your exact address can find your display name.</p>
         <p><strong className={strong}>Your songs.</strong> Each song you sing is saved with its score, date, party code and the name you sang under, along with your achievements and friends. Your name, picture and joining date are public on your profile. Your scores and statistics are too, unless you choose friends-only or private in your profile&apos;s privacy settings. Everyone in a party sees the scores in that party.</p>
         <p>As a guest, this is kept under a random id in your browser. It moves to your account if you sign in on that browser.</p>
         <p><strong className={strong}>Your singing.</strong> To score you, your browser sends us the pitch of your singing many times a second. We keep those numbers with your score, whatever your settings. They&apos;re numbers, not sound: your voice can&apos;t be played back from them.</p>
@@ -63,8 +63,8 @@ const PrivacyPolicyContent = () => (
         <h2 className={heading}>Why we use it</h2>
         <ul className={list}>
           <li><strong className={strong}>To give you what you ask for</strong> (Art. 6(1)(b) GDPR): accounts, parties, scores, recordings, votes, comments, blocking and sharing.</li>
-          <li><strong className={strong}>Our legitimate interests</strong> (Art. 6(1)(f) GDPR): keeping the site running and safe, stopping abuse, handling reports, seeing how it&apos;s used, and improving scoring.</li>
-          <li><strong className={strong}>Your consent</strong> (Art. 6(1)(a) GDPR): optional things you turn on yourself, such as the camera, Google sign-in and app sign-up lists. You can withdraw it at any time.</li>
+          <li><strong className={strong}>Our legitimate interests</strong> (Art. 6(1)(f) GDPR): keeping the site running and safe, stopping abuse, handling reports and telling you what became of yours, seeing how it&apos;s used, and improving scoring.</li>
+          <li><strong className={strong}>Your consent</strong> (Art. 6(1)(a) GDPR): optional things you turn on yourself, such as the camera, Google sign-in, app sign-up lists and e-mails about achievements or news. You can withdraw it at any time.</li>
         </ul>
       </section>
 

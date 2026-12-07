@@ -882,7 +882,46 @@
     "reply": "<name>{{username}}</name> svarade på din kommentar",
     "none": "Inga aviseringar",
     "allFriends": "Alla vänner",
-    "allAchievements": "Alla prestationer"
+    "allAchievements": "Alla prestationer",
+    "reportFixed": "Problemet du rapporterade med <name>{{song}}</name> är åtgärdat",
+    "reportAnswered": "Om problemet du rapporterade med <name>{{song}}</name>"
+  },
+  "notify": {
+    "what": "Vad vi meddelar dig, och hur",
+    "none": "Av",
+    "site": "På sajten",
+    "email": "E-post",
+    "topic": {
+      "reports": "Svar på dina rapporter",
+      "news": "Nyheter från SingSpree"
+    },
+    "hint": {
+      "reports": "När ett problem du har rapporterat med en låt är åtgärdat",
+      "achievements": "När du låser upp en",
+      "news": "Nya funktioner och liknande. Vi har inte skickat några än."
+    },
+    "emailNote": "E-post betyder klockan på sajten och ett mejl. Varje mejl har en knapp för att stänga av dem.",
+    "noAddress": "Ditt konto har ingen e-postadress än. Lägg till en under ”{{account}}” för att få mejl."
+  },
+  "unsubscribe": {
+    "working": "Ett ögonblick…",
+    "offTitle": "Mejl avstängda",
+    "onTitle": "Mejl påslagna igen",
+    "off": {
+      "reports": "Vi mejlar dig inte längre när ett problem du har rapporterat är åtgärdat. Du ser det fortfarande under klockan på sajten.",
+      "achievements": "Vi mejlar dig inte längre om prestationer. Du ser dem fortfarande under klockan på sajten.",
+      "news": "Vi mejlar dig inte längre nyheter från SingSpree."
+    },
+    "on": {
+      "reports": "Vi mejlar dig igen när ett problem du har rapporterat är åtgärdat.",
+      "achievements": "Vi mejlar dig igen när du låser upp prestationer.",
+      "news": "Vi mejlar dig nyheter från SingSpree igen."
+    },
+    "turnOn": "Slå på igen",
+    "turnOff": "Stäng av igen",
+    "settings": "Aviseringsinställningar",
+    "failedTitle": "Den här länken fungerade inte",
+    "failed": "Den kan vara avklippt, eller höra till ett konto som inte längre finns. Du kan ändra vad vi skickar till dig i dina aviseringsinställningar."
   },
   "achievements": {
     "title": "Prestationer",

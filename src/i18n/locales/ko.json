@@ -877,7 +877,46 @@
     "reply": "<name>{{username}}</name>님이 내 댓글에 답글을 남겼어요",
     "none": "알림이 없어요",
     "allFriends": "모든 친구",
-    "allAchievements": "모든 업적"
+    "allAchievements": "모든 업적",
+    "reportFixed": "<name>{{song}}</name>에 대해 신고한 문제가 해결됐어요",
+    "reportAnswered": "<name>{{song}}</name>에 대해 신고한 문제에 대한 답변"
+  },
+  "notify": {
+    "what": "알려 드리는 내용과 방법",
+    "none": "꺼짐",
+    "site": "사이트",
+    "email": "이메일",
+    "topic": {
+      "reports": "신고에 대한 답변",
+      "news": "SingSpree 소식"
+    },
+    "hint": {
+      "reports": "노래에 대해 신고한 문제가 해결됐을 때",
+      "achievements": "업적을 달성했을 때",
+      "news": "새 기능 등의 소식이에요. 아직 보낸 적은 없어요."
+    },
+    "emailNote": "이메일을 고르면 사이트의 종 아이콘과 이메일로 함께 알려 드려요. 모든 이메일에는 끄는 버튼이 있어요.",
+    "noAddress": "계정에 아직 이메일 주소가 없어요. 이메일을 받으려면 “{{account}}”에서 추가하세요."
+  },
+  "unsubscribe": {
+    "working": "잠시만요…",
+    "offTitle": "이메일을 껐어요",
+    "onTitle": "이메일을 다시 켰어요",
+    "off": {
+      "reports": "신고한 문제가 해결되어도 더 이상 이메일을 보내지 않아요. 사이트의 종 아이콘에서는 계속 볼 수 있어요.",
+      "achievements": "업적에 관한 이메일을 더 이상 보내지 않아요. 사이트의 종 아이콘에서는 계속 볼 수 있어요.",
+      "news": "SingSpree 소식을 더 이상 이메일로 보내지 않아요."
+    },
+    "on": {
+      "reports": "신고한 문제가 해결되면 다시 이메일로 알려 드려요.",
+      "achievements": "업적을 달성하면 다시 이메일로 알려 드려요.",
+      "news": "SingSpree 소식을 다시 이메일로 보내 드려요."
+    },
+    "turnOn": "다시 켜기",
+    "turnOff": "다시 끄기",
+    "settings": "알림 설정",
+    "failedTitle": "이 링크가 작동하지 않았어요",
+    "failed": "링크가 잘렸거나, 더 이상 없는 계정의 링크일 수 있어요. 무엇을 받을지는 알림 설정에서 바꿀 수 있어요."
   },
   "achievements": {
     "title": "업적",

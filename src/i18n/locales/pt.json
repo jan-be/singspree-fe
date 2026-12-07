@@ -882,7 +882,46 @@
     "reply": "<name>{{username}}</name> respondeu ao seu comentário",
     "none": "Nenhuma notificação",
     "allFriends": "Todos os amigos",
-    "allAchievements": "Todas as conquistas"
+    "allAchievements": "Todas as conquistas",
+    "reportFixed": "O problema que você reportou em <name>{{song}}</name> foi corrigido",
+    "reportAnswered": "Sobre o problema que você reportou em <name>{{song}}</name>"
+  },
+  "notify": {
+    "what": "O que contamos para você e como",
+    "none": "Nada",
+    "site": "No site",
+    "email": "E-mail",
+    "topic": {
+      "reports": "Respostas aos seus relatórios",
+      "news": "Novidades do SingSpree"
+    },
+    "hint": {
+      "reports": "Quando um problema que você reportou numa música é corrigido",
+      "achievements": "Quando você desbloqueia uma",
+      "news": "Novos recursos e coisas do tipo. Ainda não enviamos nenhuma."
+    },
+    "emailNote": "E-mail significa o sininho do site e um e-mail. Todo e-mail tem um botão para desativá-los.",
+    "noAddress": "Sua conta ainda não tem endereço de e-mail. Adicione um em “{{account}}” para receber e-mails."
+  },
+  "unsubscribe": {
+    "working": "Um momento…",
+    "offTitle": "E-mails desativados",
+    "onTitle": "E-mails reativados",
+    "off": {
+      "reports": "Não vamos mais enviar e-mail quando um problema que você reportou for corrigido. Isso continua aparecendo no sininho do site.",
+      "achievements": "Não vamos mais enviar e-mails sobre conquistas. Elas continuam aparecendo no sininho do site.",
+      "news": "Não vamos mais enviar novidades do SingSpree por e-mail."
+    },
+    "on": {
+      "reports": "Vamos voltar a enviar um e-mail quando um problema que você reportou for corrigido.",
+      "achievements": "Vamos voltar a enviar e-mails quando você desbloquear conquistas.",
+      "news": "Vamos voltar a enviar novidades do SingSpree por e-mail."
+    },
+    "turnOn": "Reativar",
+    "turnOff": "Desativar de novo",
+    "settings": "Configurações de notificações",
+    "failedTitle": "Este link não funcionou",
+    "failed": "Ele pode estar cortado ou pertencer a uma conta que não existe mais. Você pode mudar o que enviamos nas suas configurações de notificações."
   },
   "achievements": {
     "title": "Conquistas",

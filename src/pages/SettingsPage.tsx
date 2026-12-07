@@ -5,9 +5,10 @@ import WrapperPage from './WrapperPage';
 import Avatar from '../components/Avatar';
 import { useAvatarEditor } from '../components/AvatarEditor';
 import { BlockedList } from '../components/BlockedPeople';
-import { GlobeIcon, LockIcon, DuetIcon as FriendsIcon } from '../components/Icons';
+import { BellIcon, BellOffIcon, GlobeIcon, LockIcon, MailIcon, DuetIcon as FriendsIcon } from '../components/Icons';
 import { HEADER_PICTURE, PageHeader, Section, TrashIcon, btn, hint, input, label, name as settingName, panelBox, sm, useDate, useSecondClick, type Note } from '../components/ProfileParts';
 import { PRIVACY_SECTIONS, STATS_VISIBILITY, privacyOf } from '../logic/statsPrivacy';
+import { NOTIFY_LEVELS, NOTIFY_TOPICS, notifyOf, type NotifyLevel, type NotifyTopic } from '../logic/notifyPrefs';
 import { useAuth } from '../logic/AuthContext';
 import { renamePartySession } from '../logic/partySession';
 import {
@@ -27,7 +28,8 @@ import type { PrivacySection as PrivacyPart, Visibility } from '../logic/statsPr
 
 /**
  * Your settings (/settings): who sees which part of your profile and your
- * recordings, your account, and what is still being tried out. The profile
+ * recordings, what we tell you and how (#notifications, where our e-mails'
+ * "Notification settings" button leads), your account, and what is still being tried out. The profile
  * itself (/u/<you>, ProfilePage) looks the way others see it.
  */
 
@@ -139,6 +141,75 @@ const PrivacySection = () => {
             <TrashIcon />{confirmAll.armed ? t('privacy.deleteRecordingsConfirm') : t('privacy.deleteRecordings')}
           </button>
         </div>
+      </div>
+    </Section>
+  );
+};
+
+// ── Notifications ──────────────────────────────────────────────────────
+
+const NOTIFY_ICONS = { none: BellOffIcon, site: BellIcon, email: MailIcon };
+// The topics' names: achievements as the profile calls them
+const TOPIC_LABELS: Record<NotifyTopic, string> = { reports: 'notify.topic.reports', achievements: 'achievements.title', news: 'notify.topic.news' };
+
+/**
+ * What we tell you, and how (logic/notifyPrefs.ts): for each topic nothing,
+ * the bell on the site, or the bell and an e-mail. Saved as soon as one is
+ * picked, like the privacy choices above. An account without an address
+ * cannot pick e-mail; the note under the choices says where to add one.
+ */
+const NotificationsSection = () => {
+  const { t } = useTranslation();
+  const { user, setUser } = useAuth();
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<Note | null>(null); // { text, error? }
+  const settings = notifyOf(user);
+  const noAddress = !user?.email;
+
+  const choose = async (topic: NotifyTopic, value: NotifyLevel) => {
+    if (settings[topic] === value) return;
+    setBusy(true); setNote(null);
+    try {
+      setUser(await updateAccount({ notify: { [topic]: value } }));
+      setNote({ text: t('privacy.saved') });
+    } catch (e) {
+      setNote({ text: errorMessage(t, e), error: true });
+    } finally { setBusy(false); }
+  };
+
+  return (
+    <Section id="notifications" title={t('notifications.title')}>
+      <div className={panelBox}>
+        <div className="flex items-center justify-between gap-3 mb-3 min-h-5">
+          <div className={label}>{t('notify.what')}</div>
+          {note && <span role={note.error ? 'alert' : 'status'} className={`text-xs ${note.error ? 'text-red-300' : 'text-emerald-200'}`}>{note.text}</span>}
+        </div>
+        <div className="divide-y divide-white/[0.07]">
+          {NOTIFY_TOPICS.map(topic => (
+            <div key={topic} data-notify-topic={topic} className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-4 py-3 first:pt-1 last:pb-1">
+              <div className="min-w-0">
+                <div id={`notify-${topic}`} className={settingName}>{t(TOPIC_LABELS[topic])}</div>
+                <div className={`${hint} mt-0.5`}>{t(`notify.hint.${topic}`)}</div>
+              </div>
+              <div role="radiogroup" aria-labelledby={`notify-${topic}`} className="inline-flex self-start sm:self-auto flex-shrink-0 rounded-full bg-white/[0.06] border border-white/10 p-0.5">
+                {NOTIFY_LEVELS.map(v => {
+                  const Icon = NOTIFY_ICONS[v];
+                  const on = settings[topic] === v;
+                  // (an address-less account that somehow has e-mail on can still turn it off)
+                  const off = busy || (v === 'email' && noAddress && !on);
+                  return (
+                    <label key={v} className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-white/70 ${
+                      on ? 'fill-hot shadow-none text-white' : 'text-white/60 hover:text-white'} ${off ? 'opacity-60' : 'cursor-pointer'}`}>
+                      <input type="radio" name={`notify-${topic}`} value={v} checked={on} disabled={off} onChange={() => choose(topic, v)} className="sr-only" />
+                      <Icon size={13} />{t(`notify.${v}`)}
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </div>
+        <p className={`${hint} mt-3`}>{t(noAddress ? "notify.noAddress" : "notify.emailNote", { account: t("profile.account") })}</p>
       </div>
     </Section>
   );
@@ -560,7 +631,7 @@ const SettingsPage = () => {
   const { hash } = useLocation();
 
   useEffect(() => { document.title = `${t('settings.title')} | SingSpree`; }, [t]);
-  // The account menu links to #privacy and #account: there once the account is loaded
+  // The account menu links to #privacy and #account, our e-mails to #notifications: there once the account is loaded
   useEffect(() => {
     if (!user || !hash) return;
     document.getElementById(decodeURIComponent(hash.slice(1)))?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -584,6 +655,7 @@ const SettingsPage = () => {
       </PageHeader>
 
       <PrivacySection />
+      <NotificationsSection />
       <BlockedSection />
       <AccountSection user={user} editor={editor} avatarNote={avatarNote} onDeleted={() => setDeleted(true)} />
       <AiChartsSection />

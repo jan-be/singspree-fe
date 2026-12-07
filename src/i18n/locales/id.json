@@ -877,7 +877,46 @@
     "reply": "<name>{{username}}</name> membalas komentarmu",
     "none": "Tidak ada notifikasi",
     "allFriends": "Semua teman",
-    "allAchievements": "Semua pencapaian"
+    "allAchievements": "Semua pencapaian",
+    "reportFixed": "Masalah yang kamu laporkan pada <name>{{song}}</name> sudah diperbaiki",
+    "reportAnswered": "Tentang masalah yang kamu laporkan pada <name>{{song}}</name>"
+  },
+  "notify": {
+    "what": "Apa yang kami kabarkan kepadamu, dan caranya",
+    "none": "Mati",
+    "site": "Di situs",
+    "email": "Email",
+    "topic": {
+      "reports": "Jawaban atas laporanmu",
+      "news": "Kabar dari SingSpree"
+    },
+    "hint": {
+      "reports": "Saat masalah yang kamu laporkan pada sebuah lagu sudah diperbaiki",
+      "achievements": "Saat kamu membuka pencapaian",
+      "news": "Fitur baru dan semacamnya. Kami belum mengirim satu pun."
+    },
+    "emailNote": "Email berarti lonceng notifikasi di situs dan sebuah email. Setiap email punya tombol untuk mematikannya.",
+    "noAddress": "Akunmu belum punya alamat email. Tambahkan di “{{account}}” untuk menerima email."
+  },
+  "unsubscribe": {
+    "working": "Sebentar…",
+    "offTitle": "Email dimatikan",
+    "onTitle": "Email dinyalakan lagi",
+    "off": {
+      "reports": "Kami tidak akan lagi mengirim email saat masalah yang kamu laporkan diperbaiki. Kamu tetap melihatnya di lonceng notifikasi di situs.",
+      "achievements": "Kami tidak akan lagi mengirim email tentang pencapaian. Kamu tetap melihatnya di lonceng notifikasi di situs.",
+      "news": "Kami tidak akan lagi mengirim kabar dari SingSpree lewat email."
+    },
+    "on": {
+      "reports": "Kami akan kembali mengirim email saat masalah yang kamu laporkan diperbaiki.",
+      "achievements": "Kami akan kembali mengirim email saat kamu membuka pencapaian.",
+      "news": "Kami akan kembali mengirim kabar dari SingSpree lewat email."
+    },
+    "turnOn": "Nyalakan lagi",
+    "turnOff": "Matikan lagi",
+    "settings": "Pengaturan notifikasi",
+    "failedTitle": "Tautan ini tidak berfungsi",
+    "failed": "Mungkin tautannya terpotong, atau milik akun yang sudah tidak ada. Kamu bisa mengubah apa yang kami kirim kepadamu di pengaturan notifikasi."
   },
   "achievements": {
     "title": "Pencapaian",

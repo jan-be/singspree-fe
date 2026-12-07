@@ -877,7 +877,46 @@
     "reply": "<name>{{username}}</name> đã phản hồi bình luận của bạn",
     "none": "Không có thông báo",
     "allFriends": "Tất cả bạn bè",
-    "allAchievements": "Tất cả thành tích"
+    "allAchievements": "Tất cả thành tích",
+    "reportFixed": "Sự cố bạn báo cáo ở bài <name>{{song}}</name> đã được sửa",
+    "reportAnswered": "Về sự cố bạn báo cáo ở bài <name>{{song}}</name>"
+  },
+  "notify": {
+    "what": "Chúng tôi báo gì cho bạn, và bằng cách nào",
+    "none": "Tắt",
+    "site": "Trên trang web",
+    "email": "Email",
+    "topic": {
+      "reports": "Phản hồi về báo cáo của bạn",
+      "news": "Tin tức từ SingSpree"
+    },
+    "hint": {
+      "reports": "Khi sự cố bạn báo cáo ở một bài hát được sửa",
+      "achievements": "Khi bạn mở khóa một thành tích",
+      "news": "Tính năng mới và những thứ tương tự. Chúng tôi chưa gửi tin nào."
+    },
+    "emailNote": "Email nghĩa là chuông thông báo trên trang web và một email. Email nào cũng có nút để tắt.",
+    "noAddress": "Tài khoản của bạn chưa có địa chỉ email. Hãy thêm địa chỉ trong “{{account}}” để nhận email."
+  },
+  "unsubscribe": {
+    "working": "Chờ một chút…",
+    "offTitle": "Đã tắt email",
+    "onTitle": "Đã bật lại email",
+    "off": {
+      "reports": "Chúng tôi sẽ không gửi email cho bạn nữa khi sự cố bạn báo cáo được sửa. Bạn vẫn thấy ở chuông thông báo trên trang web.",
+      "achievements": "Chúng tôi sẽ không gửi email về thành tích cho bạn nữa. Bạn vẫn thấy chúng ở chuông thông báo trên trang web.",
+      "news": "Chúng tôi sẽ không gửi tin tức từ SingSpree qua email cho bạn nữa."
+    },
+    "on": {
+      "reports": "Chúng tôi sẽ lại gửi email cho bạn khi sự cố bạn báo cáo được sửa.",
+      "achievements": "Chúng tôi sẽ lại gửi email cho bạn khi bạn mở khóa thành tích.",
+      "news": "Chúng tôi sẽ lại gửi tin tức từ SingSpree qua email cho bạn."
+    },
+    "turnOn": "Bật lại",
+    "turnOff": "Tắt lại",
+    "settings": "Cài đặt thông báo",
+    "failedTitle": "Liên kết này không hoạt động",
+    "failed": "Có thể liên kết bị cắt mất một đoạn, hoặc thuộc về một tài khoản không còn tồn tại. Bạn có thể thay đổi những gì chúng tôi gửi cho bạn trong cài đặt thông báo."
   },
   "achievements": {
     "title": "Thành tích",

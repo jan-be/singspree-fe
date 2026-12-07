@@ -892,7 +892,46 @@
     "reply": "Odpowiedź na Twój komentarz od <name>{{username}}</name>",
     "none": "Brak powiadomień",
     "allFriends": "Wszyscy znajomi",
-    "allAchievements": "Wszystkie osiągnięcia"
+    "allAchievements": "Wszystkie osiągnięcia",
+    "reportFixed": "Zgłoszony przez Ciebie problem z piosenką <name>{{song}}</name> został naprawiony",
+    "reportAnswered": "W sprawie zgłoszonego przez Ciebie problemu z piosenką <name>{{song}}</name>"
+  },
+  "notify": {
+    "what": "O czym Cię informujemy i jak",
+    "none": "Wyłączone",
+    "site": "Na stronie",
+    "email": "E-mail",
+    "topic": {
+      "reports": "Odpowiedzi na Twoje zgłoszenia",
+      "news": "Nowości z SingSpree"
+    },
+    "hint": {
+      "reports": "Gdy zgłoszony przez Ciebie problem z piosenką zostanie naprawiony",
+      "achievements": "Gdy zdobędziesz nowe",
+      "news": "Nowe funkcje i tym podobne. Na razie nic nie wysłaliśmy."
+    },
+    "emailNote": "E-mail oznacza dzwonek na stronie i wiadomość e-mail. W każdej wiadomości jest przycisk, którym je wyłączysz.",
+    "noAddress": "Twoje konto nie ma jeszcze adresu e-mail. Dodaj go w sekcji „{{account}}”, aby dostawać e-maile."
+  },
+  "unsubscribe": {
+    "working": "Chwileczkę…",
+    "offTitle": "E-maile wyłączone",
+    "onTitle": "E-maile znowu włączone",
+    "off": {
+      "reports": "Nie wyślemy Ci już e-maila, gdy zgłoszony przez Ciebie problem zostanie naprawiony. Nadal zobaczysz to pod dzwonkiem na stronie.",
+      "achievements": "Nie będziemy już wysyłać Ci e-maili o osiągnięciach. Nadal zobaczysz je pod dzwonkiem na stronie.",
+      "news": "Nie będziemy już wysyłać Ci e-mailem nowości z SingSpree."
+    },
+    "on": {
+      "reports": "Znowu wyślemy Ci e-maila, gdy zgłoszony przez Ciebie problem zostanie naprawiony.",
+      "achievements": "Znowu będziemy wysyłać Ci e-maile, gdy zdobędziesz osiągnięcia.",
+      "news": "Znowu będziemy wysyłać Ci e-mailem nowości z SingSpree."
+    },
+    "turnOn": "Włącz ponownie",
+    "turnOff": "Wyłącz ponownie",
+    "settings": "Ustawienia powiadomień",
+    "failedTitle": "Ten link nie zadziałał",
+    "failed": "Może być ucięty albo należeć do konta, które już nie istnieje. To, co Ci wysyłamy, możesz zmienić w ustawieniach powiadomień."
   },
   "achievements": {
     "title": "Osiągnięcia",

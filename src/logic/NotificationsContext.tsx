@@ -13,7 +13,7 @@ export interface NotificationsContextValue extends Notifications {
   markSeen: (data: Notifications) => Promise<void>;
 }
 
-const EMPTY: Notifications = { friendRequests: [], achievements: [], replies: [], unseen: 0 };
+const EMPTY: Notifications = { friendRequests: [], achievements: [], replies: [], reports: [], unseen: 0 };
 
 const NotificationsContext = createContext<NotificationsContextValue>({
   ...EMPTY, requestsKey: '', refresh: async () => null, markSeen: async () => {},

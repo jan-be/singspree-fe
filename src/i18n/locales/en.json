@@ -886,7 +886,46 @@
     "reply": "<name>{{username}}</name> replied to your comment",
     "none": "No notifications",
     "allFriends": "All friends",
-    "allAchievements": "All achievements"
+    "allAchievements": "All achievements",
+    "reportFixed": "The problem you reported with <name>{{song}}</name> is fixed",
+    "reportAnswered": "About the problem you reported with <name>{{song}}</name>"
+  },
+  "notify": {
+    "what": "What we tell you, and how",
+    "none": "Off",
+    "site": "On the site",
+    "email": "E-mail",
+    "topic": {
+      "reports": "Answers to your reports",
+      "news": "News from SingSpree"
+    },
+    "hint": {
+      "reports": "When a problem you reported with a song is fixed",
+      "achievements": "When you unlock one",
+      "news": "New features and the like. We have not sent any yet."
+    },
+    "emailNote": "E-mail means the bell on the site and an e-mail. Every e-mail has a button to turn it off.",
+    "noAddress": "Your account has no e-mail address yet. Add one under “{{account}}” to get e-mails."
+  },
+  "unsubscribe": {
+    "working": "One moment…",
+    "offTitle": "E-mails turned off",
+    "onTitle": "E-mails turned back on",
+    "off": {
+      "reports": "We will no longer e-mail you when a problem you reported is fixed. You still see it in the bell on the site.",
+      "achievements": "We will no longer e-mail you about achievements. You still see them in the bell on the site.",
+      "news": "We will no longer e-mail you news from SingSpree."
+    },
+    "on": {
+      "reports": "We will e-mail you again when a problem you reported is fixed.",
+      "achievements": "We will e-mail you again when you unlock achievements.",
+      "news": "We will e-mail you news from SingSpree again."
+    },
+    "turnOn": "Turn back on",
+    "turnOff": "Turn off again",
+    "settings": "Notification settings",
+    "failedTitle": "This link did not work",
+    "failed": "It may be cut off, or belong to an account that no longer exists. You can change what we send you in your notification settings."
   },
   "achievements": {
     "title": "Achievements",
@@ -1442,14 +1481,15 @@
     },
     "reports": {
       "title": "Song reports",
-      "hint": "Problems singers reported with songs, newest first. Open a song to fix its timing (Fix timing in the party menu), then mark the report resolved.",
+      "hint": "Problems singers reported with songs, newest first. Open a song to fix its timing (Fix timing in the party menu), then press Fixed. Fixed and notify also tells the reporter: use it only when you are sure the problem is gone.",
       "status": {
         "open": "Open",
         "resolved": "Resolved",
         "dismissed": "Dismissed"
       },
       "none": "Nothing here.",
-      "resolve": "Mark resolved",
+      "resolve": "Fixed",
+      "resolveNotify": "Fixed and notify",
       "dismiss": "Dismiss",
       "reopen": "Reopen",
       "openForSong_one": "{{count}} open for this song",
@@ -1466,6 +1506,7 @@
       },
       "marked": {
         "resolved": "“{{title}}” marked resolved.",
+        "resolvedNotify": "“{{title}}” marked resolved, the reporter is told.",
         "dismissed": "“{{title}}” dismissed.",
         "open": "“{{title}}” reopened."
       },
@@ -1474,7 +1515,16 @@
       "micFailed": "microphone did not start ({{kind}})",
       "micOn": "microphone on: {{windows}} windows, {{gated}} under the noise gate, {{pitched}} with a pitch, boost {{gain}}×, {{verdict}}",
       "micSinging": "taken for singing",
-      "micTalk": "taken for talking"
+      "micTalk": "taken for talking",
+      "replyPlaceholder": "A line for the reporter (optional; goes out with Fixed and notify, or with Dismiss)",
+      "hears": {
+        "email": "Fixed and notify tells the reporter in their bell and by e-mail; plain Fixed tells nobody",
+        "site": "Fixed and notify tells the reporter in their bell (they turned the e-mails off); plain Fixed tells nobody",
+        "none": "The reporter turned answers to reports off",
+        "guest": "Sent without an account: nobody to tell"
+      },
+      "told": "Told the reporter: {{reply}}",
+      "toldPlain": "The reporter was told."
     },
     "testers": {
       "title": "Android testers",

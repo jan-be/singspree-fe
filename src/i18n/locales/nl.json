@@ -882,7 +882,46 @@
     "reply": "<name>{{username}}</name> heeft je reactie beantwoord",
     "none": "Geen meldingen",
     "allFriends": "Alle vrienden",
-    "allAchievements": "Alle prestaties"
+    "allAchievements": "Alle prestaties",
+    "reportFixed": "Het probleem dat je bij <name>{{song}}</name> hebt gemeld, is opgelost",
+    "reportAnswered": "Over het probleem dat je bij <name>{{song}}</name> hebt gemeld"
+  },
+  "notify": {
+    "what": "Wat we je laten weten, en hoe",
+    "none": "Uit",
+    "site": "Op de site",
+    "email": "E-mail",
+    "topic": {
+      "reports": "Antwoorden op je probleemmeldingen",
+      "news": "Nieuws van SingSpree"
+    },
+    "hint": {
+      "reports": "Wanneer een probleem dat je bij een nummer hebt gemeld, is opgelost",
+      "achievements": "Wanneer je er een behaalt",
+      "news": "Nieuwe functies en dergelijke. We hebben nog niets verstuurd."
+    },
+    "emailNote": "E-mail betekent: het belletje op de site en een e-mail. Elke e-mail heeft een knop om ze uit te zetten.",
+    "noAddress": "Je account heeft nog geen e-mailadres. Voeg er een toe onder “{{account}}” om e-mails te krijgen."
+  },
+  "unsubscribe": {
+    "working": "Momentje…",
+    "offTitle": "E-mails uitgezet",
+    "onTitle": "E-mails weer aangezet",
+    "off": {
+      "reports": "We mailen je niet meer wanneer een probleem dat je hebt gemeld, is opgelost. Je ziet het nog wel bij het belletje op de site.",
+      "achievements": "We mailen je niet meer over prestaties. Je ziet ze nog wel bij het belletje op de site.",
+      "news": "We mailen je geen nieuws van SingSpree meer."
+    },
+    "on": {
+      "reports": "We mailen je weer wanneer een probleem dat je hebt gemeld, is opgelost.",
+      "achievements": "We mailen je weer wanneer je prestaties behaalt.",
+      "news": "We mailen je weer nieuws van SingSpree."
+    },
+    "turnOn": "Weer aanzetten",
+    "turnOff": "Weer uitzetten",
+    "settings": "Meldingsinstellingen",
+    "failedTitle": "Deze link werkte niet",
+    "failed": "Misschien is hij afgekapt, of hoort hij bij een account dat niet meer bestaat. Wat we je sturen, kun je wijzigen in je meldingsinstellingen."
   },
   "achievements": {
     "title": "Prestaties",

@@ -211,3 +211,29 @@ export const FlagIcon = ({ size = 14, strokeWidth = 2, className }: IconProps) =
     <path d="M5 4.5c5-2.500 8 2.500 14 0v9c-6 2.500-9-2.500-14 0" />
   </svg>
 );
+
+/** Bell: what shows up on the site (notification settings). */
+export const BellIcon = ({ size = 14, strokeWidth = 2, className }: IconProps) => (
+  <svg width={size} height={size} strokeWidth={strokeWidth} className={className} aria-hidden="true" {...base}>
+    <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+    <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+  </svg>
+);
+
+/** Bell with a line through it: nothing at all (notification settings). */
+export const BellOffIcon = ({ size = 14, strokeWidth = 2, className }: IconProps) => (
+  <svg width={size} height={size} strokeWidth={strokeWidth} className={className} aria-hidden="true" {...base}>
+    <path d="M8.7 3a6 6 0 0 1 9.3 5c0 2.6.4 4.5 1 5.9" />
+    <path d="M17 17H3s3-2 3-9a4.7 4.7 0 0 1 .3-1.7" />
+    <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+    <path d="M3 3l18 18" />
+  </svg>
+);
+
+/** Envelope: by e-mail (notification settings). */
+export const MailIcon = ({ size = 14, strokeWidth = 2, className }: IconProps) => (
+  <svg width={size} height={size} strokeWidth={strokeWidth} className={className} aria-hidden="true" {...base}>
+    <rect x="3" y="5" width="18" height="14" rx="2" />
+    <path d="M3 7l9 6 9-6" />
+  </svg>
+);

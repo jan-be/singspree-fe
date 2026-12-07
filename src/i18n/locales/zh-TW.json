@@ -877,7 +877,46 @@
     "reply": "<name>{{username}}</name> 回覆了你的留言",
     "none": "沒有通知",
     "allFriends": "所有好友",
-    "allAchievements": "全部成就"
+    "allAchievements": "全部成就",
+    "reportFixed": "你回報的 <name>{{song}}</name> 的問題已修正",
+    "reportAnswered": "關於你回報的 <name>{{song}}</name> 的問題"
+  },
+  "notify": {
+    "what": "我們通知你什麼，以及怎麼通知",
+    "none": "關閉",
+    "site": "站內",
+    "email": "電子郵件",
+    "topic": {
+      "reports": "問題回報的回覆",
+      "news": "SingSpree 的最新消息"
+    },
+    "hint": {
+      "reports": "你回報的歌曲問題修正時",
+      "achievements": "解鎖成就時",
+      "news": "新功能之類的消息。我們還沒有寄過。"
+    },
+    "emailNote": "選擇「電子郵件」時，除了網站上的鈴鐺，還會寄一封郵件給你。每封郵件裡都有關閉按鈕。",
+    "noAddress": "你的帳號還沒有電子郵件地址。若要收到郵件，請在「{{account}}」中新增。"
+  },
+  "unsubscribe": {
+    "working": "請稍候…",
+    "offTitle": "郵件已關閉",
+    "onTitle": "郵件已重新開啟",
+    "off": {
+      "reports": "你回報的問題修正時，我們不會再寄郵件給你。你仍可以在網站上的鈴鐺裡看到。",
+      "achievements": "我們不會再寄關於成就的郵件給你。你仍可以在網站上的鈴鐺裡看到。",
+      "news": "我們不會再透過郵件寄 SingSpree 的最新消息給你。"
+    },
+    "on": {
+      "reports": "你回報的問題修正時，我們會再次寄郵件給你。",
+      "achievements": "你解鎖成就時，我們會再次寄郵件給你。",
+      "news": "我們會再次透過郵件寄 SingSpree 的最新消息給你。"
+    },
+    "turnOn": "重新開啟",
+    "turnOff": "再次關閉",
+    "settings": "通知設定",
+    "failedTitle": "此連結無法使用",
+    "failed": "連結可能不完整，或所屬的帳號已不存在。你可以在通知設定中變更我們寄給你的內容。"
   },
   "achievements": {
     "title": "成就",

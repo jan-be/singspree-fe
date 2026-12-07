@@ -882,7 +882,46 @@
     "reply": "Sumagot si <name>{{username}}</name> sa komento mo",
     "none": "Walang notification",
     "allFriends": "Lahat ng kaibigan",
-    "allAchievements": "Lahat ng achievement"
+    "allAchievements": "Lahat ng achievement",
+    "reportFixed": "Naayos na ang problemang iniulat mo sa <name>{{song}}</name>",
+    "reportAnswered": "Tungkol sa problemang iniulat mo sa <name>{{song}}</name>"
+  },
+  "notify": {
+    "what": "Ano ang ipinapaalam namin sa iyo, at paano",
+    "none": "Naka-off",
+    "site": "Sa site",
+    "email": "Email",
+    "topic": {
+      "reports": "Mga sagot sa mga ulat mo",
+      "news": "Balita mula sa SingSpree"
+    },
+    "hint": {
+      "reports": "Kapag naayos na ang problemang iniulat mo sa isang kanta",
+      "achievements": "Kapag may na-unlock ka",
+      "news": "Mga bagong feature at iba pa. Wala pa kaming naipapadala."
+    },
+    "emailNote": "Ang ibig sabihin ng Email: ang bell sa site at isang email. May button ang bawat email para i-off ito.",
+    "noAddress": "Wala pang email address ang account mo. Magdagdag ng isa sa “{{account}}” para makatanggap ng mga email."
+  },
+  "unsubscribe": {
+    "working": "Sandali lang…",
+    "offTitle": "Naka-off na ang mga email",
+    "onTitle": "Naka-on na ulit ang mga email",
+    "off": {
+      "reports": "Hindi ka na namin padadalhan ng email kapag naayos ang problemang iniulat mo. Makikita mo pa rin ito sa bell sa site.",
+      "achievements": "Hindi ka na namin padadalhan ng email tungkol sa mga achievement. Makikita mo pa rin ang mga ito sa bell sa site.",
+      "news": "Hindi na namin ipapadala sa email mo ang balita mula sa SingSpree."
+    },
+    "on": {
+      "reports": "Padadalhan ka na ulit namin ng email kapag naayos ang problemang iniulat mo.",
+      "achievements": "Padadalhan ka na ulit namin ng email kapag may na-unlock kang achievement.",
+      "news": "Ipapadala na ulit namin sa email mo ang balita mula sa SingSpree."
+    },
+    "turnOn": "I-on ulit",
+    "turnOff": "I-off ulit",
+    "settings": "Mga setting ng notification",
+    "failedTitle": "Hindi gumana ang link na ito",
+    "failed": "Baka putol ito, o para sa account na wala na. Mababago mo ang ipinapadala namin sa iyo sa mga setting ng notification mo."
   },
   "achievements": {
     "title": "Mga Achievement",

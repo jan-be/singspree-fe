@@ -150,9 +150,9 @@ export function scoreCardChips(keys: string[] | undefined, { mine = false, max =
   return { shown, more: known.length - shown.length };
 }
 
-/** The newest date the notifications panel shows (a friend request, an achievement or an answer to a comment), or null. */
-export function newestNotification(data: { friendRequests?: { createdAt: string }[]; achievements?: { unlockedAt: string }[]; replies?: { createdAt: string }[] } | null) {
-  const dates = [data?.friendRequests?.[0]?.createdAt, data?.achievements?.[0]?.unlockedAt, data?.replies?.[0]?.createdAt].filter((d): d is string => Boolean(d));
+/** The newest date the notifications panel shows (a friend request, an achievement, an answer to a comment or to a report), or null. */
+export function newestNotification(data: { friendRequests?: { createdAt: string }[]; achievements?: { unlockedAt: string }[]; replies?: { createdAt: string }[]; reports?: { at: string }[] } | null) {
+  const dates = [data?.friendRequests?.[0]?.createdAt, data?.achievements?.[0]?.unlockedAt, data?.replies?.[0]?.createdAt, data?.reports?.[0]?.at].filter((d): d is string => Boolean(d));
   if (dates.length === 0) return null;
   return dates.reduce((a, b) => (new Date(b).getTime() > new Date(a).getTime() ? b : a));
 }

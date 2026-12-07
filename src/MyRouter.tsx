@@ -14,6 +14,7 @@ import NotFoundPage from "./pages/NotFoundPage";
 import AuthPage from "./pages/AuthPage";
 import ProfilePage from "./pages/ProfilePage";
 import SettingsPage from "./pages/SettingsPage";
+import UnsubscribePage from "./pages/UnsubscribePage";
 import AdminPage from "./pages/AdminPage";
 import { useAuth } from "./logic/AuthContext";
 import ChartJobPill from "./components/ChartJobPill";
@@ -120,6 +121,8 @@ const MyRouter = () =>
       <Route path="/register" element={<Page title="Sign in | SingSpree"><AuthPage /></Page>} />
       <Route path="/u/:username" element={<ProfilePage />} />
       <Route path="/settings" element={<SettingsPage />} />
+      {/* The "Unsubscribe" button of our e-mails (backend notifyMail.ts) */}
+      <Route path="/unsubscribe" element={<Page title="E-mail notifications | SingSpree"><UnsubscribePage /></Page>} />
       <Route path="/me" element={<MeRedirect />} />
       <Route path="/admin/:tab?" element={<AdminPage />} />
       <Route path="/mic/:partyId/:username" element={<MicRedirect />} />

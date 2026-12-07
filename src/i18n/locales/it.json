@@ -882,7 +882,46 @@
     "reply": "<name>{{username}}</name> ha risposto al tuo commento",
     "none": "Nessuna notifica",
     "allFriends": "Tutti gli amici",
-    "allAchievements": "Tutti i traguardi"
+    "allAchievements": "Tutti i traguardi",
+    "reportFixed": "Il problema che hai segnalato in <name>{{song}}</name> è stato risolto",
+    "reportAnswered": "Riguardo al problema che hai segnalato in <name>{{song}}</name>"
+  },
+  "notify": {
+    "what": "Cosa ti facciamo sapere e come",
+    "none": "Niente",
+    "site": "Sul sito",
+    "email": "E-mail",
+    "topic": {
+      "reports": "Risposte alle tue segnalazioni",
+      "news": "Novità da SingSpree"
+    },
+    "hint": {
+      "reports": "Quando un problema che hai segnalato in una canzone viene risolto",
+      "achievements": "Quando ne sblocchi uno",
+      "news": "Nuove funzioni e cose simili. Finora non abbiamo inviato nulla."
+    },
+    "emailNote": "E-mail significa la campanella sul sito e un’e-mail. Ogni e-mail ha un pulsante per disattivarle.",
+    "noAddress": "Il tuo account non ha ancora un indirizzo e-mail. Aggiungine uno in «{{account}}» per ricevere e-mail."
+  },
+  "unsubscribe": {
+    "working": "Un attimo…",
+    "offTitle": "E-mail disattivate",
+    "onTitle": "E-mail riattivate",
+    "off": {
+      "reports": "Non ti invieremo più un’e-mail quando un problema che hai segnalato viene risolto. Lo vedrai comunque nella campanella sul sito.",
+      "achievements": "Non ti invieremo più e-mail sui traguardi. Li vedrai comunque nella campanella sul sito.",
+      "news": "Non ti invieremo più le novità di SingSpree per e-mail."
+    },
+    "on": {
+      "reports": "Ti invieremo di nuovo un’e-mail quando un problema che hai segnalato viene risolto.",
+      "achievements": "Ti invieremo di nuovo un’e-mail quando sblocchi dei traguardi.",
+      "news": "Ti invieremo di nuovo le novità di SingSpree per e-mail."
+    },
+    "turnOn": "Riattiva",
+    "turnOff": "Disattiva di nuovo",
+    "settings": "Impostazioni delle notifiche",
+    "failedTitle": "Questo link non ha funzionato",
+    "failed": "Forse è incompleto, oppure appartiene a un account che non esiste più. Puoi cambiare ciò che ti inviamo nelle impostazioni delle notifiche."
   },
   "achievements": {
     "title": "Traguardi",

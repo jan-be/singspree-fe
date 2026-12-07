@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { getMe, getMyBest, logout as apiLogout, type BestScores, type Me } from './authApi';
+import i18n from 'i18next';
+import { getMe, getMyBest, logout as apiLogout, updateAccount, type BestScores, type Me } from './authApi';
 import { flushPlaylists, setPlaylistsAccount } from './playlists';
 
 /** What useAuth gives */
@@ -74,6 +75,24 @@ export const AuthProvider = ({ children }: { children?: React.ReactNode }) => {
     userIdRef.current = me?.id ?? null;
     if (me) refreshBest(); else setBest({});
   }, [refreshBest]);
+
+  // The language the account uses the site in, for the e-mails we write it (backend users.lang): told once it
+  // differs from what the account has, and again when the language is changed here. Only to a backend that
+  // sends the field at all.
+  const langTold = useRef('');
+  useEffect(() => {
+    const tell = () => {
+      const lang = i18n.language;
+      if (!user || user.lang === undefined || !lang || user.lang === lang) return;
+      const key = `${user.id}:${lang}`;
+      if (langTold.current === key) return;
+      langTold.current = key;
+      updateAccount({ lang }).catch(() => { /* a language the backend has no e-mails in, or offline: stays as it is */ });
+    };
+    tell();
+    i18n.on('languageChanged', tell);
+    return () => { i18n.off('languageChanged', tell); };
+  }, [user]);
 
   // The playlists are the account's while it is signed in (logic/playlists.ts), this browser's when signed out
   useEffect(() => { setPlaylistsAccount(user?.id ?? null); }, [user?.id]);
