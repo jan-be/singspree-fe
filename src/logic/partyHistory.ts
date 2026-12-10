@@ -232,30 +232,35 @@ export function historySongIds(parties = read(), limit = 100): string[] {
  * the page opens with. `playlistId`: they are a playlist's (its Start), which
  * the party then remembers (notePartyPlaylist). `noSinger`: they join the
  * queue without a name, for the party to share out (the playlists' "Start
- * without singers"); otherwise they are the host's.
+ * without singers"); otherwise they are the host's. `fresh`: they take the
+ * queue's place (a playlist started in a party that still has songs queued
+ * asks: keep them, or start fresh?); otherwise they join what is there.
  */
-export function savePendingQueue(songs: readonly HistorySongInput[], { now = Date.now(), playlistId, noSinger }: { now?: number; playlistId?: string; noSinger?: boolean } = {}) {
+export function savePendingQueue(songs: readonly HistorySongInput[], { now = Date.now(), playlistId, noSinger, fresh }: { now?: number; playlistId?: string; noSinger?: boolean; fresh?: boolean } = {}) {
   try {
     sessionStorage.setItem(PENDING_KEY, JSON.stringify({
-      at: now, songs: songs.map(songOf).filter(Boolean).slice(0, MAX_SONGS), ...(playlistId ? { playlistId } : {}), ...(noSinger ? { noSinger: true } : {}),
+      at: now, songs: songs.map(songOf).filter(Boolean).slice(0, MAX_SONGS), ...(playlistId ? { playlistId } : {}), ...(noSinger ? { noSinger: true } : {}), ...(fresh ? { fresh: true } : {}),
     }));
   } catch { /* */ }
 }
 
-/** The songs waiting for this party's queue (once: they are gone after), minus what it has already, the playlist
- *  they came from, and whether they join without a singer's name */
-export function takePendingQueue(party: PartyQueueState = {}, now = Date.now()): { songs: HistorySong[]; playlistId: string | null; noSinger: boolean } {
-  const none = () => ({ songs: [], playlistId: null, noSinger: false });
-  let pending: { at: number; songs: HistorySong[]; playlistId?: unknown; noSinger?: unknown } | null = null;
+/** The songs waiting for this party's queue (once: they are gone after), minus what it has already (`fresh`, they
+ *  take the queue's place: minus the song that is on), the playlist they came from, and whether they join without a
+ *  singer's name */
+export function takePendingQueue(party: PartyQueueState = {}, now = Date.now()): { songs: HistorySong[]; playlistId: string | null; noSinger: boolean; fresh: boolean } {
+  const none = () => ({ songs: [], playlistId: null, noSinger: false, fresh: false });
+  let pending: { at: number; songs: HistorySong[]; playlistId?: unknown; noSinger?: unknown; fresh?: unknown } | null = null;
   try {
     pending = JSON.parse(sessionStorage.getItem(PENDING_KEY) || 'null');
     sessionStorage.removeItem(PENDING_KEY);
   } catch { return none(); }
   if (!pending || !Array.isArray(pending.songs) || now - pending.at > PENDING_MS) return none();
-  const has = new Set([party.currentSong?.songId, ...(party.queue ?? []).map(e => e.songId)].filter(Boolean));
+  const fresh = pending.fresh === true;
+  const has = new Set([party.currentSong?.songId, ...(fresh ? [] : party.queue ?? []).map(e => e.songId)].filter(Boolean));
   return {
     songs: pending.songs.filter(s => s?.songId && !has.has(s.songId)),
     playlistId: typeof pending.playlistId === 'string' && pending.playlistId ? pending.playlistId : null,
     noSinger: pending.noSinger === true,
+    fresh,
   };
 }

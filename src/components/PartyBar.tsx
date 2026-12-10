@@ -73,6 +73,9 @@ export interface PartyBarProps
   onToggleVideo?: () => void;
   videoHint?: boolean;
   onDismissVideoHint?: () => void;
+  /** this screen shows the video out of focus; onToggleBlurVideo while it shows one, for the switch in the settings menu */
+  blurVideo?: boolean;
+  onToggleBlurVideo?: () => void;
   queueOpen?: boolean;
   queuePoppedOut?: boolean;
   onToggleQueue?: () => void;
@@ -99,7 +102,7 @@ export interface PartyBarProps
 const PartyBar = ({ partyId, songId, gapData, onGoToMenu, onEndParty, onLeaveParty, autoSkip, onToggleAutoSkip, speed = 1, onSpeedChange, speedNote = false, songKey = 0, onKeyChange, keyState = 'idle', isHost, isFixingTiming, onFixingTimingChange, volume, restoreVolume, vocalsLevel, instrumentalLevel, onVolumeChange, onVocalsLevelChange, onInstrumentalLevelChange, hasStems, volumeTooltip, stemsHint, onDismissStemsHint,
   micActive, micPhase, micError, onJoinSinging, onLeaveSinging, micStatsRef, micDeviceId, onMicDeviceChange, multiMic, onMicPanelOpenChange, ownColor, onColorChange, latency,
   difficulty, onDifficultyChange, saveRecordings, onSaveRecordingsChange, camera,
-  showVideo, onToggleVideo, videoHint, onDismissVideoHint, queueOpen, queuePoppedOut, onToggleQueue, queueCount = 0, song = null, live, upNextEnd = 0, upNextSong = null, onFreeClick,
+  showVideo, onToggleVideo, videoHint, onDismissVideoHint, blurVideo = false, onToggleBlurVideo, queueOpen, queuePoppedOut, onToggleQueue, queueCount = 0, song = null, live, upNextEnd = 0, upNextSong = null, onFreeClick,
   getReportContext, canControl = false, joiningOpen = true, people, playerAvatars, playerColors, onSetCohost, onKick, onSetJoiningOpen,
   voices, onSetVoices, voice, singerVoices, tourStep = null }: PartyBarProps) => {
   const { t } = useTranslation();
@@ -304,7 +307,7 @@ const PartyBar = ({ partyId, songId, gapData, onGoToMenu, onEndParty, onLeavePar
             </div>
           )}
 
-          {/* Settings: the song's speed, its key and auto-skip (host and co-hosts) + fix timing */}
+          {/* Settings: the song's speed, its key and auto-skip (host and co-hosts), blur video + fix timing */}
           <div className="relative" ref={menuRef}>
             <button
               onClick={() => setMenuOpen(p => !p)}
@@ -350,6 +353,22 @@ const PartyBar = ({ partyId, songId, gapData, onGoToMenu, onEndParty, onLeavePar
                       <polygon points="2,6 12,12 2,18" />
                     </svg>
                     {autoSkip ? t('bottom.autoSkipOn') : t('bottom.autoSkipOff')}
+                  </button>
+                )}
+                {/* A video someone would rather not have on the big screen: out of focus here, the song goes on */}
+                {onToggleBlurVideo && (
+                  <button
+                    onClick={onToggleBlurVideo}
+                    title={t('bottom.blurVideoHint')}
+                    role="menuitemcheckbox"
+                    aria-checked={blurVideo}
+                    data-blur-video=""
+                    className={`menu-item ${blurVideo ? 'text-neon-green hover:text-neon-green' : ''}`}
+                  >
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M12 2.7l5.66 5.65a8 8 0 1 1-11.32 0z" />
+                    </svg>
+                    {blurVideo ? t('bottom.blurVideoOn') : t('bottom.blurVideoOff')}
                   </button>
                 )}
                 {canFixTiming && (

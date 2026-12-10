@@ -3,6 +3,8 @@ import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { savePendingQueue } from "../logic/partyHistory";
+import { loadPartySession } from "../logic/partySession";
+import { apiUrl } from "../GlobalConsts";
 import {
   usePlaylists, createPlaylist, renamePlaylist, setPlaylistSongs, duplicatePlaylist, deletePlaylist, restorePlaylist,
   shuffled, playlistUrl, cleanName, loadStartNoSingers, storeStartNoSingers, MAX_NAME, MAX_PLAYLIST_SONGS, type Playlist,
@@ -19,14 +21,35 @@ const UNDO_MS = 8000;
 
 const smallButton = "btn btn-sm h-8 px-3 text-[13px] bg-white/[0.07] text-white/85 hover:bg-white/[0.12] hover:text-white";
 
-/** The list's first song opens, the others wait for the party's queue (as Start again does). noSingers: they join
- *  it without a name, for the party to share out; otherwise they are the host's */
+/** How long Start waits to hear what the party still has queued; with no answer it starts without asking, and keeps */
+const QUEUE_ASK_MS = 2500;
+
+/**
+ * How many songs are still queued in the party this tab hosts, by the server's word (guests add songs while the
+ * host is on the home page). 0: no party, one that is over, an empty queue, or no answer in time.
+ */
+async function queuedInParty(): Promise<number> {
+  const session = loadPartySession();
+  if (!session?.isHost || !session.partyId) return 0;
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), QUEUE_ASK_MS);
+  try {
+    const r = await fetch(`${apiUrl}/parties/${encodeURIComponent(session.partyId)}`, { signal: abort.signal });
+    if (!r.ok) return 0;
+    const queue: unknown = (await r.json())?.data?.queue;
+    return Array.isArray(queue) ? queue.length : 0;
+  } catch { return 0; } finally { clearTimeout(timer); }
+}
+
+/** The list's first song opens, the others wait for the party's queue (as Start again does). fresh: they take the
+ *  queue's place (the answer to "keep them, or start fresh?"); otherwise they join what is there. noSingers: they
+ *  join it without a name, for the party to share out; otherwise they are the host's */
 function useStart(onStarted: () => void, noSingers: boolean) {
   const navigate = useNavigate();
-  return (list: Playlist) => {
+  return (list: Playlist, fresh: boolean) => {
     const [first, ...rest] = list.songs;
     if (!first) return;
-    savePendingQueue(rest, { playlistId: list.id, noSinger: noSingers }); // (the party's "Save as playlist" offers to update this one)
+    savePendingQueue(rest, { playlistId: list.id, noSinger: noSingers, fresh }); // (the party's "Save as playlist" offers to update this one)
     trackPick('playlist', { songId: first.songId, position: 0 });
     onStarted();
     navigate(`/sing/${first.songId}`);
@@ -171,7 +194,22 @@ export const PlaylistsDialog = ({ onClose }: { onClose: () => void }) => {
   const [gone, setGone] = useState<{ playlist: Playlist; index: number } | null>(null);
   const [noRoom, setNoRoom] = useState(false);
   const [noSingers, setNoSingers] = useState(loadStartNoSingers);
-  const start = useStart(onClose, noSingers);
+  const begin = useStart(onClose, noSingers);
+  // Start in a party that still has songs queued asks first: keep them (the list joins after them), or start
+  // fresh (the list takes their place)? A list of 50 started over 30 queued songs came out as 80 (issue #10)
+  const [asking, setAsking] = useState<{ list: Playlist; queued: number } | null>(null);
+  const checking = useRef(false);
+  const here = useRef(true);
+  useEffect(() => { here.current = true; return () => { here.current = false; }; }, []);
+  const start = async (list: Playlist) => {
+    if (checking.current || !list.songs.length) return;
+    checking.current = true;
+    const queued = await queuedInParty();
+    checking.current = false;
+    if (!here.current) return; // (closed while it asked)
+    if (queued > 0) setAsking({ list, queued });
+    else begin(list, false);
+  };
   const startOptions = <NoSingersCheck on={noSingers} onChange={on => { setNoSingers(on); storeStartNoSingers(on); }} />;
   const panelRef = useRef<HTMLDivElement>(null);
   const open = lists.find(p => p.id === openId) ?? null;
@@ -212,7 +250,7 @@ export const PlaylistsDialog = ({ onClose }: { onClose: () => void }) => {
             <h2 id="playlists-title" className="text-white font-semibold text-lg tracking-[-0.01em] m-0 flex items-center gap-2">
               <PlaylistIcon size={18} />{t('playlists.title')}
             </h2>
-            {!open && <p className="text-white/55 text-xs mt-1 mb-0 text-pretty">{t('playlists.hint')}</p>}
+            {!open && !asking && <p className="text-white/55 text-xs mt-1 mb-0 text-pretty">{t('playlists.hint')}</p>}
           </div>
           <button type="button" onClick={onClose} className="btn-icon w-8 h-8 text-white/50 -mr-1.5 -mt-1" aria-label={t('playlists.close')} title={t('playlists.close')}>✕</button>
         </div>
@@ -224,7 +262,25 @@ export const PlaylistsDialog = ({ onClose }: { onClose: () => void }) => {
           </div>
         )}
 
-        {open ? (
+        {asking ? (
+          <div className="flex flex-col gap-3.5" data-queue-ask="">
+            <div className="flex items-center gap-2">
+              <button type="button" onClick={() => setAsking(null)} className="btn btn-sm btn-ghost h-8 px-2 -ml-2 text-white/60">← {t('playlists.back')}</button>
+            </div>
+            <div>
+              <div className="text-white text-base font-semibold truncate">{asking.list.name}</div>
+              <div className="text-white/45 text-xs">{t('again.songs', { count: asking.list.songs.length })}</div>
+            </div>
+            <p id="playlists-ask" className="text-white/80 text-sm leading-relaxed text-pretty m-0">
+              {t('playlists.queueLeft', { songs: t('again.songs', { count: asking.queued }) })}
+            </p>
+            {/* (the remote's and the keyboard's focus starts on the answer that loses nothing) */}
+            <div className="flex flex-wrap items-center gap-2" role="group" aria-labelledby="playlists-ask">
+              <button type="button" autoFocus onClick={() => begin(asking.list, false)} className="btn btn-sm h-9 px-4 bg-white/[0.09] text-white hover:bg-white/[0.15]">{t('playlists.keepQueue')}</button>
+              <button type="button" onClick={() => begin(asking.list, true)} className="btn btn-sm btn-primary h-9 px-4">{t('playlists.startFresh')}</button>
+            </div>
+          </div>
+        ) : open ? (
           <PlaylistEditor list={open} onBack={() => setOpenId(null)} onStart={start} onDeleted={deleted} startOptions={startOptions} />
         ) : (
           <>

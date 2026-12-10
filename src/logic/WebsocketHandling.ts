@@ -427,6 +427,11 @@ export const sendQueueAddJob = (ws: ObjSocket, { jobId, videoTitle }: { jobId: n
   });
 };
 
+/** The host or a co-host: the queue is emptied (a playlist started fresh in a party that still had songs queued). A server from before ignores the message. */
+export const sendQueueClear = (ws: ObjSocket) => {
+  ws.sendObj({ type: "queue:clear", data: {} });
+};
+
 export const sendQueueRemove = (ws: ObjSocket, { index }: { index: number }) => {
   ws.sendObj({
     type: "queue:remove",

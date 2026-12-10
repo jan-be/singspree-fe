@@ -55,6 +55,7 @@ import {
   sendQueueAdd,
   sendCohost, sendKick, sendPartySettings, sendPlaybackControl,
   sendQueueRemove,
+  sendQueueClear,
   sendQueueReorder,
   sendQueueAssign,
   sendPlayerPart,
@@ -382,6 +383,23 @@ const PartyPage = () => {
     setShowVideo(prev => {
       const next = !prev;
       try { localStorage.setItem('singspree_show_video', String(next)); } catch { /* */ }
+      return next;
+    });
+  }, []);
+
+  // "Blur video" in the settings menu: this screen shows the video out of focus, for one its host would
+  // rather not have on the big screen. The player goes on as it is (it is the party's clock, and at full
+  // volume its sound). Kept for the tab: a reload in the song keeps it, the next evening starts sharp
+  const [blurVideo, setBlurVideo] = useState(() => {
+    try { return sessionStorage.getItem('singspree_blur_video') === '1'; } catch { return false; }
+  });
+  const toggleBlurVideo = useCallback(() => {
+    setBlurVideo(prev => {
+      const next = !prev;
+      try {
+        if (next) sessionStorage.setItem('singspree_blur_video', '1');
+        else sessionStorage.removeItem('singspree_blur_video');
+      } catch { /* */ }
       return next;
     });
   }, []);
@@ -3305,9 +3323,11 @@ const PartyPage = () => {
           notePartyQueue(recordId, state.queue);
           // Start again from the entry page: the last party's other songs join the queue, once
           // (a playlist's Start: the party remembers the playlist, for "Save as playlist" to update; started
-          // without singers, its songs carry no name and the party shares them out)
+          // without singers, its songs carry no name and the party shares them out; started fresh (the
+          // Playlists dialog asked, as songs were still queued), what was queued goes first)
           const pending = takePendingQueue({ currentSong: state.currentSong ?? { songId: activeSongIdRef.current }, queue: state.queue });
           if (pending.playlistId) notePartyPlaylist(recordId, pending.playlistId);
+          if (pending.fresh && state.queue?.length) sendQueueClear(wss);
           for (const song of pending.songs) {
             sendQueueAdd(wss, { ...song, source: 'sing-again', noSinger: pending.noSinger });
           }
@@ -4157,6 +4177,8 @@ const PartyPage = () => {
         onToggleVideo={isHost ? undefined : toggleVideo}
         videoHint={videoHint}
         onDismissVideoHint={dismissVideoHint}
+        blurVideo={blurVideo}
+        onToggleBlurVideo={showVideo ? toggleBlurVideo : undefined}
         queueOpen={queueOpen && !docked}
         queuePoppedOut={queuePopout.open}
         onToggleQueue={queuePopout.open ? queuePopoutCtl.focus : docked ? undefined : toggleQueue}
@@ -4224,8 +4246,11 @@ const PartyPage = () => {
         )}
         {/* Upright screen: the player moves up with the highway (useVideoBesideHighway),
             and where it moved away, black like its bars, not the page's purple */}
-        {showVideo && videoState === 1 && <div aria-hidden="true" className="absolute inset-0 hidden portrait:block bg-black" />}
-        <div ref={videoShiftRef} className="absolute inset-0">
+        {showVideo && videoState === 1 && <div aria-hidden="true" className={`absolute inset-0 bg-black ${blurVideo ? '' : 'hidden portrait:block'}`} />}
+        {/* Blur video (the settings menu): the whole player out of focus, its edges fading into the black
+            behind it. The one blur over the playing video, and only where someone asked for it: it is
+            drawn again with every frame */}
+        <div ref={videoShiftRef} data-video-blur={blurVideo ? '' : undefined} className={`absolute inset-0 ${blurVideo ? 'blur-[2.5vmax]' : ''}`}>
           {showVideo && (
             <VideoPlayer videoId={videoId} startSeconds={videoStart?.songId === activeSongId ? videoStart.seconds : undefined} scale={videoScale} onPlayerObject={handlePlayerReady} onVideoChange={applyPlayerSound} onStateChange={handleVideoStateChange} onEnd={handleVideoEnd} onError={setVideoError} onUnreachable={handleYouTubeUnreachable} />
           )}
