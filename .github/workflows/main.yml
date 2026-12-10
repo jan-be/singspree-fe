@@ -13,6 +13,13 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      # Before anything is built: does the nginx the image is about to be built
+      # on (nginx:alpine-slim, a tag that moves) still hand robots their pages
+      # with this nginx.conf? On 2026-12-10 a new nginx under that tag made
+      # every crawler page a 404, and the image went out.
+      - name: Crawler pages
+        run: bash tools/crawler-list/pages.sh
+
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
