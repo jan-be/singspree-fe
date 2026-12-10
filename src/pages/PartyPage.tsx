@@ -100,7 +100,7 @@ import { exitFullscreen, isFullscreen, toggleFullscreen } from "../logic/fullscr
 import WatchPage from "../components/WatchPage";
 import { onSongHold } from "../logic/songHold";
 import { watchLayoutNow, type WatchLayout } from "../logic/watchLayout";
-import { inTvApp, MEDIA_SEEK_STEP } from "../logic/tvApp";
+import { inTvApp, MEDIA_SEEK_STEP, tvAppWithoutMic } from "../logic/tvApp";
 import { getReferrer, getArrival } from "../logic/referrer";
 import { platformHints } from "../logic/platformHints";
 import { loadJoinerSound, saveJoinerSound } from "../logic/joinerSound";
@@ -2829,8 +2829,8 @@ const PartyPage = () => {
   useEffect(() => {
     let remembered = null;
     try { remembered = localStorage.getItem('singspree_mic_on'); } catch { /* */ }
-    // (never in the Fire TV app, which grants no microphone, even when it joins someone's party)
-    const wantMic = !inTvApp() && (remembered == null ? !isHost : remembered === '1');
+    // (never in the Fire TV app on a TV, which grants no microphone, even when it joins someone's party)
+    const wantMic = !tvAppWithoutMic() && (remembered == null ? !isHost : remembered === '1');
     if (!wantMic || micActive) return;
     micActiveRef.current = true;
     setMicActive(true);

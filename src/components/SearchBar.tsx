@@ -11,7 +11,7 @@ import { extractYouTubeVideoId } from "../logic/youtubeLink";
 import { ChartLookup, ChartOffer, ChartMaking, type VideoOffer } from "./ChartOfferCard";
 import ListenPanel, { type ListenResult, type ListenState } from "./ListenPanel";
 import { listen } from "../logic/songListener";
-import { inTvApp } from "../logic/tvApp";
+import { tvAppWithoutMic } from "../logic/tvApp";
 import type { SongNamesSource } from "../logic/lyricsScripts";
 
 const DEBOUNCE_MS = 200;
@@ -113,7 +113,7 @@ const SearchBar = forwardRef<SearchBarHandle, SearchBarProps>(({
   const [listenState, setListenState] = useState<ListenState | null>(null); // ListenPanel's state
   const listenRef = useRef<ReturnType<typeof listen> | null>(null);
   const meterRef = useRef<(level: number) => void>(null);
-  const [canListen] = useState(() => listenWanted && !inTvApp()); // the Fire TV app grants no microphone
+  const [canListen] = useState(() => listenWanted && !tvAppWithoutMic()); // the Fire TV app on a TV grants no microphone
   const compact = size === 'compact';
 
   const startSession = () => { if (searchScope) { endSearch(searchScope); searchSession(searchScope, 'youtube'); } };

@@ -12,7 +12,7 @@ import QueueUpNext from "./QueueUpNext";
 import type { LiveStore } from "../logic/liveStore";
 import type { QueueEntry } from "./QueuePanel";
 import { markPopoverClosed } from "../logic/popoverGuard";
-import { inTvApp } from "../logic/tvApp";
+import { tvAppWithoutMic } from "../logic/tvApp";
 import AppIcon from "./AppIcon";
 import Wordmark from "./Wordmark";
 import { Link } from "react-router-dom";
@@ -134,8 +134,8 @@ const PartyBar = ({ partyId, songId, gapData, onGoToMenu, onEndParty, onLeavePar
   const qrRef = useRef<HTMLDivElement>(null);
   const qrPhoneRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
-  // The Fire TV app grants no microphone (the phones in the party are the mics): no panel to join singing
-  const [canSing] = useState(() => !inTvApp());
+  // The Fire TV app on a TV grants no microphone (the phones in the party are the mics): no panel to join singing
+  const [canSing] = useState(() => !tvAppWithoutMic());
 
   useEffect(() => {
     if (!qrOpen) return;

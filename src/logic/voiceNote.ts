@@ -7,7 +7,7 @@
  * Firefox, MP4/AAC in Safari); the backend re-encodes it (songSocial.ts).
  */
 
-import { inTvApp } from './tvApp';
+import { tvAppWithoutMic } from './tvApp';
 
 const TYPES = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/mp4'];
 /** Voice needs little: keeps 30 s far under the upload limit */
@@ -15,9 +15,9 @@ const BITS_PER_SECOND = 48_000;
 /** How often the meter is read (ms) */
 const METER_MS = 80;
 
-// (the Fire TV app grants no microphone: recorded comments are listened to there, not made)
+// (the Fire TV app on a TV grants no microphone: recorded comments are listened to there, not made)
 export const voiceNotesSupported = () =>
-  typeof window !== 'undefined' && typeof window.MediaRecorder !== 'undefined' && Boolean(navigator.mediaDevices?.getUserMedia) && !inTvApp();
+  typeof window !== 'undefined' && typeof window.MediaRecorder !== 'undefined' && Boolean(navigator.mediaDevices?.getUserMedia) && !tvAppWithoutMic();
 
 export interface VoiceNote {
   blob: Blob;
