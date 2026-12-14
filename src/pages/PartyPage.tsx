@@ -1348,8 +1348,8 @@ const PartyPage = () => {
   isCohostRef.current = isCohost;
   const partyAutoSkipRef = useRef<boolean | null>(null); // the host page's auto-skip, as the party heard it
   partyAutoSkipRef.current = partySettings.autoSkip;
-  const partyVoicesOnRef = useRef(false); // the voices on the speakers, as the party heard it
-  partyVoicesOnRef.current = partySettings.voices === true;
+  const partyVoicesOnRef = useRef<boolean | null>(null); // the voices on the speakers, as the party heard it (null: not heard yet)
+  partyVoicesOnRef.current = partySettings.known ? partySettings.voices === true : null;
   const canControlRef = useRef(canControl);
   canControlRef.current = canControl;
   const activeSongIdRef = useRef(activeSongId);
@@ -2413,7 +2413,9 @@ const PartyPage = () => {
               highway: loadHighwayView(), blur: blurVideoRef.current, video: showVideoRef.current,
               lyricRows: loadLyricRows() ?? 0, difficulty: difficultyRef.current,
               ...(isHostRef.current ? {
-                speed: songRateRef.current, key: songKeyRef.current, autoSkip: autoSkipRef.current, voices: partyVoicesOnRef.current,
+                speed: songRateRef.current, key: songKeyRef.current, autoSkip: autoSkipRef.current,
+                // (the party's switch comes with its first party:state, and a party's first song is ahead of that: unknown is not "off")
+                ...(partyVoicesOnRef.current === null ? {} : { voices: partyVoicesOnRef.current }),
                 vocals: vocalsLevelRef.current, music: instrumentalLevelRef.current,
               } : {}),
             },
