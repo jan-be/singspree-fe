@@ -8,6 +8,8 @@ import { buildSegments } from "../logic/noteSegments";
 import { graceIntervals, singerNotesOnLine } from "../logic/singerNotes";
 import { expireProvisional } from "../logic/provisionalPitch";
 import { highwayWindow, previousLineEnd, shownLineIndex, cursorAlpha, countdown, LEAD_IN_SHARE, LATE_NOTE_SEC } from "../logic/highwayWindow";
+import { useHighwayView, type HighwayView } from "../logic/highwayView";
+import { SCROLL_CURSOR_SHARE, PITCH_LOOKAHEAD_SEC, PITCH_ROOM, scrollSpeed, scrollTrack, notesBetween, nextNote, toneSpan, pitchCentre, followCentre, trackGrace, intervalsBetween, labelOffsets, type PitchFollow, type ScrollTrack, type ToneSpan } from "../logic/highwayScroll";
 import { createFrameGovernor } from "../logic/frameGovernor";
 import { createFramePacer, type FramePacer } from "../logic/framePacer";
 import { headMode, headStrength } from "../logic/headMarker";
@@ -17,7 +19,7 @@ import { offThreadPainting, createOffThreadPainter, highwayStats } from "../logi
 import { layerScale, maxLayerSize, screenRatio } from "../logic/canvasScale";
 import useMeasure from "react-use-measure";
 import type { LiveStore } from "../logic/liveStore";
-import type { LyricElement, LyricLine } from "../logic/LyricsParser";
+import type { LyricElement, LyricLine, TimedLyrics } from "../logic/LyricsParser";
 import type { FrameGovernor } from "../logic/frameGovernor";
 import type { HighwayPainter, PainterCaches } from "../logic/highwayPainters";
 import { DEFAULT_DIFFICULTY, TOLERANCE, type Difficulty } from "../logic/difficulty";
@@ -125,6 +127,18 @@ const RING_TRACK = [2.5]; // the full ring, dim, behind
 const RING_WIDTHS = [8, 3.5, 1.2]; // halo, line, core (the widest first: the WebGL path pads by it)
 // The voice at the cursor (headMarker.ts): how far behind the cursor a singer's notes may land and still be live
 const HEAD_LAG_SEC = 0.8;
+// The words on the notes ('lyrics', highwayView.ts): each syllable stands on
+// its note's bar, light until its note is sung, then the cyan of the sung
+// lyrics, dimmer once the note is over. A dark edge keeps it readable over
+// the footage and over a neighbour's bar. Bigger on a wide screen, which is
+// read from further away
+const labelFontPx = (width: number) => (width >= 900 ? 17 : width >= 500 ? 15 : 13);
+const LABEL_AHEAD = "#f4f1ff";
+const LABEL_SUNG = "#00e5ff";
+const LABEL_EDGE = "rgba(10,10,26,0.85)";
+const LABEL_REACH = 260; // px a word may stand from its note's start, or reach past it: how far past the edges words are looked for
+// Semitones the band keeps free above its highest note there: the word on it needs the room
+const LYRICS_ROOM_ABOVE = 3.5;
 
 // ---------------------------------------------------------------------------
 // Per-line geometry (rebuilt only when the lyric line or the width changes)
@@ -205,21 +219,98 @@ function buildLineGeometry({ p1Line, p2Line, p1PrevEnd, p2PrevEnd, minTickLength
 /** A line's geometry (buildLineGeometry), kept while the line and the width stay */
 type LineGeometry = ReturnType<typeof buildLineGeometry>;
 
+/** What buildScrollGeometry builds a frame of the moving band from: the parts' notes, the moment, the band's speed and tones */
+interface ScrollGeometryInput {
+  p1: ScrollTrack | null;
+  p2: ScrollTrack | null;
+  nowTick: number;
+  width: number;
+  bpm: number;
+  pxPerSec: number;
+  centre: number;
+}
+
+/**
+ * The moving band's geometry at a moment (highwayScroll.ts), in the terms of a
+ * line's, so the rest of a frame is drawn the same way: its "line" is the
+ * stretch of the song in sight, the cursor always the same share of the width
+ * in, and its notes are whichever sound in that stretch. Built for every
+ * frame: the stretch moves with the song.
+ */
+function buildScrollGeometry({ p1, p2, nowTick, width, bpm, pxPerSec, centre }: ScrollGeometryInput): LineGeometry {
+  const tickWidth = pxPerSec / (bpm / 60);
+  const lineLengthInTicks = width / tickWidth;
+  const lineStartTick = nowTick - (width * SCROLL_CURSOR_SHARE) / tickWidth;
+  const lastLineTick = lineStartTick + lineLengthInTicks;
+  const lowerBound = centre - VISIBLE_SEMITONES / 2;
+  const upperBound = centre + VISIBLE_SEMITONES / 2;
+  // (a little past both edges: a golden note's halo reaches out of its bar)
+  const from = lineStartTick - 6 / tickWidth, to = lastLineTick + 6 / tickWidth;
+  const inSight = (track: ScrollTrack | null) => (track ? track.notes.slice(...notesBetween(track, from, to)) : []);
+  const graceTicks = (bpm / 60) * 1.0; // 1 second in ticks
+  const graceOf = (track: ScrollTrack | null) => (track ? intervalsBetween(trackGrace(track, graceTicks), from, to) : []);
+  // The next note to come, of either part, and where the singing before it ended: a long break gets a countdown
+  let firstTick = Infinity, firstTone = centre, prevEnd = -Infinity;
+  for (const track of [p1, p2]) {
+    if (!track) continue;
+    const i = nextNote(track, nowTick);
+    if (i < track.notes.length && track.notes[i].start < firstTick) {
+      firstTick = track.notes[i].start;
+      firstTone = track.notes[i].tone;
+    }
+    if (i > 0) prevEnd = Math.max(prevEnd, track.ends[i - 1]);
+  }
+  return {
+    width,
+    midTone: centre, lowerBound, upperBound,
+    lineStartTick, lastLineTick, lineLengthInTicks,
+    firstTick, leadTicks: 0, firstTone, prevEnd,
+    expectedNotes: inSight(p1), p2ExpectedNotes: inSight(p2),
+    grace: graceOf(p1), p2Grace: graceOf(p2),
+    lineDurationMs: (width / pxPerSec) * 1000, // (the stretch in sight: what a gap drag across the width moves)
+    toneToY: (tone: number) => HEIGHT - ((tone - lowerBound) / (upperBound - lowerBound)) * HEIGHT,
+    tickToX: (tick: number) => (tick - lineStartTick) * tickWidth,
+    tickWidth,
+    noteWidth: (el: LyricElement) => el.length * tickWidth,
+  };
+}
+
+/** The note of a part at `tick`, null in a rest (and for no part). */
+const noteAt = (chart: Pick<TimedLyrics, "lyricLines" | "lyricRefs"> | undefined, tick: number) => {
+  const ref = chart?.lyricRefs?.[tick];
+  return ref && !ref.isSilent ? chart?.lyricLines?.[ref.lineIndex]?.[ref.syllableIndex] ?? null : null;
+};
+
 // ---------------------------------------------------------------------------
 // Drawing helpers
 // ---------------------------------------------------------------------------
 
-/** The line layer's picture: the backdrop, the semitone grid and the dim expected notes. */
-function paintLineContent(P: HighwayPainter, geom: LineGeometry) {
+/**
+ * The band behind the notes: the backdrop and the semitone grid. `lanes`
+ * (the moving band): the grid's lines are the edges of the notes' lanes and
+ * belong to their tones, so they move with the notes when the band glides to
+ * other tones; a line's grid is 24 fixed rows.
+ */
+function paintBand(P: HighwayPainter, geom: LineGeometry, lanes: boolean) {
   P.backdrop();
 
+  if (lanes) {
+    for (let k = Math.ceil(geom.lowerBound - 0.5); k + 0.5 <= geom.upperBound; k++) {
+      const isOctave = (((k + 1) % 12) + 12) % 12 === 0;
+      P.line(0, geom.toneToY(k + 0.5), geom.width, isOctave ? 1 : 0.5, isOctave ? "rgba(255,255,255,0.12)" : "rgba(255,255,255,0.04)");
+    }
+    return;
+  }
   // Semitone grid
   for (let i = 0; i <= VISIBLE_SEMITONES; i++) {
     const tone = geom.lowerBound + i;
     const isOctave = Math.round(tone) % 12 === 0;
     P.line(0, geom.toneToY(tone), geom.width, isOctave ? 1 : 0.5, isOctave ? "rgba(255,255,255,0.12)" : "rgba(255,255,255,0.04)");
   }
+}
 
+/** The expected notes, dim: what is still to be sung (and, under the bright ones, what has been). */
+function paintDimNotes(P: HighwayPainter, geom: LineGeometry) {
   // Expected notes: dim "upcoming" layer, full width
   P.group(() => {
     for (const el of geom.p2ExpectedNotes) noteRect(P, geom, el, COLOR_P2, "rgba(255,140,66,0.15)", 0.25);
@@ -263,8 +354,25 @@ const MusicBars = ({ store, isHost, playerColors, playerParts, playerDifficultie
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const widthRef = useRef(0);
   widthRef.current = bounds.width || 0;
+  // Where the stage is short (the watch page's player, a phone on its side) the canvas is shown flatter than
+  // it is drawn (its CSS height, below): bars take that, letters do not, they look squashed and out of focus.
+  // So text is drawn that much taller (TextStyle.stretch) and has its shape on screen. In steps of 2 %: every
+  // other height is a text sprite of its own in the WebGL painter's atlas.
+  const textStretchRef = useRef(1);
+  textStretchRef.current = bounds.height > 0 && bounds.height < HEIGHT ? Math.min(3, Math.round((HEIGHT / bounds.height) * 50) / 50) : 1;
   const colorsRef = useRef(playerColors);
   colorsRef.current = playerColors || {};
+  // Line by line, or a band that moves, with or without the words on the notes (highwayView.ts): this screen's choice
+  const view = useHighwayView();
+  const viewRef = useRef<HighwayView>(view);
+  viewRef.current = view;
+  // What the moving band keeps between frames: the tones it shows and the song they are for, the key of its
+  // still picture (backdrop and grid, new only when the tones or the width change), and where the words
+  // go on each part's notes with the widths they were measured at
+  const followRef = useRef<{ track: ScrollTrack | null; at: PitchFollow | null }>({ track: null, at: null });
+  const bandRef = useRef<{ centre: number; width: number } | null>(null);
+  const labelLayoutRef = useRef<({ track: ScrollTrack; tickWidth: number; font: string; offsets: Float32Array } | null)[]>([null, null]);
+  const labelWidthsRef = useRef({ font: "", widths: new Map<string, number>() });
 
   // Bars are hidden between sections (solo mode) — a rare state change
   const [visible, setVisible] = useState(false);
@@ -319,42 +427,74 @@ const MusicBars = ({ store, isHost, playerColors, playerParts, playerDifficultie
     const width = widthRef.current;
     const { tickData, p2TickData } = store.frame;
     const notesByPlayer = store.notes;
+    const view = viewRef.current;
+    const scrolling = view !== "lines";
+    const stretch = textStretchRef.current; // text is drawn this much taller: the canvas is shown that much flatter
 
     const bpm = tickData?.lyricData?.bpm ?? p2TickData?.lyricData?.bpm ?? 120;
     const bufferTicks = (bpm / 60) * 3;
     const tickFloat = tickData?.tickFloat ?? 0;
-
-    // --- Which line of each part? A finished one until its end has come in
-    // (highwayWindow.ts): silence comes in as notes too, so a singer's newest
-    // note says how far their stream has got, sung or not ---
     const tps = bpm / 60;
-    const lineGap = (tickData?.lyricData?.gap ?? p2TickData?.lyricData?.gap ?? 0) / 1000;
-    const stillComing = (endTick: number) => {
-      for (const username in notesByPlayer) {
-        const list = notesByPlayer[username].notes;
-        if (!list.length) continue;
-        const short = endTick - tps * (list[list.length - 1].videoTime - lineGap);
-        if (short > 0 && short <= LATE_NOTE_SEC * tps) return true;
-      }
-      return false;
-    };
-    const lineTick = tickData?.rawTickFloat ?? tickFloat;
-    const p1Index = shownLineIndex(tickData?.lyricData?.lyricLines, tickData?.lyricRef, lineTick, tps, stillComing);
-    const p2Index = shownLineIndex(p2TickData?.lyricData?.lyricLines, p2TickData?.lyricRef, lineTick, tps, stillComing);
-    const p1Line = (p1Index !== undefined ? tickData?.lyricData?.lyricLines[p1Index] : undefined) ?? tickData?.currentLine;
-    const p2Line = (p2Index !== undefined ? p2TickData?.lyricData?.lyricLines[p2Index] : undefined) ?? p2TickData?.currentLine;
+    // The moment itself, which runs on below tick 0 before the gap (the clamped
+    // tick stood on a first note at tick 0 through the whole intro); built late
+    // in the frame it goes along by that much (framePacer.ts)
+    const nowTick = (tickData?.rawTickFloat ?? tickFloat) + ((pacerRef.current?.ahead ?? 0) / 1000) * tps;
 
-    // --- Which tracks are singing? ---
-    const p1Active = !!(p1Line?.[1]);
-    const p2Active = !!(p2Line?.[1]);
-    // (on the clamped tick, so a chart whose first note is at tick 0 keeps its
-    // highway up through the intro, as it always has; the cursor uses the real one)
-    let p1Singing = p1Active && isNearLine(p1Line, tickFloat, bufferTicks);
-    let p2Singing = p2Active && isNearLine(p2Line, tickFloat, bufferTicks);
-    if (!p1Singing && !p2Singing && p2TickData) {
-      // Duet mode: keep showing the finished section instead of flashing out
-      if (p1Active) p1Singing = true;
-      if (p2Active) p2Singing = true;
+    let p1Singing: boolean, p2Singing: boolean;
+    let p1Line: LyricLine | undefined, p2Line: LyricLine | undefined;
+    let p1Index: number | undefined, p2Index: number | undefined;
+    let p1Track: ScrollTrack | null = null, p2Track: ScrollTrack | null = null;
+    const pxPerSec = scrollSpeed(width, view);
+    const cursorPx = width * SCROLL_CURSOR_SHARE;
+    if (scrolling) {
+      // --- The moving band (highwayScroll.ts): a part is on while notes of it
+      // are in sight or about to be, from 3.5 s ahead at least (the countdown
+      // after a long break takes 3) until half a second after the last of
+      // them has left on the left ---
+      const p1Lines = tickData?.lyricData?.lyricLines, p2Lines = p2TickData?.lyricData?.lyricLines;
+      p1Track = p1Lines ? scrollTrack(p1Lines) : null;
+      p2Track = p2Lines ? scrollTrack(p2Lines) : null;
+      const from = nowTick - (cursorPx / pxPerSec + 0.5) * tps;
+      const to = nowTick + Math.max((width - cursorPx) / pxPerSec, 3.5) * tps;
+      const inSight = (track: ScrollTrack | null) => {
+        if (!track) return false;
+        const [first, end] = notesBetween(track, from, to);
+        return end > first;
+      };
+      p1Singing = inSight(p1Track);
+      p2Singing = inSight(p2Track);
+    } else {
+      // --- Which line of each part? A finished one until its end has come in
+      // (highwayWindow.ts): silence comes in as notes too, so a singer's newest
+      // note says how far their stream has got, sung or not ---
+      const lineGap = (tickData?.lyricData?.gap ?? p2TickData?.lyricData?.gap ?? 0) / 1000;
+      const stillComing = (endTick: number) => {
+        for (const username in notesByPlayer) {
+          const list = notesByPlayer[username].notes;
+          if (!list.length) continue;
+          const short = endTick - tps * (list[list.length - 1].videoTime - lineGap);
+          if (short > 0 && short <= LATE_NOTE_SEC * tps) return true;
+        }
+        return false;
+      };
+      const lineTick = tickData?.rawTickFloat ?? tickFloat;
+      p1Index = shownLineIndex(tickData?.lyricData?.lyricLines, tickData?.lyricRef, lineTick, tps, stillComing);
+      p2Index = shownLineIndex(p2TickData?.lyricData?.lyricLines, p2TickData?.lyricRef, lineTick, tps, stillComing);
+      p1Line = (p1Index !== undefined ? tickData?.lyricData?.lyricLines[p1Index] : undefined) ?? tickData?.currentLine;
+      p2Line = (p2Index !== undefined ? p2TickData?.lyricData?.lyricLines[p2Index] : undefined) ?? p2TickData?.currentLine;
+
+      // --- Which tracks are singing? ---
+      const p1Active = !!(p1Line?.[1]);
+      const p2Active = !!(p2Line?.[1]);
+      // (on the clamped tick, so a chart whose first note is at tick 0 keeps its
+      // highway up through the intro, as it always has; the cursor uses the real one)
+      p1Singing = !!p1Line && p1Active && isNearLine(p1Line, tickFloat, bufferTicks);
+      p2Singing = !!p2Line && p2Active && isNearLine(p2Line, tickFloat, bufferTicks);
+      if (!p1Singing && !p2Singing && p2TickData) {
+        // Duet mode: keep showing the finished section instead of flashing out
+        if (p1Active) p1Singing = true;
+        if (p2Active) p2Singing = true;
+      }
     }
     const nowVisible = p1Singing || p2Singing;
     if (nowVisible !== visibleRef.current) {
@@ -374,29 +514,55 @@ const MusicBars = ({ store, isHost, playerColors, playerParts, playerDifficultie
     const lyricData = tickData.lyricData;
     if (!nowVisible || !canvas || width <= 0 || steps === 0 || !lyricData) return;
 
-    // --- Geometry (cached per line + width) ---
-    const lyricLines = (p1Singing ? tickData : p2TickData)?.lyricData?.lyricLines;
-    if (medianRef.current.lines !== lyricLines) {
-      medianRef.current = { lines: lyricLines, value: medianMinTickLength(lyricLines) };
+    let geom: LineGeometry;
+    if (scrolling) {
+      // --- The moving band's tones: where they were, unless what is in sight
+      // or about to be asks for others (highwayScroll.ts); then its geometry
+      // for this moment ---
+      const sightFrom = nowTick - (cursorPx / pxPerSec) * tps;
+      const sightTo = nowTick + ((width - cursorPx) / pxPerSec + PITCH_LOOKAHEAD_SEC) * tps;
+      let wide: ToneSpan | null = null, near: ToneSpan | null = null;
+      for (const track of [p1Track, p2Track]) {
+        if (!track) continue;
+        wide = toneSpan(track, ...notesBetween(track, sightFrom, sightTo), wide);
+        near = toneSpan(track, ...notesBetween(track, nowTick - tps, nowTick + 2 * tps), near);
+      }
+      const follow = followRef.current;
+      if (follow.track !== p1Track) { // another song (or its other script): its own tones, at once
+        follow.track = p1Track;
+        follow.at = null;
+      }
+      const target = pitchCentre(follow.at?.centre ?? null, wide, near, { half: VISIBLE_SEMITONES / 2, above: view === "lyrics" ? Math.max(LYRICS_ROOM_ABOVE, (labelFontPx(width) * stretch + 4) / NOTE_HEIGHT) : PITCH_ROOM });
+      follow.at = followCentre(follow.at, target ?? 0, nowTick / tps);
+      const centre = follow.at.centre;
+      if (bandRef.current?.centre !== centre || bandRef.current.width !== width) bandRef.current = { centre, width };
+      geom = buildScrollGeometry({ p1: p1Track, p2: p2Track, nowTick, width, bpm, pxPerSec, centre });
+      geomRef.current = { key: "scroll", geom }; // (for a gap drag)
+    } else {
+      // --- Geometry (cached per line + width) ---
+      const lyricLines = (p1Singing ? tickData : p2TickData)?.lyricData?.lyricLines;
+      if (medianRef.current.lines !== lyricLines) {
+        medianRef.current = { lines: lyricLines, value: medianMinTickLength(lyricLines) };
+      }
+      const key = `${p1Singing ? 1 : 0}${p2Singing ? 1 : 0}|${width}|${bpm}`;
+      let g = geomRef.current;
+      if (!g || g.key !== key || g.p1Line !== p1Line || g.p2Line !== p2Line) {
+        g = {
+          key, p1Line, p2Line,
+          geom: buildLineGeometry({
+            // the lines of the parts sung (a part sung has its line)
+            p1Line: p1Singing && p1Line ? p1Line : null,
+            p2Line: p2Singing && p2Line ? p2Line : null,
+            minTickLength: medianRef.current.value, width, bpm,
+            // where each part's line before ended: the window starts no earlier
+            p1PrevEnd: previousLineEnd(tickData?.lyricData?.lyricLines, p1Index),
+            p2PrevEnd: previousLineEnd(p2TickData?.lyricData?.lyricLines, p2Index),
+          }),
+        };
+        geomRef.current = g;
+      }
+      geom = g.geom;
     }
-    const key = `${p1Singing ? 1 : 0}${p2Singing ? 1 : 0}|${width}|${bpm}`;
-    let g = geomRef.current;
-    if (!g || g.key !== key || g.p1Line !== p1Line || g.p2Line !== p2Line) {
-      g = {
-        key, p1Line, p2Line,
-        geom: buildLineGeometry({
-          // the lines of the parts sung (a part sung has its line)
-          p1Line: p1Singing && p1Line ? p1Line : null,
-          p2Line: p2Singing && p2Line ? p2Line : null,
-          minTickLength: medianRef.current.value, width, bpm,
-          // where each part's line before ended: the window starts no earlier
-          p1PrevEnd: previousLineEnd(tickData?.lyricData?.lyricLines, p1Index),
-          p2PrevEnd: previousLineEnd(p2TickData?.lyricData?.lyricLines, p2Index),
-        }),
-      };
-      geomRef.current = g;
-    }
-    const geom = g.geom;
     const { midTone, lineStartTick, lastLineTick, lineLengthInTicks, expectedNotes, p2ExpectedNotes, grace, p2Grace, toneToY, tickToX, tickWidth } = geom;
 
     // --- Canvas setup (resize only when needed; resizing clears) ---
@@ -441,16 +607,22 @@ const MusicBars = ({ store, isHost, playerColors, playerParts, playerDifficultie
       pc.at = nowMs;
     }
     P.beginFrame();
-    P.lineLayer(geom, (layer) => paintLineContent(layer, geom));
+    if (scrolling) {
+      // The band's still picture is kept while its tones and the width stay; the notes move every frame
+      P.lineLayer(bandRef.current, (layer) => paintBand(layer, geom, true));
+      paintDimNotes(P, geom);
+    } else {
+      P.lineLayer(geom, (layer) => {
+        paintBand(layer, geom, false);
+        paintDimNotes(layer, geom);
+      });
+    }
 
     // --- Cursor ---
-    // At the moment itself, which runs on below tick 0 before the gap (the
-    // clamped tick stood on a first note at tick 0 through the whole intro):
-    // so the cursor comes in from the left edge and meets the first note as
-    // it is to be sung (highwayWindow.ts)
-    // (built late in the frame it goes along by that much, framePacer.ts)
+    // At the moment itself (nowTick, above): line by line it comes in from the
+    // left edge and meets the first note as it is to be sung (highwayWindow.ts);
+    // on the moving band it stands where it is and the notes come to it
     const ticksPerSec = lyricData.bpm / 60;
-    const nowTick = (tickData.rawTickFloat ?? tickFloat) + ((pacerRef.current?.ahead ?? 0) / 1000) * ticksPerSec;
     const cursorX = ((nowTick - lineStartTick) / lineLengthInTicks) * width;
     const cursorTick = Math.floor(nowTick);
     const currentRef = p1Singing ? lyricData?.lyricRefs?.[cursorTick] : null;
@@ -461,6 +633,11 @@ const MusicBars = ({ store, isHost, playerColors, playerParts, playerDifficultie
     const p1CurrentIdx = p1Singing && tickData.lyricRef && !tickData.lyricRef.isSilent ? tickData.lyricRef.syllableIndex : -1;
     const p2Ref = p2Singing ? p2TickData?.lyricRef : undefined; // (a part sung has its frame)
     const p2CurrentIdx = p2Ref && !p2Ref.isSilent ? p2Ref.syllableIndex : -1;
+    // The note that is lit as the one sung now: by its place in the line, or on
+    // the moving band, which has no line, the note under the cursor
+    const p2Under = scrolling && p2Singing ? noteAt(p2TickData?.lyricData, cursorTick) : null;
+    const isP1Current = (el: LyricElement, i: number) => (scrolling ? el === currentSyllable : i + 1 === p1CurrentIdx);
+    const isP2Current = (el: LyricElement, i: number) => (scrolling ? el === p2Under : i + 1 === p2CurrentIdx);
 
     // --- Everything left of the cursor: bright expected notes + player lines ---
     // Cut off at the cursor (the 2D painter clips only what reaches it, see
@@ -477,14 +654,14 @@ const MusicBars = ({ store, isHost, playerColors, playerParts, playerDifficultie
         const x = tickToX(el.start);
         if (x - 0.5 >= hiddenX) return;
         P.clipFor(x + geom.noteWidth(el) + 0.5); // + half the outline
-        noteRect(P, geom, el, i + 1 === p2CurrentIdx ? COLOR_P2_CURRENT : COLOR_P2, "rgba(255,140,66,0.3)");
+        noteRect(P, geom, el, isP2Current(el, i) ? COLOR_P2_CURRENT : COLOR_P2, "rgba(255,140,66,0.3)");
       });
       expectedNotes.forEach((el, i) => {
         const x = tickToX(el.start);
         const reach = el.isSpecial ? 3.5 : 0.5; // the golden halo is 5 px wide around a box 1 px out
         if (x - reach >= hiddenX) return;
         P.clipFor(x + geom.noteWidth(el) + reach);
-        const isCurrent = i + 1 === p1CurrentIdx;
+        const isCurrent = isP1Current(el, i);
         if (el.isSpecial) specialOutline(P, geom, el, isCurrent ? 1 : 0.5, true);
         noteRect(P, geom, el,
           el.isSpecial ? (isCurrent ? COLOR_SPECIAL_CURRENT : COLOR_SPECIAL) : (isCurrent ? COLOR_P1_CURRENT : COLOR_P1),
@@ -592,14 +769,59 @@ const MusicBars = ({ store, isHost, playerColors, playerParts, playerDifficultie
       const active = segments.find(s => s.endTick >= cursorTick - Math.max(2, Math.ceil(0.5 * ticksPerSec)) && s.startTick <= cursorTick);
       if (active && active.hitCount >= GREAT_THRESHOLD) {
         const lastPt = active.points[active.points.length - 1];
-        feedback.push({ hue, awesome: active.hitCount >= AWESOME_THRESHOLD, x: lastPt.x, y: lastPt.y - 20 });
+        // (over the line; under it with the words on the notes, where the word to sing stands over it)
+        feedback.push({ hue, awesome: active.hitCount >= AWESOME_THRESHOLD, x: lastPt.x, y: view === "lyrics" ? Math.min(HEIGHT - 10, lastPt.y + 20) : lastPt.y - 20 });
       }
     }
     P.endClip(); // end cursor clip
 
-    // --- Cursor --- (a little dimmer on its run-up to the first note)
+    // --- The words on the notes ('lyrics'): every syllable on its note's bar,
+    // starting where the note starts unless the words are sung faster than
+    // they can be written (labelOffsets); lit from the moment its note is to
+    // be sung, whatever the place it got. Over the sung lines, under the cursor ---
+    if (view === "lyrics") {
+      const fontPx = labelFontPx(width);
+      const font = `bold ${fontPx}px sans-serif`;
+      const measured = labelWidthsRef.current;
+      if (measured.font !== font || measured.widths.size > 4000) {
+        measured.font = font;
+        measured.widths.clear();
+      }
+      const widthOf = (label: string) => {
+        let w = measured.widths.get(label);
+        if (w === undefined) measured.widths.set(label, (w = P.measure(label, font)));
+        return w;
+      };
+      const reach = LABEL_REACH / tickWidth;
+      P.group(() => {
+        [p1Track, p2Track].forEach((track, part) => {
+          if (!track) return;
+          let layout = labelLayoutRef.current[part];
+          if (!layout || layout.track !== track || layout.tickWidth !== tickWidth || layout.font !== font) {
+            layout = labelLayoutRef.current[part] = { track, tickWidth, font, offsets: labelOffsets(track, widthOf, tickWidth) };
+          }
+          const [first, end] = notesBetween(track, lineStartTick - reach, lastLineTick + reach);
+          for (let i = first; i < end; i++) {
+            const label = track.labels[i];
+            if (!label) continue;
+            const el = track.notes[i];
+            const x = tickToX(el.start) + layout.offsets[i];
+            if (x >= width || x + widthOf(label) <= 0) continue;
+            // on the bar, or over it where the band has no room above
+            const y = Math.max(fontPx * stretch + 1, toneToY(el.tone) - NOTE_HEIGHT / 2 - 2);
+            const sung = nowTick >= el.start;
+            P.text(label, x, y, {
+              font, align: "left", baseline: "bottom", fill: sung ? LABEL_SUNG : LABEL_AHEAD, stroke: LABEL_EDGE, lineWidth: 3, stretch,
+              alpha: !sung ? 0.92 : nowTick < el.start + el.length ? 1 : 0.55,
+            });
+          }
+        });
+      });
+    }
+
+    // --- Cursor --- (line by line, a little dimmer on its run-up to the first note)
     if (isOnSpecialNote) P.fillRoundRect(cursorX - 4, 0, 11, HEIGHT, 5, "rgba(255,215,0,0.15)");
-    P.fillRect(cursorX, 0, 3, HEIGHT, isOnSpecialNote ? "rgba(255,215,0,0.8)" : `rgba(255,255,255,${cursorAlpha(nowTick, geom.firstTick, geom.leadTicks)})`);
+    P.fillRect(cursorX, 0, 3, HEIGHT, isOnSpecialNote ? "rgba(255,215,0,0.8)" : `rgba(255,255,255,${scrolling ? 0.6 : cursorAlpha(nowTick, geom.firstTick, geom.leadTicks)})`);
 
     // --- The voice at the cursor, a try-out (headMarker.ts): the newest pitch at
     // its height, the line following it in; pixels only ---
@@ -647,8 +869,9 @@ const MusicBars = ({ store, isHost, playerColors, playerParts, playerDifficultie
     // --- Countdown to the first note after a long break (the intro too) ---
     const cd = countdown(nowTick, { firstTick: geom.firstTick, prevEnd: geom.prevEnd, songStartTick: -gapSec * ticksPerSec, ticksPerSec });
     if (cd) {
-      const R = ringRadius(width);
-      const cx = Math.max(R + 4, tickToX(geom.firstTick) - R - 6);
+      // (on the moving band it waits at the cursor, at the note's height, and the note comes to it)
+      const R = scrolling ? Math.max(14, Math.min(21, cursorX / 2 - 6)) : ringRadius(width);
+      const cx = Math.max(R + 4, (scrolling ? cursorX : tickToX(geom.firstTick)) - R - 6);
       const cy = Math.max(R + 6, Math.min(HEIGHT - R - 6, toneToY(geom.firstTone)));
       const a = cd.alpha;
       const al = (k: number) => Math.round(k * a * 100) / 100; // (a few dozen colour strings, not one per frame)
@@ -657,7 +880,7 @@ const MusicBars = ({ store, isHost, playerColors, playerParts, playerDifficultie
       P.arc(cx, cy, R, -Math.PI / 2 + (1 - cd.share) * 2 * Math.PI, 1.5 * Math.PI, RING_WIDTHS,
         [`rgba(255,92,214,${al(0.3)})`, `rgba(255,92,214,${a})`, `rgba(255,224,247,${a})`]);
       // each second's digit comes in bright and dims as it runs out: the tick
-      P.text(String(cd.digit), cx, cy + 1, { font: R > 17 ? "bold 20px sans-serif" : "bold 17px sans-serif", align: "center", baseline: "middle", fill: "#ffffff", alpha: a * (0.6 + 0.4 * (cd.left - Math.floor(cd.left) || 1)) });
+      P.text(String(cd.digit), cx, cy + 1, { font: R > 17 ? "bold 20px sans-serif" : "bold 17px sans-serif", align: "center", baseline: "middle", fill: "#ffffff", alpha: a * (0.6 + 0.4 * (cd.left - Math.floor(cd.left) || 1)), stretch });
     }
 
     // --- Feedback text ("GREAT!", "AWESOME!") ---
@@ -667,10 +890,10 @@ const MusicBars = ({ store, isHost, playerColors, playerParts, playerDifficultie
         // pulse like the old animate-pulse class
         P.text(cheers.awesome, fb.x, fb.y, {
           font: "bold 16px sans-serif", align: "center", baseline: "middle", fill: "#FFD700",
-          stroke: "rgba(255,215,0,0.3)", lineWidth: 3, alpha: 0.75 + 0.25 * Math.sin(now / 160),
+          stroke: "rgba(255,215,0,0.3)", lineWidth: 3, alpha: 0.75 + 0.25 * Math.sin(now / 160), stretch,
         });
       } else {
-        P.text(cheers.great, fb.x, fb.y, { font: "bold 13px sans-serif", align: "center", baseline: "middle", fill: `hsl(${fb.hue}, 100%, 80%)` });
+        P.text(cheers.great, fb.x, fb.y, { font: "bold 13px sans-serif", align: "center", baseline: "middle", fill: `hsl(${fb.hue}, 100%, 80%)`, stretch });
       }
     }
 
@@ -707,7 +930,7 @@ const MusicBars = ({ store, isHost, playerColors, playerParts, playerDifficultie
       // right of the cursor line when there is no room to its left
       const tx = align === "right" ? (x - w >= 4 ? x - w : x + 16) : x;
       P.box(tx, ty - TAG_H / 2, w, TAG_H, TAG_H / 2, "rgba(10,10,26,0.75)", `hsla(${hue}, 100%, 60%, 0.8)`, alpha);
-      if (text) P.text(text, tx + TAG_H + 5, ty + 0.5, { font: TAG_FONT, align: "left", baseline: "middle", fill: `hsl(${hue}, 100%, 82%)`, alpha });
+      if (text) P.text(text, tx + TAG_H + 5, ty + 0.5, { font: TAG_FONT, align: "left", baseline: "middle", fill: `hsl(${hue}, 100%, 82%)`, alpha, stretch });
       P.image(getAvatarSprite({ username, src: avatarSrc(avatars[username]), hue, px: avatarPx, letters }), tx, ty - TAG_H / 2, TAG_H, TAG_H, alpha);
     };
     // Who gets a tag: the singers at the cursor. Named first, drawn after, so
@@ -718,7 +941,8 @@ const MusicBars = ({ store, isHost, playerColors, playerParts, playerDifficultie
     for (const { username, visibleNotes, semitones } of perPlayer) {
       const last = visibleNotes[visibleNotes.length - 1];
       if (!last || cursorTick - last.tf > recentTicks) continue;
-      singing.push([username, toneToY(semitones[visibleNotes.length - 1])]);
+      // (with the words on the notes a little under the line, off the word that stands over the note)
+      singing.push([username, toneToY(semitones[visibleNotes.length - 1]) + (view === "lyrics" ? 6 : 0)]);
       tagged.add(username);
     }
     const ties = tieLetters([...tagged], (u) => playerHue(colorsRef.current, u), (u) => Boolean(avatars[u]));
@@ -790,7 +1014,7 @@ const MusicBars = ({ store, isHost, playerColors, playerParts, playerDifficultie
       pacerRef.current = null;
     };
   }, [store, draw]);
-  useEffect(() => { draw(false); }, [draw, bounds.width, visible]);
+  useEffect(() => { draw(false); }, [draw, bounds.width, bounds.height, visible, view]);
   // A profile picture that arrives while nothing moves (paused) shows at once
   useEffect(() => onAvatarReady(() => draw(false)), [draw]);
 
@@ -798,7 +1022,11 @@ const MusicBars = ({ store, isHost, playerColors, playerParts, playerDifficultie
   // Dragging the cursor right = cursor should be further along in the line,
   // which means lyrics should start LATER in audio time, i.e. gap must DECREASE.
   //   tick = (bpm/60) * (sec - gap/1000)  →  dGap_ms = -(dTicks * 60000 / bpm)
+  // On the moving band it is the notes that are dragged, the cursor stands:
+  // they go where the finger goes, so right = later = the gap INCREASES, by
+  // the time the dragged pixels stand for. No snapping to lines there.
   const lineDurationMs = () => geomRef.current?.geom.lineDurationMs ?? 0;
+  const dragSign = () => (viewRef.current === "lines" ? -1 : 1);
 
   const handleGapPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (!canDragGap) return;
@@ -812,7 +1040,7 @@ const MusicBars = ({ store, isHost, playerColors, playerParts, playerDifficultie
     if (!ds) return;
     const dxPx = e.clientX - ds.startX;
     // Convert pixels → ticks → ms. Drag right = cursor moves right = gap decreases.
-    const dGapMs = -(dxPx / ds.rectWidth) * lineDurationMs();
+    const dGapMs = dragSign() * (dxPx / ds.rectWidth) * lineDurationMs();
     setGap?.(clampGap(ds.startGap + dGapMs)); // (a drag starts only with setGap: canDragGap)
     setDragState({ ...ds, currentDx: dxPx });
   };
@@ -831,16 +1059,16 @@ const MusicBars = ({ store, isHost, playerColors, playerParts, playerDifficultie
     justDraggedRef.current = true;
     const dxFractionOfLine = dxPx / ds.rectWidth;
     // Snap: if dragged more than 33% of line width, snap to whole-line jumps.
-    const finalGap = Math.abs(dxFractionOfLine) > 0.33
+    const finalGap = Math.abs(dxFractionOfLine) > 0.33 && viewRef.current === "lines"
       ? clampGap(ds.startGap - Math.round(dxFractionOfLine) * lineDurationMs())
-      : clampGap(ds.startGap - dxFractionOfLine * lineDurationMs());
+      : clampGap(ds.startGap + dragSign() * dxFractionOfLine * lineDurationMs());
     setGap?.(finalGap);
     setDragState(null);
   };
 
   // Visual indicator when past snap threshold
   const dragDxFraction = dragState ? dragState.currentDx / dragState.rectWidth : 0;
-  const snapLines = Math.abs(dragDxFraction) > 0.33 ? Math.round(dragDxFraction) : 0;
+  const snapLines = Math.abs(dragDxFraction) > 0.33 && view === "lines" ? Math.round(dragDxFraction) : 0;
 
   return (
     // Between sections it is transparent rather than gone: its place stays, so

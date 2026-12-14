@@ -6,6 +6,7 @@ import { useAuth } from "../logic/AuthContext";
 import VolumeControl, { type VolumeControlProps } from "./VolumeControl";
 import MicPanel, { type MicPanelProps } from "./MicPanel";
 import CameraButton, { type CameraButtonProps } from "./CameraButton";
+import HighwayViewPicker, { HighwayViewRow } from "./HighwayViewPicker";
 import { LockIcon, PopOutIcon } from "./Icons";
 import QueueChartBadge from "./QueueChartBadge";
 import QueueUpNext from "./QueueUpNext";
@@ -126,6 +127,10 @@ const PartyBar = ({ partyId, songId, gapData, onGoToMenu, onEndParty, onLeavePar
 
   const [qrOpen, setQrOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  // The menu's second page, the ways to show the notes (HighwayViewPicker): null, or the width the menu had, which the page keeps
+  const [menuViews, setMenuViews] = useState<number | null>(null);
+  const menuPopRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (!menuOpen) setMenuViews(null); }, [menuOpen]);
   // The tour opens the party's door for its step, and closes it again after
   const tourParty = tourStep === 'party';
   const tourPartyRef = useRef(false);
@@ -326,8 +331,15 @@ const PartyBar = ({ partyId, songId, gapData, onGoToMenu, onEndParty, onLeavePar
                 </span>
               )}
             </button>
-            {menuOpen && (
-              <div className="pop absolute top-full right-0 mt-2.5 p-1.5 z-50 min-w-60">
+            {/* How this screen shows the notes: line by line or moving, with or without the words on them (anyone, for their own screen) */}
+            {menuOpen && menuViews !== null && (
+              <div className="pop absolute top-full right-0 mt-2.5 p-1.5 z-50 max-h-[calc(100vh-4.5rem)] overflow-y-auto" style={{ width: menuViews }}>
+                <HighwayViewPicker onBack={() => setMenuViews(null)} />
+              </div>
+            )}
+            {menuOpen && menuViews === null && (
+              // (it scrolls where the screen is shorter than a host's menu: a phone on its side)
+              <div ref={menuPopRef} className="pop absolute top-full right-0 mt-2.5 p-1.5 z-50 min-w-60 max-h-[calc(100vh-4.5rem)] overflow-y-auto">
                 {onSpeedChange && (
                   <>
                     <SpeedSlider speed={speed} onChange={onSpeedChange} note={speedNote} />
@@ -340,6 +352,7 @@ const PartyBar = ({ partyId, songId, gapData, onGoToMenu, onEndParty, onLeavePar
                     <div className="my-1 h-px bg-white/8" aria-hidden="true" />
                   </>
                 )}
+                <HighwayViewRow onOpen={() => setMenuViews(menuPopRef.current?.offsetWidth ?? 240)} />
                 {onToggleAutoSkip && (
                   <button
                     onClick={onToggleAutoSkip}

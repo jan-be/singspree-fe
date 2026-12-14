@@ -592,6 +592,17 @@
     "blurVideoOn": "Rozmycie wideo: włączone",
     "blurVideoOff": "Rozmycie wideo: wyłączone",
     "blurVideoHint": "Rozmywa teledysk na tym ekranie, gdy wolisz go nie pokazywać",
+    "highwayView": "Nuty",
+    "highwayViews": {
+      "lines": "Wers po wersie",
+      "scroll": "Przewijane",
+      "lyrics": "Tekst na nutach"
+    },
+    "highwayHint": {
+      "lines": "Jeden wers naraz: nuty stoją w miejscu, a znacznik przez nie przechodzi.",
+      "scroll": "Nuty przesuwają się obok znacznika, który stoi w miejscu.",
+      "lyrics": "Nuty się przesuwają, a każde słowo jest zapisane na swojej nucie."
+    },
     "speed": "Prędkość",
     "speedNormal": "Normalna",
     "speedReset": "Wróć do normalnej prędkości",

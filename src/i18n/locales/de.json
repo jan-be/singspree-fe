@@ -592,6 +592,17 @@
     "blurVideoOn": "Video unscharf: An",
     "blurVideoOff": "Video unscharf: Aus",
     "blurVideoHint": "Zeigt das Musikvideo auf diesem Bildschirm unscharf, für Videos, die du lieber nicht zeigen möchtest",
+    "highwayView": "Noten",
+    "highwayViews": {
+      "lines": "Zeile für Zeile",
+      "scroll": "Durchlaufend",
+      "lyrics": "Text auf den Noten"
+    },
+    "highwayHint": {
+      "lines": "Eine Zeile nach der anderen: Die Noten stehen still, die Markierung läuft durch sie hindurch.",
+      "scroll": "Die Noten laufen an einer Markierung vorbei, die stehen bleibt.",
+      "lyrics": "Die Noten laufen durch, und jedes Wort steht auf seiner Note."
+    },
     "speed": "Geschwindigkeit",
     "speedNormal": "Normal",
     "speedReset": "Zurück zur normalen Geschwindigkeit",
@@ -994,6 +1005,7 @@
       "overview": "Übersicht",
       "trends": "Verlauf",
       "visitors": "Besucher",
+      "features": "Funktionen",
       "inbox": "Eingang",
       "charts": "KI-Charts",
       "accounts": "Konten",
@@ -1653,6 +1665,67 @@
         "dismissed": "Meldung zu {{username}} verworfen.",
         "open": "Meldung zu {{username}} wieder geöffnet."
       }
+    },
+    "features": {
+      "title": "Genutzte Einstellungen",
+      "hint": "Wie jeder Bildschirm stand, als ein Lied darauf begann, und jede Änderung von Hand. Personen zählen pro Konto, sonst pro Browser. Die Einstellungen der Party selbst (Tempo, Tonart, Auto-Skip, Stimmen auf den Lautsprechern, die beiden Stem-Regler) kommen vom Bildschirm des Gastgebers, eine Party zählt dafür also einmal. Eine Tonart wird im Lied gestellt und beginnt beim nächsten wieder bei 0, darum sagen nur ihre Änderungen etwas. Eine Zeile anwählen zeigt ihre Werte, Änderungen und Personen.",
+      "since": "Gezählt seit {{date}}. In diesen Tagen:",
+      "nothingYet": "Noch hat kein Lied auf einer Seite begonnen, die sagt, wie sie steht.",
+      "columns": {
+        "setting": "Einstellung",
+        "used": "Anders als üblich",
+        "parties": "Partys",
+        "changedBy": "Geändert von",
+        "changes": "Änderungen",
+        "began": "Lieder begannen mit (Personen)"
+      },
+      "hints": {
+        "used": "Personen, die ein Lied mit einem anderen als dem üblichen Wert begannen oder ihn so stellten. „von“: die Personen, deren Lieder sagten, wie sie stand",
+        "parties": "Partys, in denen jemand sie anders als üblich hatte",
+        "changedBy": "Personen, die sie von Hand änderten",
+        "changes": "Wie oft sie von Hand geändert wurde; das Ziehen eines Reglers zählt einmal",
+        "began": "Wie sie stand, als Lieder begannen, mit den Personen, bei denen sie so stand"
+      },
+      "names": {
+        "highway": "Notenansicht",
+        "blur": "Video unscharf",
+        "video": "Video gezeigt",
+        "lyricRows": "Zeilen im Textband",
+        "difficulty": "Schwierigkeit",
+        "vocals": "Gesangsregler",
+        "music": "Musikregler",
+        "speed": "Tempo",
+        "key": "Tonart",
+        "autoSkip": "Auto-Skip",
+        "voices": "Stimmen auf den Lautsprechern"
+      },
+      "on": "An",
+      "off": "Aus",
+      "usualRows": "Automatisch",
+      "rows_one": "{{count}} Zeile",
+      "rows_other": "{{count}} Zeilen",
+      "usual": "üblich: {{value}}",
+      "of_one": "von {{n}}",
+      "of_other": "von {{n}}",
+      "people_one": "Person",
+      "people_other": "Personen",
+      "songs_one": "Lied",
+      "songs_other": "Lieder",
+      "begun_one": "begonnenes Lied",
+      "begun_other": "begonnene Lieder",
+      "partiesWord_one": "Party",
+      "partiesWord_other": "Partys",
+      "changesWord_one": "Änderung",
+      "changesWord_other": "Änderungen",
+      "began": "Lieder begannen mit",
+      "beganNone": "Noch hat keine Seite eines Lieds etwas gesagt.",
+      "moves": "Änderungen",
+      "movesNone": "Niemand hat sie geändert.",
+      "who": "Wer sie anders gestellt hat",
+      "whoHint": "Alle, die ein Lied mit einem anderen als dem üblichen Wert begannen oder sie änderten. Das Etikett zeigt, wie sie bei ihnen zuletzt stand; grau: wieder beim üblichen Wert. Lieder: die mit anderem Wert begonnenen.",
+      "whoNone": "Niemand.",
+      "recent": "Letzte Änderungen",
+      "hostPage": "Bildschirm des Gastgebers"
     },
     "shares": {
       "title": "Geteilte Links",

@@ -588,6 +588,17 @@
     "blurVideoOn": "Videoyu bulanıklaştır: açık",
     "blurVideoOff": "Videoyu bulanıklaştır: kapalı",
     "blurVideoHint": "Göstermek istemediğiniz videolar için bu ekrandaki klibi bulanıklaştırır",
+    "highwayView": "Notalar",
+    "highwayViews": {
+      "lines": "Satır satır",
+      "scroll": "Kayan",
+      "lyrics": "Sözler notalarda"
+    },
+    "highwayHint": {
+      "lines": "Her seferinde bir satır: notalar yerinde durur, imleç üzerlerinden geçer.",
+      "scroll": "Notalar, yerinde duran bir imlecin önünden kayar.",
+      "lyrics": "Notalar kayar ve her kelime kendi notasının üzerinde yazar."
+    },
     "speed": "Hız",
     "speedNormal": "Normal",
     "speedReset": "Normal hıza dön",

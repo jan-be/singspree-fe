@@ -12,6 +12,7 @@ import {
   lineSeekTime, releaseSpeed, BROWSE_IDLE_MS, FLING_DECAY, FLING_MIN_SPEED, PICK_WAIT_MS,
 } from '../logic/lyricSeek';
 import { popoverJustClosed, promptJustAnswered } from '../logic/popoverGuard';
+import { settingChanged } from '../logic/settingsUse';
 
 const CYAN = '#00e5ff';
 const GRAY = '#e0e0e0';
@@ -638,7 +639,12 @@ export const LyricsBand = ({ duet, resizeLabel, children }: LyricsBandProps) => 
     else bandRef.current?.style.setProperty('--rows', String(next));
     setRows(next);
   };
-  const keep = (next: number | null) => { show(next); storeLyricRows(next); };
+  const keep = (next: number | null) => {
+    // (0: as many lines as the screen usually has; what the admin page counts, settingsUse.ts)
+    settingChanged('lyricRows', next ?? 0, loadLyricRows() ?? 0, { settle: true });
+    show(next);
+    storeLyricRows(next);
+  };
 
   const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     const m = measure();

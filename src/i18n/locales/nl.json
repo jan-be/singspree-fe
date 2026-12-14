@@ -588,6 +588,17 @@
     "blurVideoOn": "Video vervagen: aan",
     "blurVideoOff": "Video vervagen: uit",
     "blurVideoHint": "Vervaagt de videoclip op dit scherm, voor video’s die je liever niet laat zien",
+    "highwayView": "Noten",
+    "highwayViews": {
+      "lines": "Regel voor regel",
+      "scroll": "Doorlopend",
+      "lyrics": "Tekst op de noten"
+    },
+    "highwayHint": {
+      "lines": "Eén regel tegelijk: de noten staan stil en de markering loopt erdoorheen.",
+      "scroll": "De noten schuiven langs een markering die stilstaat.",
+      "lyrics": "De noten schuiven door, en elk woord staat op zijn noot."
+    },
     "speed": "Snelheid",
     "speedNormal": "Normaal",
     "speedReset": "Terug naar normale snelheid",

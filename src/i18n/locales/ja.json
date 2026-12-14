@@ -586,6 +586,17 @@
     "blurVideoOn": "動画をぼかす：オン",
     "blurVideoOff": "動画をぼかす：オフ",
     "blurVideoHint": "この画面のミュージックビデオをぼかします。見せたくない動画のときに。",
+    "highwayView": "音符",
+    "highwayViews": {
+      "lines": "1行ずつ",
+      "scroll": "スクロール",
+      "lyrics": "音符に歌詞"
+    },
+    "highwayHint": {
+      "lines": "1行ずつ表示します。音符は止まったまま、カーソルがその上を進みます。",
+      "scroll": "音符が流れて、止まっているカーソルを通り過ぎます。",
+      "lyrics": "音符が流れ、歌詞がそれぞれの音符の上に表示されます。"
+    },
     "speed": "再生速度",
     "speedNormal": "標準",
     "speedReset": "標準の速度に戻す",

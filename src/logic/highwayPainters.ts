@@ -329,19 +329,28 @@ export class Canvas2DPainter implements HighwayPainter {
     ctx.globalAlpha = 1;
   }
 
-  text(text: string, x: number, y: number, { font, align, baseline, fill, stroke, lineWidth, alpha = 1 }: TextStyle) {
-    const { ctx } = this;
+  text(text: string, x: number, y: number, { font, align, baseline, fill, stroke, lineWidth, alpha = 1, stretch = 1 }: TextStyle) {
+    const { ctx, dpr } = this;
     ctx.font = font;
     ctx.textAlign = align;
     ctx.textBaseline = baseline;
     if (alpha !== 1) ctx.globalAlpha = alpha;
+    // A stretched text is drawn at its anchor under a taller transform (CSS pixels again after it)
+    const tall = stretch !== 1;
+    if (tall) {
+      ctx.setTransform(dpr, 0, 0, dpr * stretch, x * dpr, y * dpr);
+      x = 0;
+      y = 0;
+    }
     if (stroke) {
       if (lineWidth !== undefined) ctx.lineWidth = lineWidth; // (given with a stroke; a canvas ignores an undefined one)
+      ctx.lineJoin = "round"; // (a mitred edge grows spikes at a letter's sharp corners)
       ctx.strokeStyle = stroke;
       ctx.strokeText(text, x, y);
     }
     ctx.fillStyle = fill;
     ctx.fillText(text, x, y);
+    if (tall) ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (alpha !== 1) ctx.globalAlpha = 1;
   }
 

@@ -586,6 +586,17 @@
     "blurVideoOn": "Làm mờ video: bật",
     "blurVideoOff": "Làm mờ video: tắt",
     "blurVideoHint": "Làm mờ video ca nhạc trên màn hình này, cho những video bạn không muốn chiếu",
+    "highwayView": "Nốt nhạc",
+    "highwayViews": {
+      "lines": "Từng dòng",
+      "scroll": "Cuộn liên tục",
+      "lyrics": "Lời trên nốt"
+    },
+    "highwayHint": {
+      "lines": "Mỗi lần một dòng: các nốt đứng yên và vạch chạy qua chúng.",
+      "scroll": "Các nốt trôi qua một vạch đứng yên.",
+      "lyrics": "Các nốt trôi, và mỗi từ được viết ngay trên nốt của nó."
+    },
     "speed": "Tốc độ",
     "speedNormal": "Bình thường",
     "speedReset": "Trở về tốc độ bình thường",

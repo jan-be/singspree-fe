@@ -93,6 +93,9 @@ import { achievementInfo, creditLine, mergeEndAchievements, scoreCardChips } fro
 import { DuetIcon, LockIcon, SpeakerIcon } from "../components/Icons";
 import { getSessionId, getGuestId } from "../logic/sessionId";
 import { trackEvent } from "../logic/track";
+import { flushSettings, settingChanged, settingsWho } from "../logic/settingsUse";
+import { loadHighwayView } from "../logic/highwayView";
+import { loadLyricRows } from "../logic/lyricRows";
 import { loadSaveRecordings, storeSaveRecordings, takeMoment } from "../logic/takes";
 import { DEFAULT_DIFFICULTY, TOLERANCE, loadDifficulty, storeDifficulty, type Difficulty } from "../logic/difficulty";
 import { CAMERA_LATENCY_S, cameraAction, cameraEncoderSupported, createCameraFilm, type CameraFilm } from "../logic/cameraClip";
@@ -379,12 +382,14 @@ const PartyPage = () => {
     return () => clearTimeout(id);
   }, [isHost, showVideo, activeSongId, dismissVideoHint, tour.pending]);
 
+  const showVideoRef = useRef(showVideo);
+  showVideoRef.current = showVideo;
   const toggleVideo = useCallback(() => {
-    setShowVideo(prev => {
-      const next = !prev;
-      try { localStorage.setItem('singspree_show_video', String(next)); } catch { /* */ }
-      return next;
-    });
+    const next = !showVideoRef.current;
+    showVideoRef.current = next;
+    setShowVideo(next);
+    try { localStorage.setItem('singspree_show_video', String(next)); } catch { /* */ }
+    settingChanged('video', next, !next); // (what the admin page counts: settingsUse.ts)
   }, []);
 
   // "Blur video" in the settings menu: this screen shows the video out of focus, for one its host would
@@ -393,15 +398,17 @@ const PartyPage = () => {
   const [blurVideo, setBlurVideo] = useState(() => {
     try { return sessionStorage.getItem('singspree_blur_video') === '1'; } catch { return false; }
   });
+  const blurVideoRef = useRef(blurVideo);
+  blurVideoRef.current = blurVideo;
   const toggleBlurVideo = useCallback(() => {
-    setBlurVideo(prev => {
-      const next = !prev;
-      try {
-        if (next) sessionStorage.setItem('singspree_blur_video', '1');
-        else sessionStorage.removeItem('singspree_blur_video');
-      } catch { /* */ }
-      return next;
-    });
+    const next = !blurVideoRef.current;
+    blurVideoRef.current = next;
+    setBlurVideo(next);
+    try {
+      if (next) sessionStorage.setItem('singspree_blur_video', '1');
+      else sessionStorage.removeItem('singspree_blur_video');
+    } catch { /* */ }
+    settingChanged('blur', next, !next);
   }, []);
 
   // Persist session whenever partyId becomes known
@@ -722,8 +729,10 @@ const PartyPage = () => {
     if (isHostRef.current) {
       applyAutoSkip(!autoSkipRef.current);
       if (w) sendPartySettings(w, { autoSkip: autoSkipRef.current });
+      settingChanged('autoSkip', autoSkipRef.current, !autoSkipRef.current);
     } else if (w && partyAutoSkipRef.current !== null) {
       sendPartySettings(w, { autoSkip: !partyAutoSkipRef.current }); // done on the host page, which tells everyone
+      settingChanged('autoSkip', !partyAutoSkipRef.current, partyAutoSkipRef.current);
     }
   }, [applyAutoSkip]);
 
@@ -827,6 +836,15 @@ const PartyPage = () => {
   vocalsLevelRef.current = vocalsLevel;
   const instrumentalLevelRef = useRef(instrumentalLevel);
   instrumentalLevelRef.current = instrumentalLevel;
+  // The stem sliders, moved by hand (what the admin page counts: settingsUse.ts)
+  const changeVocalsLevel = useCallback((level: number) => {
+    settingChanged('vocals', level, vocalsLevelRef.current, { settle: true });
+    setVocalsLevel(level);
+  }, []);
+  const changeInstrumentalLevel = useCallback((level: number) => {
+    settingChanged('music', level, instrumentalLevelRef.current, { settle: true });
+    setInstrumentalLevel(level);
+  }, []);
   const stemPlayerRef = useRef<PageStemPlayer | null>(null);    // StemPlayer: both stems decoded, played on the context's clock
   // The shared AudioContext and its two GainNodes (instrumental, vocals), made together, and
   // `music`: both stems' mix (no output of its own), which the voices on the speakers are measured against
@@ -1330,6 +1348,8 @@ const PartyPage = () => {
   isCohostRef.current = isCohost;
   const partyAutoSkipRef = useRef<boolean | null>(null); // the host page's auto-skip, as the party heard it
   partyAutoSkipRef.current = partySettings.autoSkip;
+  const partyVoicesOnRef = useRef(false); // the voices on the speakers, as the party heard it
+  partyVoicesOnRef.current = partySettings.voices === true;
   const canControlRef = useRef(canControl);
   canControlRef.current = canControl;
   const activeSongIdRef = useRef(activeSongId);
@@ -1379,6 +1399,13 @@ const PartyPage = () => {
   partyIdRef.current = partyId;
   const currentUserNameRef = useRef(currentUserName);
   currentUserNameRef.current = currentUserName;
+  // Who changes a setting on this page, for the admin page's count of them (settingsUse.ts); a slider
+  // still settling is told when the page goes
+  useEffect(() => {
+    const done = settingsWho(() => ({ partyId: partyIdRef.current ?? null, nickname: currentUserNameRef.current || null, host: !!isHostRef.current }));
+    window.addEventListener('pagehide', flushSettings);
+    return () => { window.removeEventListener('pagehide', flushSettings); flushSettings(); done(); };
+  }, []);
 
 
   // Store raw lyrics text + gap so we can send them to the server when WS connects
@@ -1613,10 +1640,11 @@ const PartyPage = () => {
   }, []);
   const changeSpeed = useCallback((rate: number) => {
     const r = clampSpeed(rate);
-    if (isHostRef.current) { applySpeed(r); return; }
+    if (isHostRef.current) { settingChanged('speed', r, songRateRef.current, { settle: true }); applySpeed(r); return; }
     const w = wssRef.current;
     if (!isCohostRef.current || !w) return;
     rateAskedAtRef.current = performance.now();
+    settingChanged('speed', r, songRateRef.current, { settle: true });
     setSongRate(r);
     sendPlaybackControl(w, { action: 'speed', rate: r });
   }, [applySpeed]);
@@ -1625,10 +1653,14 @@ const PartyPage = () => {
   // goes to the host's page. Only a song with stems on the host's page moves.
   const changeKey = useCallback((key: number) => {
     const k = clampKey(key);
-    if (isHostRef.current) { if (k === 0 || hasStemsRef.current) setSongKey(k); return; }
+    if (isHostRef.current) {
+      if (k === 0 || hasStemsRef.current) { settingChanged('key', k, songKeyRef.current, { settle: true }); setSongKey(k); }
+      return;
+    }
     const w = wssRef.current;
     if (!isCohostRef.current || !w) return;
     keyAskedAtRef.current = performance.now();
+    settingChanged('key', k, songKeyRef.current, { settle: true });
     setSongKey(k);
     sendPlaybackControl(w, { action: 'key', key: k });
   }, []);
@@ -2375,6 +2407,16 @@ const PartyPage = () => {
             guestId: getGuestId(),
             referrer: getReferrer(),
             arrival: getArrival(), // by the party QR code, a party or invite link (logic/referrer.ts)
+            // How this screen stands as the song begins, for the admin page's count of the settings in use
+            // (logic/settingsUse.ts). The party's own come from the host's page alone: a party counts once
+            settings: {
+              highway: loadHighwayView(), blur: blurVideoRef.current, video: showVideoRef.current,
+              lyricRows: loadLyricRows() ?? 0, difficulty: difficultyRef.current,
+              ...(isHostRef.current ? {
+                speed: songRateRef.current, key: songKeyRef.current, autoSkip: autoSkipRef.current, voices: partyVoicesOnRef.current,
+                vocals: vocalsLevelRef.current, music: instrumentalLevelRef.current,
+              } : {}),
+            },
           };
           // with the system version the user agent no longer tells (logic/platformHints.ts)
           platformHints().then(platform => fetch(`${apiUrl}/listens`, {
@@ -2554,6 +2596,7 @@ const PartyPage = () => {
 
   // The microphone panel's difficulty slider: at once, for the song so far too (the server counts every level)
   const handleDifficultyChange = useCallback((level: Difficulty) => {
+    settingChanged('difficulty', level, difficultyRef.current, { settle: true });
     difficultyRef.current = level;
     setDifficulty(level);
     storeDifficulty(level);
@@ -3890,6 +3933,7 @@ const PartyPage = () => {
   const handleSetVoices = useCallback((on: boolean) => {
     const w = wssRef.current;
     if (w) sendPartySettings(w, { voices: on });
+    settingChanged('voices', on, !on);
     // the switch is a tap: the host page's sound may start here (a suspended context)
     if (on && isHost) { const ctx = pageAudio()?.ctx; if (ctx?.state === 'suspended') ctx.resume().catch(() => {}); }
   }, [isHost, pageAudio]);
@@ -4149,8 +4193,8 @@ const PartyPage = () => {
         vocalsLevel={vocalsLevel}
         instrumentalLevel={instrumentalLevel}
         onVolumeChange={handleVolumeChange}
-        onVocalsLevelChange={setVocalsLevel}
-        onInstrumentalLevelChange={setInstrumentalLevel}
+        onVocalsLevelChange={changeVocalsLevel}
+        onInstrumentalLevelChange={changeInstrumentalLevel}
         hasStems={hasStems}
         volumeTooltip={volumeTooltip}
         stemsHint={stemsHint}

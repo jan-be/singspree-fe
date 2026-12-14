@@ -586,6 +586,17 @@
     "blurVideoOn": "Buramkan video: aktif",
     "blurVideoOff": "Buramkan video: mati",
     "blurVideoHint": "Memburamkan video musik di layar ini, untuk video yang tidak ingin kamu tampilkan",
+    "highwayView": "Nada",
+    "highwayViews": {
+      "lines": "Baris demi baris",
+      "scroll": "Bergulir",
+      "lyrics": "Lirik di nada"
+    },
+    "highwayHint": {
+      "lines": "Satu baris setiap kali: nada diam di tempat dan penanda melintasinya.",
+      "scroll": "Nada bergerak melewati penanda yang diam.",
+      "lyrics": "Nada bergerak, dan setiap kata tertulis di nadanya."
+    },
     "speed": "Kecepatan",
     "speedNormal": "Normal",
     "speedReset": "Kembali ke kecepatan normal",

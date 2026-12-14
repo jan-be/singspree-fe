@@ -105,6 +105,16 @@ describe('GLScene', () => {
     s.text('★', 3, 3, { ...style, fill: '#000' });
     expect(s.take().scene.defs.length).toBe(2);
   });
+
+  it('draws a stretched text as a sprite of its own, and an unstretched one as before', () => {
+    const s = scene();
+    const style: TextStyle = { font: 'bold 15px sans-serif', align: 'left', baseline: 'bottom', fill: '#fff' };
+    s.text('la', 1, 1, style);
+    s.text('la', 2, 2, { ...style, stretch: 1 });
+    s.text('la', 3, 3, { ...style, stretch: 1.28 });
+    const { defs } = s.take().scene;
+    expect(defs.map((d) => ('stretch' in d ? d.stretch : null))).toEqual([1, 1.28]);
+  });
 });
 
 describe('curvePoints', () => {

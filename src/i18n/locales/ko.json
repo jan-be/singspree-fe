@@ -586,6 +586,17 @@
     "blurVideoOn": "동영상 흐리게: 켜짐",
     "blurVideoOff": "동영상 흐리게: 꺼짐",
     "blurVideoHint": "이 화면의 뮤직비디오를 흐리게 해요. 보여 주고 싶지 않은 영상에 쓰세요.",
+    "highwayView": "음표",
+    "highwayViews": {
+      "lines": "한 줄씩",
+      "scroll": "스크롤",
+      "lyrics": "음표 위 가사"
+    },
+    "highwayHint": {
+      "lines": "한 줄씩 보여 줍니다. 음표는 멈춰 있고 커서가 지나갑니다.",
+      "scroll": "음표가 멈춰 있는 커서를 지나 흘러갑니다.",
+      "lyrics": "음표가 흘러가고, 가사가 각 음표 위에 표시됩니다."
+    },
     "speed": "재생 속도",
     "speedNormal": "보통",
     "speedReset": "보통 속도로 되돌리기",

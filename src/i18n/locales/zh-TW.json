@@ -586,6 +586,17 @@
     "blurVideoOn": "模糊影片：開",
     "blurVideoOff": "模糊影片：關",
     "blurVideoHint": "在這個螢幕上模糊 MV，適合不想展示的影片",
+    "highwayView": "音符",
+    "highwayViews": {
+      "lines": "逐行",
+      "scroll": "捲動",
+      "lyrics": "歌詞在音符上"
+    },
+    "highwayHint": {
+      "lines": "一次一行：音符不動，游標從中劃過。",
+      "scroll": "音符從固定不動的游標前捲過。",
+      "lyrics": "音符捲動，每個字都寫在它的音符上。"
+    },
     "speed": "播放速度",
     "speedNormal": "正常",
     "speedReset": "恢復正常速度",

@@ -588,6 +588,17 @@
     "blurVideoOn": "Suddig video: på",
     "blurVideoOff": "Suddig video: av",
     "blurVideoHint": "Gör musikvideon suddig på den här skärmen, för videor du helst inte vill visa",
+    "highwayView": "Noter",
+    "highwayViews": {
+      "lines": "Rad för rad",
+      "scroll": "Rullande",
+      "lyrics": "Text på noterna"
+    },
+    "highwayHint": {
+      "lines": "En rad i taget: noterna står still och markören går igenom dem.",
+      "scroll": "Noterna rullar förbi en markör som står still.",
+      "lyrics": "Noterna rullar, och varje ord står på sin not."
+    },
     "speed": "Hastighet",
     "speedNormal": "Normal",
     "speedReset": "Tillbaka till normal hastighet",

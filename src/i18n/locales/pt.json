@@ -588,6 +588,17 @@
     "blurVideoOn": "Desfocar vídeo: ligado",
     "blurVideoOff": "Desfocar vídeo: desligado",
     "blurVideoHint": "Desfoca o clipe nesta tela, para vídeos que você prefere não mostrar",
+    "highwayView": "Notas",
+    "highwayViews": {
+      "lines": "Linha a linha",
+      "scroll": "Contínuo",
+      "lyrics": "Letra nas notas"
+    },
+    "highwayHint": {
+      "lines": "Uma linha por vez: as notas ficam paradas e o marcador passa por elas.",
+      "scroll": "As notas passam por um marcador que fica parado.",
+      "lyrics": "As notas se movem e cada palavra aparece escrita na sua nota."
+    },
     "speed": "Velocidade",
     "speedNormal": "Normal",
     "speedReset": "Voltar à velocidade normal",

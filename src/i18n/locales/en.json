@@ -592,6 +592,17 @@
     "blurVideoOn": "Blur video: On",
     "blurVideoOff": "Blur video: Off",
     "blurVideoHint": "Blurs the music video on this screen, for a video you’d rather not show",
+    "highwayView": "Notes",
+    "highwayViews": {
+      "lines": "Line by line",
+      "scroll": "Scrolling",
+      "lyrics": "Lyrics on notes"
+    },
+    "highwayHint": {
+      "lines": "One line at a time: its notes stand still and the marker runs through them.",
+      "scroll": "The notes move past a marker that stands still.",
+      "lyrics": "The notes move, and every word is written on its note."
+    },
     "speed": "Speed",
     "speedNormal": "Normal",
     "speedReset": "Back to normal speed",
@@ -994,6 +1005,7 @@
       "overview": "Overview",
       "trends": "Trends",
       "visitors": "Visitors",
+      "features": "Features",
       "inbox": "Inbox",
       "charts": "AI charts",
       "accounts": "Accounts",
@@ -1653,6 +1665,67 @@
         "dismissed": "Report on {{username}} dismissed.",
         "open": "Report on {{username}} reopened."
       }
+    },
+    "features": {
+      "title": "Settings in use",
+      "hint": "How each screen stood when a song began on it, and every change made by hand. People are counted per account, else per browser. The party's own settings (speed, key, auto-skip, voices on the speakers, the two stem sliders) come from the host's screen, so a party counts once for them. A key is set during a song and starts at 0 with the next, so only its changes tell. Pick a row for its values, changes and people.",
+      "since": "Counted since {{date}}. In these days:",
+      "nothingYet": "No song has begun on a page that says how it stands yet.",
+      "columns": {
+        "setting": "Setting",
+        "used": "Off its usual value",
+        "parties": "Parties",
+        "changedBy": "Changed by",
+        "changes": "Changes",
+        "began": "Songs began with (people)"
+      },
+      "hints": {
+        "used": "People who began a song with it off its usual value, or changed it to one. \"of\": the people whose songs said how it stood",
+        "parties": "Parties in which someone had it off its usual value",
+        "changedBy": "People who changed it by hand",
+        "changes": "Times it was changed by hand; a slider's drag counts once",
+        "began": "How it stood when songs began, with the people it stood so for"
+      },
+      "names": {
+        "highway": "Notes view",
+        "blur": "Blur video",
+        "video": "Video shown",
+        "lyricRows": "Lyrics band lines",
+        "difficulty": "Difficulty",
+        "vocals": "Vocals slider",
+        "music": "Music slider",
+        "speed": "Speed",
+        "key": "Key",
+        "autoSkip": "Auto-skip",
+        "voices": "Voices on the speakers"
+      },
+      "on": "On",
+      "off": "Off",
+      "usualRows": "Automatic",
+      "rows_one": "{{count}} line",
+      "rows_other": "{{count}} lines",
+      "usual": "usually {{value}}",
+      "of_one": "of {{n}}",
+      "of_other": "of {{n}}",
+      "people_one": "person",
+      "people_other": "people",
+      "songs_one": "song",
+      "songs_other": "songs",
+      "begun_one": "song begun",
+      "begun_other": "songs begun",
+      "partiesWord_one": "party",
+      "partiesWord_other": "parties",
+      "changesWord_one": "change",
+      "changesWord_other": "changes",
+      "began": "Songs began with",
+      "beganNone": "No song's page has said yet.",
+      "moves": "Changes made",
+      "movesNone": "Nobody changed it.",
+      "who": "People who set it differently",
+      "whoHint": "Everyone who began a song with it off its usual value or changed it. The badge is how it stood with them last; grey: back at the usual value. Songs: those begun off the usual value.",
+      "whoNone": "Nobody.",
+      "recent": "Latest changes",
+      "hostPage": "host's screen"
     },
     "shares": {
       "title": "Share links",

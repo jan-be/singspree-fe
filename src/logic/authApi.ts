@@ -638,6 +638,66 @@ export interface AdminShares {
   top: (Omit<ShareCounts, 'links'> & { userId: number | null; name: string | null; guest?: boolean })[];
 }
 
+/** A setting's value: one of a choice's names, a switch's on or off, a slider's number (backend settingsUse.ts) */
+export type SettingValue = string | number | boolean;
+
+/** One setting of the party page over the days asked for (GET /admin/settings-use) */
+export interface AdminSettingUse {
+  name: string;
+  kind: 'choice' | 'switch' | 'number';
+  /** the value it has while nobody touched it */
+  normal: SettingValue;
+  /** a choice's values, in their order */
+  options?: string[];
+  /** whose songs told how it stood, and how many songs those were */
+  people: number;
+  plays: number;
+  /** off its usual value, at a song's start or by a change: the people, and the parties they were in */
+  used: { people: number; parties: number };
+  /** changed by hand: by how many, how often */
+  changed: { people: number; times: number };
+  values: { value: SettingValue; people: number; plays: number; parties: number }[];
+  moves: { from: SettingValue | null; to: SettingValue; times: number; people: number }[];
+}
+
+/** Someone who had a setting off its usual value */
+export interface AdminSettingPerson {
+  nickname: string | null;
+  userId: string | null;
+  username: string | null;
+  /** how it stood with them last (the usual value: they went back) */
+  value: SettingValue;
+  plays: number;
+  changes: number;
+  lastAt: string;
+}
+
+/** One change of a setting, as it was made */
+export interface AdminSettingChange {
+  id: string | number;
+  at: string;
+  nickname: string | null;
+  userId: string | null;
+  username: string | null;
+  partyId: string | null;
+  from: SettingValue | null;
+  value: SettingValue;
+  host: boolean | null;
+  country: string | null;
+}
+
+/** GET /admin/settings-use */
+export interface AdminSettingsUse {
+  days: number;
+  /** the first song whose page said how it stood: nothing is known from before */
+  since: string | null;
+  plays: number;
+  people: number;
+  parties: number;
+  settings: AdminSettingUse[];
+  detail: { name: string; people: AdminSettingPerson[]; recent: AdminSettingChange[] } | null;
+}
+
 export type SongReportStatus = 'open' | 'resolved' | 'dismissed';
 
 /** A song report as the admin page lists it (backend songReports.ts) */
@@ -1168,6 +1228,11 @@ export const getAdminDevices = (days = 30) => get<{ data: AdminDevices }>(`/admi
 /** How songs were found in the last `days`: { days, picks, searches, topMissed, topAsked, youtube }. */
 export const getAdminDiscovery = (days = 30) => get<{ data: AdminDiscovery }>(`/admin/discovery?days=${days}`).then(j => j.data);
 export const getAdminOutbound = (days = 30) => get<{ data: AdminOutbound }>(`/admin/outbound?days=${days}`).then(j => j.data);
+/**
+ * Which settings of the party page people used in the last `days` (backend settingsUse.ts); with `name`, also who
+ * had that setting off its usual value and its latest changes.
+ */
+export const getAdminSettingsUse = (days = 28, name?: string) => get<{ data: AdminSettingsUse }>(`/admin/settings-use?days=${days}${name ? `&name=${encodeURIComponent(name)}` : ''}`).then(j => j.data);
 /** { data: reports, hasMore, counts: { open, resolved, dismissed } }; status 'open' | 'resolved' | 'dismissed' | 'all' */
 export const getAdminReports = (status: SongReportStatus | 'all' = 'open', offset = 0, limit = 20) =>
   get<ReportsPage<AdminSongReport, SongReportStatus>>(`/admin/reports?status=${status}&offset=${offset}&limit=${limit}`);

@@ -19,7 +19,7 @@ const PrivacyPolicyContent = () => (
     <div className="max-w-[65ch] text-[15px] sm:text-base leading-[1.7] text-white/75 space-y-9">
       <header className="space-y-2">
         <h1 className="text-3xl sm:text-4xl font-semibold tracking-[-0.025em] leading-tight text-white">Privacy Policy</h1>
-        <p className="text-sm text-white/40">Last updated: 6 December 2026</p>
+        <p className="text-sm text-white/40">Last updated: 14 December 2026</p>
       </header>
 
       <section className="space-y-3">
@@ -54,9 +54,9 @@ const PrivacyPolicyContent = () => (
         <p>You can delete your comments, with their recordings, on the song&apos;s page at any time. We remove comments that break our <a href="/tos" className={link}>Terms of Service</a>. Anyone can report a comment, a profile picture or a person to us. A report on a comment keeps the comment&apos;s words as they were, so we can still see what was reported after it&apos;s gone. A report on a person says whether it&apos;s about their name or their behavior, and keeps the name they had then.</p>
         <p><strong className={strong}>Blocking.</strong> You can block someone from the menu next to their comment or on their profile. You then don&apos;t see their comments, and their friend requests don&apos;t reach you. We don&apos;t tell them. With an account, we keep the list of people you blocked with it, so it holds on every device. Without one, the list stays in your browser. You can undo a block under a song&apos;s comments or in your settings.</p>
         <p><strong className={strong}>Things you choose to use.</strong> Share videos are made on our server from your recording and score card. Share links carry a code that lets us count how many people they bring in. Camera footage stays in your browser unless you put it in a share video, and it isn&apos;t kept on our server after that. Song recognition listens for at most 12 seconds and stores no sound. If you ask for an AI chart, we store who asked and which video it was for.</p>
-        <p><strong className={strong}>How the site is used.</strong> Which songs are played, what&apos;s searched for, how songs were chosen, which links to other sites are clicked, where visitors came from and roughly which country they&apos;re in. Some of this is linked to your account or browser id. We keep your IP address and browser details with these records, and our web server logs requests.</p>
+        <p><strong className={strong}>How the site is used.</strong> Which songs are played, which settings of the party screen are in use or changed (the notes view or the speed, for example), what&apos;s searched for, how songs were chosen, which links to other sites are clicked, where visitors came from and roughly which country they&apos;re in. Some of this is linked to your account or browser id. We keep your IP address and browser details with these records, and our web server logs requests.</p>
         <p><strong className={strong}>What you send us.</strong> Feedback and reports, with the name you used, your IP address and browser details. If you sign up to test an app or hear about one, your e-mail address.</p>
-        <p><strong className={strong}>In your browser.</strong> Your language, settings and recent parties stay on your device. So does the list of people you blocked while not signed in.</p>
+        <p><strong className={strong}>In your browser.</strong> Your language, settings and recent parties are stored on your device. So is the list of people you blocked while not signed in.</p>
       </section>
 
       <section className="space-y-3">

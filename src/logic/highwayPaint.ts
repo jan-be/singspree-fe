@@ -57,6 +57,12 @@ export interface TextStyle {
   stroke?: string | null;
   lineWidth?: number;
   alpha?: number;
+  /**
+   * Drawn this many times taller, from its anchor (x, y): what a canvas shown
+   * flatter than it is drawn takes away again, so the letters on screen keep
+   * their shape (MusicBars, textStretch). 1 when left out.
+   */
+  stretch?: number;
 }
 
 /**

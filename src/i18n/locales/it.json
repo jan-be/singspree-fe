@@ -588,6 +588,17 @@
     "blurVideoOn": "Sfoca video: sì",
     "blurVideoOff": "Sfoca video: no",
     "blurVideoHint": "Sfoca il video musicale su questo schermo, per i video che preferisci non mostrare",
+    "highwayView": "Note",
+    "highwayViews": {
+      "lines": "Riga per riga",
+      "scroll": "Continuo",
+      "lyrics": "Testo sulle note"
+    },
+    "highwayHint": {
+      "lines": "Una riga alla volta: le note restano ferme e il cursore le attraversa.",
+      "scroll": "Le note scorrono davanti a un cursore fermo.",
+      "lyrics": "Le note scorrono e ogni parola è scritta sulla sua nota."
+    },
     "speed": "Velocità",
     "speedNormal": "Normale",
     "speedReset": "Torna alla velocità normale",

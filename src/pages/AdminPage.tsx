@@ -6,6 +6,7 @@ import NotFoundPage from './NotFoundPage';
 import AdminOverviewTab from '../components/AdminOverviewTab';
 import AdminTrends from '../components/AdminTrends';
 import AdminVisitors from '../components/AdminVisitors';
+import AdminFeatures from '../components/AdminFeatures';
 import AdminInbox from '../components/AdminInbox';
 import AdminChartJobs from '../components/AdminChartJobs';
 import AdminAccounts from '../components/AdminAccounts';
@@ -19,7 +20,7 @@ import type { AdminOverview } from '../logic/authApi';
 /**
  * /admin, for accounts with the admin flag (backend routes/admin.ts), in tabs
  * with an address each (/admin, /admin/trends, …): the overview with the
- * parties running right now, the trends, the visitors, the inbox of reports
+ * parties running right now, the trends, the visitors, the settings people use, the inbox of reports
  * and feedback, the AI charts, the accounts and the sites SingSpree runs at. A tab reads its numbers when
  * it is opened; the overview is read every few seconds on every tab, for the
  * counts on the tabs. Everyone else gets the 404 page, so the URL gives
@@ -29,7 +30,7 @@ import type { AdminOverview } from '../logic/authApi';
 const REFRESH_MS = 5000; // parties come and go; the numbers ride along
 
 /** The tabs in their order; each but the first has its name as its address below /admin */
-const TABS = ['overview', 'trends', 'visitors', 'inbox', 'charts', 'accounts', 'sites'] as const;
+const TABS = ['overview', 'trends', 'visitors', 'features', 'inbox', 'charts', 'accounts', 'sites'] as const;
 type Tab = typeof TABS[number];
 const tabPath = (tab: Tab) => (tab === 'overview' ? '/admin' : `/admin/${tab}`);
 /** The tab an address names (none: the overview); null when it names none we have */
@@ -148,6 +149,7 @@ const AdminConsole = ({ myId, tab }: { myId: number; tab: Tab }) => {
         {tab === 'overview' && <AdminOverviewTab overview={overview} reload={loadOverview} actions={actions} />}
         {tab === 'trends' && <AdminTrends />}
         {tab === 'visitors' && <AdminVisitors onError={fail} />}
+        {tab === 'features' && <AdminFeatures onError={fail} />}
         {tab === 'inbox' && <AdminInbox openReports={overview?.reportsOpen} openAvatarReports={overview?.avatarReportsOpen} openCommentReports={overview?.commentReportsOpen} openUserReports={overview?.userReportsOpen} waitingTesters={overview?.androidTestersWaiting} iosSignups={overview?.iosSignups} actions={actions} />}
         {tab === 'charts' && <AdminChartJobs active={overview?.chartJobsActive} />}
         {tab === 'accounts' && <AdminAccounts myId={myId} overview={overview} actions={actions} />}

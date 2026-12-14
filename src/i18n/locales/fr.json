@@ -588,6 +588,17 @@
     "blurVideoOn": "Flouter la vidéo : activé",
     "blurVideoOff": "Flouter la vidéo : désactivé",
     "blurVideoHint": "Floute le clip sur cet écran, pour une vidéo que vous préférez ne pas montrer",
+    "highwayView": "Notes",
+    "highwayViews": {
+      "lines": "Ligne par ligne",
+      "scroll": "En continu",
+      "lyrics": "Paroles sur les notes"
+    },
+    "highwayHint": {
+      "lines": "Une ligne à la fois : les notes restent en place et le repère les parcourt.",
+      "scroll": "Les notes défilent devant un repère qui ne bouge pas.",
+      "lyrics": "Les notes défilent, et chaque mot est écrit sur sa note."
+    },
     "speed": "Vitesse",
     "speedNormal": "Normale",
     "speedReset": "Revenir à la vitesse normale",

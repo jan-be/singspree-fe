@@ -46,6 +46,8 @@ export interface TextSpriteDef {
   fill: string;
   stroke: string | null;
   lineWidth: number;
+  /** how many times taller than its font it is drawn (TextStyle.stretch) */
+  stretch: number;
   image?: undefined;
 }
 /** A picture sprite: the picture by its id (PictureLedger). */
@@ -318,9 +320,9 @@ export class GLScene implements HighwayPainter {
     this.nSprites = i;
   }
 
-  text(text: string, x: number, y: number, { font, align, baseline, fill, stroke = null, lineWidth = 0, alpha = 1 }: TextStyle) {
-    const key = `t\u0001${font}\u0001${align}\u0001${baseline}\u0001${fill}\u0001${stroke}\u0001${lineWidth}\u0001${text}`;
-    const def = this.def(key, () => ({ key, text: String(text), font, align, baseline, fill, stroke, lineWidth }));
+  text(text: string, x: number, y: number, { font, align, baseline, fill, stroke = null, lineWidth = 0, alpha = 1, stretch = 1 }: TextStyle) {
+    const key = `t\u0001${font}\u0001${align}\u0001${baseline}\u0001${fill}\u0001${stroke}\u0001${lineWidth}\u0001${stretch}\u0001${text}`;
+    const def = this.def(key, () => ({ key, text: String(text), font, align, baseline, fill, stroke, lineWidth, stretch }));
     this.addSprite(def, x, y, 0, 0, alpha);
   }
 

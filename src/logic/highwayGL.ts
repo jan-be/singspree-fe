@@ -433,17 +433,19 @@ export function createGLRenderer(canvas: OffscreenCanvas, { onLost }: { onLost?:
     sx.textBaseline = def.baseline;
     const m = sx.measureText(def.text);
     const pad = 1 + (def.stroke ? def.lineWidth / 2 : 0);
+    const tall = dpr * def.stretch; // (a stretched text is drawn taller, not scaled up: its edges stay sharp)
     const left = Math.ceil((m.actualBoundingBoxLeft + pad) * dpr);
-    const top = Math.ceil((m.actualBoundingBoxAscent + pad) * dpr);
+    const top = Math.ceil((m.actualBoundingBoxAscent + pad) * tall);
     const w = Math.max(1, left + Math.ceil((m.actualBoundingBoxRight + pad) * dpr));
-    const h = Math.max(1, top + Math.ceil((m.actualBoundingBoxDescent + pad) * dpr));
+    const h = Math.max(1, top + Math.ceil((m.actualBoundingBoxDescent + pad) * tall));
     const s = upload(w, h, (c) => {
-      c.setTransform(dpr, 0, 0, dpr, left, top);
+      c.setTransform(dpr, 0, 0, tall, left, top);
       c.font = def.font;
       c.textAlign = def.align;
       c.textBaseline = def.baseline;
       if (def.stroke) {
         c.lineWidth = def.lineWidth;
+        c.lineJoin = 'round'; // (as the 2D painter: no spikes at sharp corners, and nothing past the padding)
         c.strokeStyle = def.stroke;
         c.strokeText(def.text, 0, 0);
       }

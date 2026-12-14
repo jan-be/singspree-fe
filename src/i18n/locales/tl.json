@@ -588,6 +588,17 @@
     "blurVideoOn": "I-blur ang video: Naka-on",
     "blurVideoOff": "I-blur ang video: Naka-off",
     "blurVideoHint": "Bine-blur ang music video sa screen na ito, para sa mga video na ayaw mong ipakita",
+    "highwayView": "Mga nota",
+    "highwayViews": {
+      "lines": "Linya-linya",
+      "scroll": "Tuloy-tuloy",
+      "lyrics": "Lyrics sa nota"
+    },
+    "highwayHint": {
+      "lines": "Isang linya sa bawat pagkakataon: nakatigil ang mga nota at dumadaan sa mga ito ang marker.",
+      "scroll": "Dumadaan ang mga nota sa marker na hindi gumagalaw.",
+      "lyrics": "Gumagalaw ang mga nota, at nakasulat ang bawat salita sa nota nito."
+    },
     "speed": "Bilis",
     "speedNormal": "Normal",
     "speedReset": "Ibalik sa normal na bilis",
