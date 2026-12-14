@@ -1007,6 +1007,7 @@
       "visitors": "Visitors",
       "features": "Features",
       "inbox": "Inbox",
+      "comments": "Recent comments",
       "charts": "AI charts",
       "accounts": "Accounts",
       "sites": "Sites",
@@ -1666,6 +1667,17 @@
         "open": "Report on {{username}} reopened."
       }
     },
+    "comments": {
+      "title": "Recent comments",
+      "hint": "The latest comments on songs, replies among them, newest first. A song's name opens the comment on its page. Remove comment deletes it for everyone, its replies with it, and settles every open report on it.",
+      "none": "No comments yet.",
+      "replyTo": "Reply to {{name}}",
+      "reply": "Reply",
+      "likes_one": "{{count}} like",
+      "likes_other": "{{count}} likes",
+      "reported_one": "{{count}} open report",
+      "reported_other": "{{count}} open reports"
+    },
     "features": {
       "title": "Settings in use",
       "hint": "How each screen stood when a song began on it, and every change made by hand. People are counted per account, else per browser. The party's own settings (speed, key, auto-skip, voices on the speakers, the two stem sliders) come from the host's screen, so a party counts once for them. A key is set during a song and starts at 0 with the next, so only its changes tell. Pick a row for its values, changes and people.",
@@ -1725,7 +1737,8 @@
       "whoHint": "Everyone who began a song with it off its usual value or changed it. The badge is how it stood with them last; grey: back at the usual value. Songs: those begun off the usual value.",
       "whoNone": "Nobody.",
       "recent": "Latest changes",
-      "hostPage": "host's screen"
+      "hostPage": "host's screen",
+      "highwayTrial": "A trial since 15 December 2026: browsers that have picked no view are given one by chance ({{shares}}; the rest keep the usual one). They count here like anyone who has that view. A pick by hand is a change, so whoever has a view without a change to it was given it."
     },
     "shares": {
       "title": "Share links",

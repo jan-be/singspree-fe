@@ -1007,6 +1007,7 @@
       "visitors": "Besucher",
       "features": "Funktionen",
       "inbox": "Eingang",
+      "comments": "Neueste Kommentare",
       "charts": "KI-Charts",
       "accounts": "Konten",
       "sites": "Standorte",
@@ -1666,6 +1667,17 @@
         "open": "Meldung zu {{username}} wieder geöffnet."
       }
     },
+    "comments": {
+      "title": "Neueste Kommentare",
+      "hint": "Die neuesten Kommentare zu Songs, Antworten eingeschlossen, neueste zuerst. Der Name des Songs öffnet den Kommentar auf dessen Seite. „Kommentar entfernen“ löscht ihn für alle, samt seinen Antworten, und erledigt alle offenen Meldungen dazu.",
+      "none": "Noch keine Kommentare.",
+      "replyTo": "Antwort an {{name}}",
+      "reply": "Antwort",
+      "likes_one": "{{count}} Like",
+      "likes_other": "{{count}} Likes",
+      "reported_one": "{{count}} offene Meldung",
+      "reported_other": "{{count}} offene Meldungen"
+    },
     "features": {
       "title": "Genutzte Einstellungen",
       "hint": "Wie jeder Bildschirm stand, als ein Lied darauf begann, und jede Änderung von Hand. Personen zählen pro Konto, sonst pro Browser. Die Einstellungen der Party selbst (Tempo, Tonart, Auto-Skip, Stimmen auf den Lautsprechern, die beiden Stem-Regler) kommen vom Bildschirm des Gastgebers, eine Party zählt dafür also einmal. Eine Tonart wird im Lied gestellt und beginnt beim nächsten wieder bei 0, darum sagen nur ihre Änderungen etwas. Eine Zeile anwählen zeigt ihre Werte, Änderungen und Personen.",
@@ -1725,7 +1737,8 @@
       "whoHint": "Alle, die ein Lied mit einem anderen als dem üblichen Wert begannen oder sie änderten. Das Etikett zeigt, wie sie bei ihnen zuletzt stand; grau: wieder beim üblichen Wert. Lieder: die mit anderem Wert begonnenen.",
       "whoNone": "Niemand.",
       "recent": "Letzte Änderungen",
-      "hostPage": "Bildschirm des Gastgebers"
+      "hostPage": "Bildschirm des Gastgebers",
+      "highwayTrial": "Ein Versuch seit dem 15. Dezember 2026: Browser, die keine Ansicht gewählt haben, bekommen eine per Zufall ({{shares}}; der Rest behält die übliche). Sie zählen hier wie alle, die diese Ansicht haben. Eine Wahl von Hand ist eine Änderung: Wer eine Ansicht hat, ohne zu ihr gewechselt zu sein, hat sie bekommen."
     },
     "shares": {
       "title": "Geteilte Links",
