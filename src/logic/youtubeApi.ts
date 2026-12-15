@@ -13,6 +13,22 @@ import { apiUrl } from '../GlobalConsts';
  */
 const WAIT_MS = 4000;
 
+/** YouTube's privacy-enhanced mode: every player of ours is served from youtube-nocookie.com and sets no cookies.
+ * It does keep data in the browser's local storage and IndexedDB. */
+export const YT_HOST = 'https://www.youtube-nocookie.com';
+
+// The lyrics are ours; YouTube's captions must never appear on top of the
+// video. There is no player parameter that forces them off (cc_load_policy can
+// only force them on, and the viewer's YouTube preference wins otherwise), so
+// the captions module is unloaded through the API: on ready, whenever a video
+// is (re)started or cued, and whenever the player reports it loaded a module.
+export const disableCaptions = (player: { unloadModule?(module: string): void }) => {
+  for (const mod of ['captions', 'cc']) {
+    try { player.unloadModule?.(mod); } catch { /* module not loaded */ }
+  }
+};
+export const CAPTION_RELOAD_STATES = new Set([-1, 1, 5]); // unstarted, playing, cued
+
 /** Whether the API is in the page */
 export const youTubeApiThere = () => typeof window.YT?.Player === 'function';
 

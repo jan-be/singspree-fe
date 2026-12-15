@@ -8,6 +8,7 @@ import { historySongIds } from "../logic/partyHistory";
 import { trackPick } from "../logic/track";
 import { languageLabel } from "../logic/languageName";
 import { DuetIcon } from "./Icons";
+import { useHoverPreview } from "./HoverPreview";
 import type { TFunction } from "i18next";
 import type { SongNamesSource } from "../logic/lyricsScripts";
 
@@ -16,6 +17,8 @@ export interface ForYouSong extends SongNamesSource {
   songId: string;
   videoId: string;
   isDuet?: boolean;
+  /** the second its chorus starts at (HoverPreview) */
+  preview?: number;
   /** 'together' | 'artist' (from `because`), else the language's popular songs */
   reason?: string;
   /** the song of theirs it comes from */
@@ -56,13 +59,14 @@ const ForYouCard = ({ song, position }: ForYouCardProps) => {
   const { t, i18n } = useTranslation();
   const names = useSongNames();
   const own = names(song);
+  const hover = useHoverPreview(song.videoId, song.preview);
   return (
     <Link
       to={`/sing/${song.songId}`}
       onClick={() => trackPick('for-you', { songId: song.songId, position })}
       className={`group block w-[180px] sm:w-auto flex-shrink-0 snap-start rounded-xl no-underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white/70 ${wideClass(position)}`}
     >
-      <div className="relative aspect-video overflow-hidden rounded-xl bg-white/[0.04] ring-1 ring-inset ring-white/[0.1]">
+      <div {...hover} className="relative aspect-video overflow-hidden rounded-xl bg-white/[0.04] ring-1 ring-inset ring-white/[0.1]">
         <img
           src={`https://i.ytimg.com/vi/${song.videoId}/mqdefault.jpg`}
           alt={`${own.artist} - ${own.title}`}

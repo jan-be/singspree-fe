@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import YouTube from 'react-youtube';
-import { loadYouTubeApi, youTubeApiThere } from '../logic/youtubeApi';
+import { CAPTION_RELOAD_STATES, disableCaptions, loadYouTubeApi, youTubeApiThere, YT_HOST } from '../logic/youtubeApi';
 import css from './VideoPlayer.module.css';
 import type { YouTubePlayer } from '../types/youtube';
 
@@ -28,25 +28,8 @@ export interface VideoPlayerProps {
   onUnreachable?: () => void;
 }
 
-// YouTube's privacy-enhanced mode: the player is served from youtube-nocookie.com
-// and sets no cookies, and the API comes from our server (logic/youtubeApi.ts).
-// It does keep data in the browser's local storage and IndexedDB.
-const YT_HOST = 'https://www.youtube-nocookie.com';
-
 // The old consent gate stored its answer here; nothing reads it any more.
 try { localStorage.removeItem('singspree-yt-consent'); } catch { /* */ }
-
-// The lyrics are ours; YouTube's captions must never appear on top of the
-// video. There is no player parameter that forces them off (cc_load_policy can
-// only force them on, and the viewer's YouTube preference wins otherwise), so
-// the captions module is unloaded through the API: on ready, whenever a video
-// is (re)started or cued, and whenever the player reports it loaded a module.
-const disableCaptions = (player: VideoPlayerYT) => {
-  for (const mod of ['captions', 'cc']) {
-    try { player.unloadModule?.(mod); } catch { /* module not loaded */ }
-  }
-};
-const CAPTION_RELOAD_STATES = new Set([-1, 1, 5]); // unstarted, playing, cued
 
 /**
  * The YouTube player, filling its (absolutely positioned) parent — the stage.

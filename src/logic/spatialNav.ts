@@ -311,11 +311,17 @@ const GLIDE_MS = 1500;
 // starts over on every press of a held key falls further and further behind
 const QUICK_MS = 300;
 
+// An arrow is putting the focus somewhere, this very moment
+let moving = false;
+/** For a focus listener that asks how the focus came: true while an arrow key puts it there (not Tab, not a click) */
+export const arrowsMoveFocus = () => moving;
+
 function go(s: Spot, pinned: boolean) {
   const now = performance.now();
   const quick = now - movedAt < QUICK_MS;
   movedAt = now;
-  s.el.focus({ preventScroll: true });
+  moving = true;
+  try { s.el.focus({ preventScroll: true }); } finally { moving = false; }
   // On a pinned band it is in sight already (only a row or list inside it may need to move)
   if (pinned) {
     s.el.scrollIntoView({ block: 'nearest', inline: 'nearest' });

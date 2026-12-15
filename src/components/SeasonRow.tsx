@@ -5,6 +5,7 @@ import { apiUrl } from "../GlobalConsts";
 import { useSongNames } from "../logic/useSongNames";
 import { trackPick } from "../logic/track";
 import { DuetIcon } from "./Icons";
+import { useHoverPreview } from "./HoverPreview";
 import type { Season } from "../seasons/seasons";
 import type { SongNamesSource } from "../logic/lyricsScripts";
 
@@ -13,6 +14,8 @@ interface SeasonSong extends SongNamesSource {
   songId: string;
   videoId: string;
   isDuet?: boolean;
+  /** the second its chorus starts at (HoverPreview) */
+  preview?: number;
 }
 
 /** Wider screens show two lines (4 a line, 6 on wide ones) until "More" opens the rest; phones scroll through all */
@@ -22,13 +25,14 @@ const foldClass = (i: number) => (i >= FOLDED_WIDE ? 'sm:hidden' : i >= FOLDED ?
 
 const SeasonCard = ({ song, position, seasonId, folded }: { song: SeasonSong; position: number; seasonId: string; folded: boolean }) => {
   const names = useSongNames()(song);
+  const hover = useHoverPreview(song.videoId, song.preview);
   return (
     <Link
       to={`/sing/${song.songId}`}
       onClick={() => trackPick('season', { songId: song.songId, position, season: seasonId })}
       className={`group block w-[180px] sm:w-auto flex-shrink-0 snap-start rounded-xl no-underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white/70 ${folded ? foldClass(position) : ''}`}
     >
-      <div className="relative aspect-video overflow-hidden rounded-xl bg-white/[0.04] ring-1 ring-inset ring-white/[0.1] transition-shadow duration-300 group-hover:shadow-[0_14px_32px_-14px_rgba(var(--hot-glow),0.6)]">
+      <div {...hover} className="relative aspect-video overflow-hidden rounded-xl bg-white/[0.04] ring-1 ring-inset ring-white/[0.1] transition-shadow duration-300 group-hover:shadow-[0_14px_32px_-14px_rgba(var(--hot-glow),0.6)]">
         <img
           src={`https://i.ytimg.com/vi/${song.videoId}/mqdefault.jpg`}
           alt={`${names.artist} - ${names.title}`}

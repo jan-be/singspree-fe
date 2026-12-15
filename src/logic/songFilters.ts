@@ -21,6 +21,8 @@ export interface BrowseSong extends SongNamesSource {
   generated?: boolean;
   beta?: boolean;
   isDuet?: boolean;
+  /** the second of its video its chorus starts at: a card's video plays from there under the mouse or the arrows' focus (HoverPreview) */
+  preview?: number;
 }
 
 /**

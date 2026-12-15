@@ -17,6 +17,7 @@ import { loadPartySession, clearPartySession } from "../logic/partySession";
 import { useAuth } from "../logic/AuthContext";
 import StarRating from "../components/StarRating";
 import AiBadge from "../components/AiBadge";
+import { PreviewStage, useHoverPreview } from "../components/HoverPreview";
 import { trackPick, currentSearch, endSearch } from "../logic/track";
 import { probeYouTube, inMainlandChinaTimeZone } from "../logic/youtubeReachable";
 import { useChartOffer } from "../logic/useChartOffer";
@@ -34,6 +35,8 @@ const SongCard = ({ song, position, context }: { song: BrowseSong; position: num
   const { best } = useAuth();
   const names = useSongNames()(song);
   const mine = best[song.songId]; // the signed-in user's best score on this song
+  // Its video from the chorus on, with sound, while the mouse rests on the picture or the arrows' focus on the card
+  const hover = useHoverPreview(song.videoId, song.preview);
   // A pick, with how the grid was showing it (a search, or browsing with sort and tags), for the admin page
   const picked = () => {
     const search = context?.q ? currentSearch('entry') : null;
@@ -51,7 +54,7 @@ const SongCard = ({ song, position, context }: { song: BrowseSong; position: num
       data-song-id={song.songId}
       className="group block rounded-2xl no-underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white/70"
     >
-      <div className="relative aspect-video overflow-hidden rounded-2xl bg-white/[0.04] ring-1 ring-inset ring-white/[0.1] transition-shadow duration-300 group-hover:shadow-[0_18px_40px_-16px_rgba(var(--hot-glow),0.5)] group-hover:ring-white/20 group-focus-visible:shadow-[0_18px_40px_-16px_rgba(var(--hot-glow),0.5)]">
+      <div {...hover} className="relative aspect-video overflow-hidden rounded-2xl bg-white/[0.04] ring-1 ring-inset ring-white/[0.1] transition-shadow duration-300 group-hover:shadow-[0_18px_40px_-16px_rgba(var(--hot-glow),0.5)] group-hover:ring-white/20 group-focus-visible:shadow-[0_18px_40px_-16px_rgba(var(--hot-glow),0.5)]">
         {song.videoId ? (
           <img
             src={`https://i.ytimg.com/vi/${song.videoId}/hqdefault.jpg`}
@@ -310,13 +313,16 @@ const EntryPage = () => {
           {notices}
           {/* Rarely, in the same place: a planned party's link, the last party's unsung songs, after a long one the home screen (not while it is still on) */}
           {!hostParty && <SingAgainCard justEnded={partyNotice === 'ended'} />}
-          {!filters.q && !hasFilters && season && <SeasonRow key={season.id} season={season} />}
-          {!filters.q && !hasFilters && <ForYouRow />}
-          <InfiniteScrollGrid
-            query={query}
-            emptyMessage={filters.q ? t('search.noResults', { query: filters.q }) : undefined}
-            hint={chartHint}
-          />
+          {/* (a card's video plays over its picture while the mouse, or the arrows' focus, rests on it: HoverPreview) */}
+          <PreviewStage>
+            {!filters.q && !hasFilters && season && <SeasonRow key={season.id} season={season} />}
+            {!filters.q && !hasFilters && <ForYouRow />}
+            <InfiniteScrollGrid
+              query={query}
+              emptyMessage={filters.q ? t('search.noResults', { query: filters.q }) : undefined}
+              hint={chartHint}
+            />
+          </PreviewStage>
         </section>
       </StreamShell>
 
