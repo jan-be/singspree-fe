@@ -94,7 +94,6 @@ const icon = (d: string) => (
   </svg>
 );
 const HOME = icon('M3 11.5 12 4l9 7.5M5.5 10v9.5h4.5v-6h4v6h4.5V10');
-const FLAME = icon('M12 3c1 3.5 5 5.200 5 10a5 5 0 0 1-10 0c0-1.800 0.800-3 2-4 0.300 1.500 1 2.300 2 2.500 0-3 0-5.500 1-8.500z');
 const SPARK = icon('M12 3v5M12 16v5M3 12h5M16 12h5M6.500 6.500l2.500 2.500M15 15l2.500 2.500M17.500 6.500 15 9M9 15l-2.500 2.500');
 
 export interface StreamShellProps {
@@ -111,7 +110,7 @@ export interface StreamShellProps {
  * The front page's frame: the top bar (StreamBar) and a rail down the left
  * with what a page would spread over a top bar, a filter row and a footer:
  * the lists to browse (the order as
- * places to go: Home, Popular at Parties, New; Duets), Playlists, and at its
+ * places to go: Home, New; Duets), Playlists, and at its
  * foot the language, the legal pages and SingSpree elsewhere (not on a TV,
  * where such a link could only say "open it on your phone").
  *
@@ -161,8 +160,6 @@ const StreamShell = ({ search, actions, filters, onChange, children }: StreamShe
       <div className="p-2">
         <RailItem icon={HOME} label={t('sections.home')} active={plain && filters.sort === 'recommended'}
           onClick={() => go({ q: null, sort: 'recommended', duet: false, language: null, voice: null })} />
-        <RailItem icon={FLAME} label={t('sections.popularAtParties')} active={!filters.q && filters.sort === 'popular'}
-          onClick={() => go({ q: null, sort: 'popular' })} />
         <RailItem icon={SPARK} label={t('sections.newest')} active={!filters.q && filters.sort === 'new'}
           onClick={() => go({ q: null, sort: 'new' })} />
         <RailItem icon={<DuetIcon size={18} />} label={t('sections.duets')} active={filters.duet}

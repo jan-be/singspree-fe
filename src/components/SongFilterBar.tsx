@@ -108,7 +108,6 @@ const SongFilterBar = ({ filters, onChange, size = 'page' }: { filters: SongFilt
   const otherLanguages = languages.filter(l => l.name !== userLang);
   const sortOptions: DropdownOption<Sort>[] = [
     { value: 'recommended', label: t('sections.recommended') },
-    { value: 'popular', label: t('sections.popularAtParties') },
     { value: 'new', label: t('sections.newest') },
   ];
   const sortLabel = sortOptions.find(o => o.value === filters.sort)?.label;

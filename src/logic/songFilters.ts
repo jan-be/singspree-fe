@@ -23,9 +23,12 @@ export interface BrowseSong extends SongNamesSource {
   isDuet?: boolean;
 }
 
-/** The browse list's orders (backend songBrowser), 'recommended' when none is named */
-export type Sort = 'recommended' | 'popular' | 'new';
-export const SORTS: Sort[] = ['recommended', 'popular', 'new'];
+/**
+ * The browse list's orders (backend songBrowser), 'recommended' when none is named. "Popular at Parties" was one
+ * until December 2026 and is part of 'recommended' now: an old link's sort=popular reads as that.
+ */
+export type Sort = 'recommended' | 'new';
+export const SORTS: Sort[] = ['recommended', 'new'];
 export const readSort = (v: string | null): Sort => SORTS.find(s => s === v) ?? 'recommended';
 
 export interface SongFilters {
@@ -84,11 +87,19 @@ export function listContext(query: string): ListContext {
   };
 }
 
+/**
+ * This page load's own number. The backend draws 'recommended' in several shuffles an hour and `v` names one: the
+ * same for every page of every list here, so the pages of a list fit together, and another after a reload, so the
+ * front page is not the same songs every time (backend songBrowser.ts browseOrder).
+ */
+const SHUFFLE = Math.floor(Math.random() * 1_000_000);
+
 /** One page of /songs/browse; match: how well the first page answers a search ('weak' when nothing answers it well) */
 export async function fetchPage(query: string, offset: number, limit: number): Promise<{ songs: BrowseSong[]; hasMore: boolean; match: string | null }> {
   const params = new URLSearchParams(query);
   params.set('offset', String(offset));
   params.set('limit', String(limit));
+  params.set('v', String(SHUFFLE));
   const r = await fetch(`${apiUrl}/songs/browse?${params}`);
   const j = await r.json();
   return { songs: j.data || [], hasMore: j.hasMore ?? false, match: j.match ?? null };

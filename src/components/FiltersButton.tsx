@@ -24,7 +24,6 @@ const useSorts = (): DropdownOption<Sort>[] => {
   const { t } = useTranslation();
   return [
     { value: 'recommended', label: t('sections.recommended') },
-    { value: 'popular', label: t('sections.popularAtParties') },
     { value: 'new', label: t('sections.newest') },
   ];
 };
