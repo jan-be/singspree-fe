@@ -872,6 +872,27 @@ export interface AdminUserReport {
 /** A list of reports with the count per status */
 export type ReportsPage<R, S extends string> = Paged<R> & { counts: Record<S, number> };
 
+/** One of the latest comments of all songs (backend songSocial.ts recent), an answer when it has a `parentId` */
+export interface AdminComment {
+  id: string;
+  songId: string;
+  title: string | null;
+  artist: string | null;
+  videoId: string | null;
+  userId: number;
+  username: string;
+  avatar: string | null;
+  text: string;
+  voice: { url: string; seconds: number; peaks: number[] } | null;
+  createdAt: string;
+  parentId: string | null;
+  /** whose words an answer answers */
+  replyTo: string | null;
+  replies: number;
+  likes: number;
+  openReports: number;
+}
+
 /** The cost guards of chart generation */
 export interface ChartJobLimits {
   maxActive: number;
@@ -1258,6 +1279,8 @@ export const getAdminCommentReports = (status: CommentReportStatus | 'all' = 'op
   get<ReportsPage<AdminCommentReport, CommentReportStatus>>(`/admin/comment-reports?status=${status}&offset=${offset}&limit=${limit}`);
 /** Dismiss a comment report, or open it again ('dismissed' | 'open'); removing the comment is adminRemoveComment. */
 export const adminReviewCommentReport = (id: string, status: 'dismissed' | 'open') => call('PATCH', `/admin/comment-reports/${id}`, { status });
+/** The latest comments of all songs, answers among them, newest first. */
+export const getAdminComments = (offset = 0, limit = 20) => get<Paged<AdminComment>>(`/admin/comments?offset=${offset}&limit=${limit}`);
 /** Remove anyone's comment (and its recording); every open report on it is settled. */
 export const adminRemoveComment = (commentId: string) => call('DELETE', `/admin/comments/${commentId}`);
 /** Reported people, newest first, with the count per status */
