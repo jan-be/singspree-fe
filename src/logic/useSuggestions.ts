@@ -6,9 +6,8 @@ import type { BrowseSong, SongFilters } from './songFilters';
 
 /**
  * Songs that fit a list being made (a playlist, a party's queue): POST
- * /similar (backend similarSongs.ts: the songs Last.fm finds similar to
- * the list's first songs, matched against the catalogue),
- * narrowed by the song filters. An empty list asks with the songs this
+ * /similar (backend similarSongs.ts: the songs of the catalogue that go with
+ * the list's first songs), narrowed by the song filters. An empty list asks with the songs this
  * browser sang lately instead ("For you").
  *
  * The same request within a minute is answered from here: the queue's

@@ -19,7 +19,7 @@ const PrivacyPolicyContent = () => (
     <div className="max-w-[65ch] text-[15px] sm:text-base leading-[1.7] text-white/75 space-y-9">
       <header className="space-y-2">
         <h1 className="text-3xl sm:text-4xl font-semibold tracking-[-0.025em] leading-tight text-white">Privacy Policy</h1>
-        <p className="text-sm text-white/40">Last updated: 14 December 2026</p>
+        <p className="text-sm text-white/40">Last updated: 16 December 2026</p>
       </header>
 
       <section className="space-y-3">
@@ -81,7 +81,7 @@ const PrivacyPolicyContent = () => (
             <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener noreferrer" className={link}>YouTube Terms of Service</a>.
           </li>
           <li><strong className={strong}>Resend</strong> delivers our e-mails.</li>
-          <li><strong className={strong}>Modal</strong> runs our AI when a chart is made. <strong className={strong}>Last.fm</strong> and <strong className={strong}>SponsorBlock</strong> help with similar songs and skipping non-music parts. These three get song details, nothing about you.</li>
+          <li><strong className={strong}>Modal</strong> runs our AI when a chart is made. <strong className={strong}>SponsorBlock</strong> helps with skipping non-music parts. Both get song details, nothing about you.</li>
         </ul>
       </section>
 
