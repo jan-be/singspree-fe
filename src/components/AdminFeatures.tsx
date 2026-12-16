@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { getAdminSettingsUse } from '../logic/authApi';
 import type { AdminSettingUse, AdminSettingsUse, SettingValue } from '../logic/authApi';
-import { TRIAL } from '../logic/highwayView';
+import { trialShares } from '../logic/highwayView';
 import { Badge, FilterButtons, Hint, Loading, Section, card, cardLabel, countryFlag, panel, useAgo, useName } from './AdminParts';
 
 /**
@@ -150,9 +150,9 @@ const AdminFeatures = ({ onError = () => {} }: { onError?: (e: unknown) => void 
             <div className="mt-6" data-feature-detail={picked.name}>
               <h3 className="text-base font-semibold text-white mb-3">{settingName(picked)}</h3>
               {/* (logic/highwayView.ts: some browsers are given a view by chance, and count here like a pick) */}
-              {picked.name === 'highway' && TRIAL.length > 0 && (
+              {picked.name === 'highway' && trialShares().length > 0 && (
                 <p className="-mt-1.5 mb-3 max-w-3xl text-xs text-white/50" data-feature-trial="">
-                  {t('admin.features.highwayTrial', { shares: TRIAL.map(([view, share]) => `${label(picked, view)} ${share} %`).join(', ') })}
+                  {t('admin.features.highwayTrial', { shares: trialShares().map(([view, share]) => `${label(picked, view)} ${share} %`).join(', ') })}
                 </p>
               )}
               <div className={`grid grid-cols-1 lg:grid-cols-2 gap-3 ${detail ? '' : 'opacity-60'}`}>

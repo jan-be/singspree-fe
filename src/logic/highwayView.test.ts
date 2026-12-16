@@ -13,7 +13,7 @@ const changes: unknown[][] = [];
 vi.mock('./sessionId', () => ({ getGuestId: () => browser.id }));
 vi.mock('./settingsUse', () => ({ settingChanged: (...change: unknown[]) => { changes.push(change); } }));
 
-import { TRIAL, givenHighwayView } from './highwayView';
+import { givenHighwayView, trialShares } from './highwayView';
 
 /** The module anew, as a page that has just loaded (it reads the browser's pick once). */
 const page = async () => { vi.resetModules(); return import('./highwayView'); };
@@ -25,14 +25,21 @@ const browserGiven = (view: string) => {
 beforeEach(() => { items.clear(); changes.length = 0; });
 
 describe('the view a browser is given', () => {
-  test('a tenth each get one of the new views, the rest the old one', () => {
+  test('a third each get one of the new views, the rest the old one', () => {
     const count = { lines: 0, scroll: 0, lyrics: 0 };
     // ids as browsers make them, and plain ones
     for (let i = 0; i < 20000; i++) count[givenHighwayView(i % 2 ? `browser-${i}` : `${(i * 2654435761 >>> 0).toString(16).padStart(8, '0')}-4f1a-4b7e-9c3d-${i.toString(16).padStart(12, '0')}`)]++;
-    expect(TRIAL).toEqual([['scroll', 10], ['lyrics', 10]]);
-    expect(count.scroll / 200).toBeGreaterThan(9); expect(count.scroll / 200).toBeLessThan(11);
-    expect(count.lyrics / 200).toBeGreaterThan(9); expect(count.lyrics / 200).toBeLessThan(11);
-    expect(count.lines / 200).toBeGreaterThan(78.5); expect(count.lines / 200).toBeLessThan(81.5);
+    expect(trialShares()).toEqual([['scroll', 33], ['lyrics', 33]]);
+    expect(count.scroll / 200).toBeGreaterThan(31.5); expect(count.scroll / 200).toBeLessThan(34.5);
+    expect(count.lyrics / 200).toBeGreaterThan(31.5); expect(count.lyrics / 200).toBeLessThan(34.5);
+    expect(count.lines / 200).toBeGreaterThan(32.5); expect(count.lines / 200).toBeLessThan(35.5);
+  });
+
+  test('whoever had a new view while it was a tenth each keeps it', () => {
+    for (let i = 0; i < 5000; i++) {
+      const before = givenHighwayView(`browser-${i}`, [['scroll', 10], ['lyrics', 10]]);
+      if (before !== 'lines') expect(givenHighwayView(`browser-${i}`)).toBe(before);
+    }
   });
 
   test('the same browser gets the same view every time, and with no trial everyone the old one', () => {

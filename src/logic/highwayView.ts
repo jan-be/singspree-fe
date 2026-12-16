@@ -14,8 +14,8 @@
  * in a singer's hand need not show it the same way.
  *
  * A trial since 2026-12-15: a browser that has picked nothing is given one of
- * the two new views by chance, a tenth of the browsers each (TRIAL); the rest
- * keep `lines`. Which one goes by the browser's own id, so it is the same on
+ * the two new views by chance, a third of the browsers each (TRIAL; a tenth each
+ * until 2026-12-16); the rest keep `lines`. Which one goes by the browser's own id, so it is the same on
  * every visit and nothing is stored for it. A view picked in the menu is
  * stored and wins from then on, `lines` too. What comes of it is in the
  * records the admin page's Features tab counts (settingsUse.ts): a play says
@@ -36,8 +36,15 @@ const KEY = 'singspree_highway_view';
 
 export const isHighwayView = (v: unknown): v is HighwayView => HIGHWAY_VIEWS.some(view => view === v);
 
-/** The views given by chance, each to this many of a hundred browsers that have picked nothing. */
-export const TRIAL: readonly (readonly [HighwayView, number])[] = [['scroll', 10], ['lyrics', 10]];
+/**
+ * The views given by chance, each to this many of a hundred browsers that have picked nothing. Dealt in this order:
+ * the first two are the trial's first tenths, so whoever had a new view before it grew to a third each keeps it.
+ */
+export const TRIAL: readonly (readonly [HighwayView, number])[] = [['scroll', 10], ['lyrics', 10], ['scroll', 23], ['lyrics', 23]];
+/** What each view gets of a hundred in all (the admin page says so) */
+export const trialShares = (trial = TRIAL): [HighwayView, number][] =>
+  HIGHWAY_VIEWS.map((view): [HighwayView, number] => [view, trial.reduce((sum, [v, share]) => v === view ? sum + share : sum, 0)])
+    .filter(([, share]) => share > 0);
 const TRIAL_NAME = 'highway-1215'; // (a later trial under another name deals the browsers anew)
 
 /** The view a browser with this id has while it has picked none: the same for the same id, every time. */
