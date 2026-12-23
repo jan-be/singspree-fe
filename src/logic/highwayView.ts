@@ -4,7 +4,7 @@
  *
  *   lines   a line at a time: the line's notes stand still across the whole
  *           width and the cursor runs through them, left to right
- *           (highwayWindow.ts). What the highway always was, and the default.
+ *           (highwayWindow.ts). What the highway always was.
  *   scroll  the cursor stands still and the notes move: in from the right,
  *           past the cursor as they are sung, out on the left, at one speed
  *           for the whole song (highwayScroll.ts)
@@ -13,16 +13,10 @@
  * A choice for the screen, not the party: a TV across the room and the phone
  * in a singer's hand need not show it the same way.
  *
- * A trial since 2026-12-15: a browser that has picked nothing is given one of
- * the two new views by chance, a third of the browsers each (TRIAL; a tenth each
- * until 2026-12-16); the rest keep `lines`. Which one goes by the browser's own id, so it is the same on
- * every visit and nothing is stored for it. A view picked in the menu is
- * stored and wins from then on, `lines` too. What comes of it is in the
- * records the admin page's Features tab counts (settingsUse.ts): a play says
- * which view its screen had, and a pick by hand is a change from the view
- * before, so a view somebody has without ever having changed to it was given.
- * To end the trial empty TRIAL: whoever was given a view and never picked one
- * is back on `lines`.
+ * `lyrics` is the default since 2026-12-24. Before, it was `lines`, and from 2026-12-15 a trial gave browsers that
+ * had picked nothing one of the views by chance, by the browser's own id (givenHighwayView): people sang as long
+ * with each of them, and those who chose a view themselves mostly chose `lyrics`. A view picked in the menu is
+ * stored and wins, whichever it is. For another trial fill TRIAL and give it a new TRIAL_NAME.
  */
 import { useSyncExternalStore } from 'react';
 import { getGuestId } from './sessionId';
@@ -30,17 +24,14 @@ import { settingChanged } from './settingsUse';
 
 export const HIGHWAY_VIEWS = ['lines', 'scroll', 'lyrics'] as const;
 export type HighwayView = typeof HIGHWAY_VIEWS[number];
-export const DEFAULT_HIGHWAY_VIEW: HighwayView = 'lines';
+export const DEFAULT_HIGHWAY_VIEW: HighwayView = 'lyrics';
 
 const KEY = 'singspree_highway_view';
 
 export const isHighwayView = (v: unknown): v is HighwayView => HIGHWAY_VIEWS.some(view => view === v);
 
-/**
- * The views given by chance, each to this many of a hundred browsers that have picked nothing. Dealt in this order:
- * the first two are the trial's first tenths, so whoever had a new view before it grew to a third each keeps it.
- */
-export const TRIAL: readonly (readonly [HighwayView, number])[] = [['scroll', 10], ['lyrics', 10], ['scroll', 23], ['lyrics', 23]];
+/** The views given by chance, each to this many of a hundred browsers that have picked nothing. Empty: no trial. */
+export const TRIAL: readonly (readonly [HighwayView, number])[] = [];
 /** What each view gets of a hundred in all (the admin page says so) */
 export const trialShares = (trial = TRIAL): [HighwayView, number][] =>
   HIGHWAY_VIEWS.map((view): [HighwayView, number] => [view, trial.reduce((sum, [v, share]) => v === view ? sum + share : sum, 0)])
