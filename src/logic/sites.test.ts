@@ -26,14 +26,14 @@ describe('a chart from a site without the stems carries a pass', () => {
   });
   it('shown when the stems are fetched; the address names no site and no party', () => {
     expect(stemUrls('song1', { pass: 'mm0abc.Zm9v_-' })).toEqual({
-      karaoke: '/api/songs/song1/karaoke?pass=mm0abc.Zm9v_-',
-      vocals: '/api/songs/song1/vocals?pass=mm0abc.Zm9v_-',
+      karaoke: '/api/stems/song1/karaoke?pass=mm0abc.Zm9v_-',
+      vocals: '/api/stems/song1/vocals?pass=mm0abc.Zm9v_-',
     });
-    expect(stemUrls('song1', { pass: 'mm0abc.Zm9v_-', caf: true }).karaoke).toBe('/api/songs/song1/karaoke?format=caf&pass=mm0abc.Zm9v_-');
+    expect(stemUrls('song1', { pass: 'mm0abc.Zm9v_-', caf: true }).karaoke).toBe('/api/stems/song1/karaoke?format=caf&pass=mm0abc.Zm9v_-');
   });
   it('without one the stems are asked for as ever', () => {
-    expect(stemUrls('song1')).toEqual({ karaoke: '/api/songs/song1/karaoke', vocals: '/api/songs/song1/vocals' });
-    expect(stemUrls('song1', { caf: true, pass: null }).vocals).toBe('/api/songs/song1/vocals?format=caf');
+    expect(stemUrls('song1')).toEqual({ karaoke: '/api/stems/song1/karaoke', vocals: '/api/stems/song1/vocals' });
+    expect(stemUrls('song1', { caf: true, pass: null }).vocals).toBe('/api/stems/song1/vocals?format=caf');
   });
   it('and kept for the take of that song, which is sent when the page may be on the next one', () => {
     rememberHomePass('song1', homePassOf({ site: 'home', pass: 'mm0abc.Zm9v' }));

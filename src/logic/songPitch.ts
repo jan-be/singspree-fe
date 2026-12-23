@@ -58,7 +58,7 @@ export function decodeSongPitch(bytes: ArrayBuffer): SongPitch | null {
 
 /** Where a song's pitch tracks are, with the pass if its chart came with one (as its stems: sites.ts stemUrls) */
 export const songPitchUrl = (songId: string, pass: string | null = null): string =>
-  `${apiUrl}/songs/${songId}/pitch${pass ? `?pass=${encodeURIComponent(pass)}` : ''}`;
+  `${apiUrl}/stems/${songId}/pitch${pass ? `?pass=${encodeURIComponent(pass)}` : ''}`;
 
 /**
  * A song's pitch tracks, or null: the song has none, they are another model's, or they could not be fetched.

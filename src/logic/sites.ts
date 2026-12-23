@@ -37,11 +37,12 @@ export function homePassOf(answer: unknown): string | null {
 /**
  * A song's two stems, with the pass if its chart came with one. caf: ask for Apple's container (the server answers
  * with the Ogg file where it has none). No party is named: the browser keeps a stem for a day under its address,
- * and the same song in tonight's second party is the same file.
+ * and the same song in tonight's second party is the same file. A path of their own (/stems/, not /songs/<id>/):
+ * Cloudflare can send that one straight to the site that has them, without a run of the edge router.
  */
 export function stemUrls(songId: string, { pass = null, caf = false }: { pass?: string | null; caf?: boolean } = {}): { karaoke: string; vocals: string } {
   const query = [caf ? 'format=caf' : '', pass ? `pass=${encodeURIComponent(pass)}` : ''].filter(Boolean).join('&');
-  const url = (stem: string) => `${apiUrl}/songs/${songId}/${stem}${query ? `?${query}` : ''}`;
+  const url = (stem: string) => `${apiUrl}/stems/${songId}/${stem}${query ? `?${query}` : ''}`;
   return { karaoke: url('karaoke'), vocals: url('vocals') };
 }
 

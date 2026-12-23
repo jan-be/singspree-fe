@@ -53,12 +53,12 @@ describe('fetchSongPitch', () => {
   const answer = (status: number, body: ArrayBuffer | null = null) => ({ ok: status >= 200 && status < 300, status, arrayBuffer: async () => body ?? new ArrayBuffer(0) }) as Response;
 
   it('asks where the stems are, with the chart\'s pass if there is one', async () => {
-    expect(songPitchUrl('abc')).toMatch(/\/songs\/abc\/pitch$/);
-    expect(songPitchUrl('abc', 'p.q-r')).toMatch(/\/songs\/abc\/pitch\?pass=p\.q-r$/);
+    expect(songPitchUrl('abc')).toMatch(/\/stems\/abc\/pitch$/);
+    expect(songPitchUrl('abc', 'p.q-r')).toMatch(/\/stems\/abc\/pitch\?pass=p\.q-r$/);
     const asked: string[] = [];
     const pitch = await fetchSongPitch('abc', 'p1', async (url) => { asked.push(url); return answer(200, pack([[value(220)]])); });
     expect(asked).toHaveLength(1);
-    expect(asked[0]).toMatch(/\/songs\/abc\/pitch\?pass=p1$/);
+    expect(asked[0]).toMatch(/\/stems\/abc\/pitch\?pass=p1$/);
     expect(pitch!.tracks[0]).toHaveLength(1);
   });
 
