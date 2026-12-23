@@ -55,6 +55,8 @@ export interface TimedLyrics extends LyricTrack {
   gap: number;
   /** the gap the chart plays at by itself */
   defaultGap: number;
+  /** octaves from the chart's tones (0 = C4) to what is sung, where that is known: for the notes' names (noteNames.ts) */
+  octaves?: number;
 }
 
 /** Who sings which part of a duet, when the chart says (#DUETSINGERP1 / #P1 headers) */
@@ -304,6 +306,7 @@ export const getP2TickData = (lyricData: LyricData, secSinceStart: number): Tick
     bpm: lyricData.bpm,
     gap: lyricData.gap,
     defaultGap: lyricData.defaultGap,
+    octaves: lyricData.octaves,
   };
 
   return { currentLine, nextLine, lyricRef, tickFloat, rawTickFloat, tick, lyricData: p2LyricData, videoTime: secSinceStart };

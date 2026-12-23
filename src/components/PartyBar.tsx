@@ -34,7 +34,7 @@ export type KeyState = 'ready' | 'idle' | 'noStems' | 'failed';
 
 export interface PartyBarProps
   extends Pick<VolumeControlProps, "volume" | "restoreVolume" | "vocalsLevel" | "instrumentalLevel" | "onVolumeChange" | "onVocalsLevelChange"
-    | "onInstrumentalLevelChange" | "hasStems" | "volumeTooltip" | "stemsHint" | "onDismissStemsHint" | "singerVoices">,
+    | "onInstrumentalLevelChange" | "hasStems" | "volumeTooltip" | "stemsHint" | "onDismissStemsHint" | "singerVoices" | "vocalsOutput">,
   Pick<MicPanelProps, "micActive" | "micPhase" | "micError" | "multiMic" | "ownColor" | "onColorChange" | "latency" | "difficulty" | "onDifficultyChange" | "saveRecordings" | "onSaveRecordingsChange" | "voice">,
   Pick<PartyQrCardProps, "joiningOpen" | "people" | "playerAvatars" | "playerColors" | "onSetCohost" | "onKick" | "onSetJoiningOpen" | "voices" | "onSetVoices"> {
   /** undefined until the party is made */
@@ -105,7 +105,7 @@ const PartyBar = ({ partyId, songId, gapData, onGoToMenu, onEndParty, onLeavePar
   difficulty, onDifficultyChange, saveRecordings, onSaveRecordingsChange, camera,
   showVideo, onToggleVideo, videoHint, onDismissVideoHint, blurVideo = false, onToggleBlurVideo, queueOpen, queuePoppedOut, onToggleQueue, queueCount = 0, song = null, live, upNextEnd = 0, upNextSong = null, onFreeClick,
   getReportContext, canControl = false, joiningOpen = true, people, playerAvatars, playerColors, onSetCohost, onKick, onSetJoiningOpen,
-  voices, onSetVoices, voice, singerVoices, tourStep = null }: PartyBarProps) => {
+  voices, onSetVoices, voice, singerVoices, vocalsOutput, tourStep = null }: PartyBarProps) => {
   const { t } = useTranslation();
   const namesOf = useSongNames();
   const names = song?.title ? namesOf(song) : null;
@@ -273,6 +273,7 @@ const PartyBar = ({ partyId, songId, gapData, onGoToMenu, onEndParty, onLeavePar
             stemsHint={stemsHint && !micPanelOpen && !menuOpen && !queueOpen}
             onDismissStemsHint={onDismissStemsHint}
             singerVoices={singerVoices}
+            vocalsOutput={vocalsOutput}
             tourOpen={tourStep === 'volume'}
           />
 

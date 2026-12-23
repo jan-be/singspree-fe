@@ -5,6 +5,8 @@ import { markPopoverClosed } from '../logic/popoverGuard';
 import { useStoreValue } from '../logic/valueStore';
 import type { ValueStore } from '../logic/valueStore';
 import type { VoiceSingerView } from '../logic/voiceMixer';
+import { findOutput, listOutputs, type OutputDevice, type VocalsOutputState } from '../logic/vocalsOutput';
+import Dropdown, { DropdownChevron } from './Dropdown';
 import { TOUR_CAP } from './PartyTour';
 
 /** The host page's voices on the speakers (usePartyVoices.ts): the singers' level, the echo, each singer */
@@ -17,6 +19,14 @@ export interface SingerVoicesControl {
   onEchoChange: (on: boolean) => void;
   /** 0–1 */
   onSingerLevelChange: (name: string, level: number) => void;
+}
+
+/** The song's vocals on an output of their own (vocalsOutput.ts) */
+export interface VocalsOutputControl {
+  /** the output picked, null: with the music */
+  device: OutputDevice | null;
+  state: VocalsOutputState;
+  onChange: (device: OutputDevice | null) => void;
 }
 
 /** A voice this late is heard behind the music (a Bluetooth speaker alone adds half a second) */
@@ -36,6 +46,8 @@ export interface VolumeControlProps {
   onDismissStemsHint?: () => void;
   /** the host's page while the party has voices on */
   singerVoices?: SingerVoicesControl;
+  /** where this browser can send the vocals to an output of their own */
+  vocalsOutput?: VocalsOutputControl;
   /** the party page's tour (PartyTour.tsx) holds it open for its step */
   tourOpen?: boolean;
 }
@@ -62,13 +74,17 @@ export interface VolumeControlProps {
  * singerVoices: the host's page while the party has voices on: the singers'
  *   level, the echo effect, and each voice with its level, how late it comes
  *   out and whether feedback held it down.
+ * vocalsOutput: under "Advanced", folded away for the few who have use for it:
+ *   the output the original vocals play on, the music staying on the speakers.
+ *   Songs with stems only, and only where the browser can (Chrome, Edge).
  */
 const VolumeControl = ({
   volume, restoreVolume, vocalsLevel, instrumentalLevel = 100, onVolumeChange, onVocalsLevelChange, onInstrumentalLevelChange,
-  hasStems, volumeTooltip, stemsHint = false, onDismissStemsHint, singerVoices, tourOpen = false,
+  hasStems, volumeTooltip, stemsHint = false, onDismissStemsHint, singerVoices, vocalsOutput, tourOpen = false,
 }: VolumeControlProps) => {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
+  const [advancedOpen, setAdvancedOpen] = useState(() => Boolean(vocalsOutput?.device)); // (in use: in sight)
   const ref = useRef<HTMLDivElement>(null);
   const lastVolumeRef = useRef(volume > 0 ? volume : restoreVolume > 0 ? restoreVolume : 100);
   const lastVocalsRef = useRef(vocalsLevel > 0 ? vocalsLevel : 100);
@@ -153,7 +169,7 @@ const VolumeControl = ({
 
       {open && (
         <div
-          className="pop absolute top-full left-1/2 -translate-x-1/2 mt-2.5 w-64 p-4 z-50 space-y-4"
+          className="pop absolute top-full left-1/2 -translate-x-1/2 mt-2.5 w-64 p-4 z-50 space-y-4 max-h-[calc(100vh-4.5rem)] overflow-y-auto"
           style={tourOpen ? { ...TOUR_CAP(5.5), overflowY: 'auto' } : undefined}
           data-tour-pop=""
         >
@@ -217,8 +233,86 @@ const VolumeControl = ({
               </div>
             </div>
           )}
+
+          {vocalsOutput && hasStems && (
+            <div className="border-t border-white/10 pt-3" data-volume-advanced="">
+              <button
+                type="button"
+                onClick={() => setAdvancedOpen(o => !o)}
+                aria-expanded={advancedOpen}
+                className="w-full flex items-center justify-between text-xs font-medium text-white/60 hover:text-white cursor-pointer transition-colors"
+              >
+                <span>{t('volume.advanced')}</span>
+                <DropdownChevron open={advancedOpen} />
+              </button>
+              {advancedOpen && <VocalsOutputRow control={vocalsOutput} />}
+            </div>
+          )}
         </div>
       )}
+    </div>
+  );
+};
+
+/**
+ * Which output the original vocals play on. The browser names the outputs only
+ * once the page may use the microphone, so without that there is a button that
+ * asks for it (and lets go of the microphone at once).
+ */
+const VocalsOutputRow = ({ control: { device, state, onChange } }: { control: VocalsOutputControl }) => {
+  const { t } = useTranslation();
+  const [devices, setDevices] = useState<OutputDevice[] | null>(null); // (null: not listed yet)
+  const [asking, setAsking] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const refresh = () => { listOutputs().then(setDevices).catch(() => {}); };
+    refresh();
+    navigator.mediaDevices.addEventListener?.('devicechange', refresh);
+    return () => navigator.mediaDevices.removeEventListener?.('devicechange', refresh);
+  }, []);
+
+  const ask = async () => {
+    setError(null);
+    setAsking(true);
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      for (const track of stream.getTracks()) track.stop();
+      setDevices(await listOutputs());
+    } catch (e) {
+      setError(t((e as Error | null)?.name === 'NotFoundError' ? 'mic.error.noDevice' : 'mic.error.denied'));
+    } finally {
+      setAsking(false);
+    }
+  };
+
+  if (!devices) return null;
+  const listed = device && findOutput(devices, device);
+  const known = device && !listed ? [...devices, device] : devices; // (unplugged: still named)
+  const problem = !device || !devices.length ? null
+    : state === 'missing' ? t('volume.outputMissing', { device: device.label })
+      : state === 'failed' ? t('volume.outputFailed') : null;
+  return (
+    <div className="mt-3 space-y-2">
+      <div className="text-xs text-white/85">{t('volume.vocalsOutput')}</div>
+      {known.length > 0 && (
+        <Dropdown
+          value={(listed ?? device)?.id ?? ''}
+          options={[{ value: '', label: t('volume.sameOutput') }, ...known.map(d => ({ value: d.id, label: d.label }))]}
+          onChange={id => onChange(known.find(d => d.id === id) ?? null)}
+          label={t('volume.vocalsOutput')}
+          matchWidth
+          className="field h-9 px-2.5 text-xs cursor-pointer flex items-center justify-between gap-2 text-start"
+        />
+      )}
+      {!devices.length && (
+        <button type="button" onClick={ask} disabled={asking} aria-busy={asking} className="btn btn-ghost btn-sm w-full" data-show-outputs="">
+          {t('volume.showOutputs')}
+        </button>
+      )}
+      {problem && <p role="status" className="text-[11px] text-amber-300 leading-snug">{problem}</p>}
+      {error && <p role="alert" className="text-[11px] text-red-400 leading-snug">{error}</p>}
+      <p className="text-[11px] text-white/45 leading-snug">{t(devices.length ? 'volume.vocalsOutputHint' : 'volume.showOutputsHint')}</p>
     </div>
   );
 };

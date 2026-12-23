@@ -9,6 +9,7 @@ import { graceIntervals, singerNotesOnLine } from "../logic/singerNotes";
 import { expireProvisional } from "../logic/provisionalPitch";
 import { highwayWindow, previousLineEnd, shownLineIndex, cursorAlpha, countdown, LEAD_IN_SHARE, LATE_NOTE_SEC } from "../logic/highwayWindow";
 import { useHighwayView, type HighwayView } from "../logic/highwayView";
+import { placeNames, useNoteNames, type NoteNaming } from "../logic/noteNames";
 import { SCROLL_CURSOR_SHARE, PITCH_LOOKAHEAD_SEC, PITCH_ROOM, scrollSpeed, scrollTrack, notesBetween, nextNote, toneSpan, pitchCentre, followCentre, trackGrace, intervalsBetween, labelOffsets, type PitchFollow, type ScrollTrack, type ToneSpan } from "../logic/highwayScroll";
 import { createFrameGovernor } from "../logic/frameGovernor";
 import { createFramePacer, type FramePacer } from "../logic/framePacer";
@@ -19,7 +20,7 @@ import { offThreadPainting, createOffThreadPainter, highwayStats } from "../logi
 import { layerScale, maxLayerSize, screenRatio } from "../logic/canvasScale";
 import useMeasure from "react-use-measure";
 import type { LiveStore } from "../logic/liveStore";
-import type { LyricElement, LyricLine, TimedLyrics } from "../logic/LyricsParser";
+import type { LyricElement, LyricLine, LyricNote, TimedLyrics } from "../logic/LyricsParser";
 import type { FrameGovernor } from "../logic/frameGovernor";
 import type { HighwayPainter, PainterCaches } from "../logic/highwayPainters";
 import { DEFAULT_DIFFICULTY, TOLERANCE, type Difficulty } from "../logic/difficulty";
@@ -38,6 +39,8 @@ export interface MusicBarsProps {
   /** the host drags the cursor to shift the gap (live preview through setGap) */
   gapDragEnabled?: boolean;
   setGap?: (gap: number) => void;
+  /** semitones the song plays away from its own key: the notes' names go along (noteNames.ts) */
+  songKey?: number;
   onClick?: () => void;
 }
 
@@ -139,6 +142,10 @@ const LABEL_EDGE = "rgba(10,10,26,0.85)";
 const LABEL_REACH = 260; // px a word may stand from its note's start, or reach past it: how far past the edges words are looked for
 // Semitones the band keeps free above its highest note there: the word on it needs the room
 const LYRICS_ROOM_ABOVE = 3.5;
+// The notes' names (noteNames.ts), for whoever switched them on: small, each under its note's bar. In a duet
+// the second part's in its own colour
+const nameFontPx = (width: number) => (width >= 900 ? 13 : width >= 500 ? 12 : 11);
+const NAME_COLORS = ["#d9ccff", "#ffc9a3"];
 
 // ---------------------------------------------------------------------------
 // Per-line geometry (rebuilt only when the lyric line or the width changes)
@@ -339,17 +346,28 @@ function star(P: HighwayPainter, geom: LineGeometry, el: LyricElement, color: st
   P.star(geom.tickToX(el.start) + geom.noteWidth(el) / 2, geom.toneToY(el.tone) + 1, color);
 }
 
+/** A text's width, measured once per font (measureText is among the most expensive calls of a frame). */
+function measureOnce(P: HighwayPainter, measured: { font: string; widths: Map<string, number> }, text: string, font: string): number {
+  if (measured.font !== font || measured.widths.size > 4000) {
+    measured.font = font;
+    measured.widths.clear();
+  }
+  let w = measured.widths.get(text);
+  if (w === undefined) measured.widths.set(text, (w = P.measure(text, font)));
+  return w;
+}
+
 // ---------------------------------------------------------------------------
 
 // Canvases handed to a worker: they cannot be drawn on here any more, nor handed over twice
 const transferred = new WeakSet<HTMLCanvasElement>();
 
-const MusicBars = ({ store, isHost, playerColors, playerParts, playerDifficulties, gapDragEnabled, setGap, onClick }: MusicBarsProps) => {
+const MusicBars = ({ store, isHost, playerColors, playerParts, playerDifficulties, gapDragEnabled, setGap, songKey = 0, onClick }: MusicBarsProps) => {
   const partsRef = useRef<Record<string, number>>({}); // username -> 1 | 2: a duet's second-part singers are judged against its notes
   partsRef.current = playerParts || {};
   const difficultiesRef = useRef<Record<string, Difficulty>>({});
   difficultiesRef.current = playerDifficulties || {};
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [measureRef, bounds] = useMeasure();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const widthRef = useRef(0);
@@ -366,6 +384,13 @@ const MusicBars = ({ store, isHost, playerColors, playerParts, playerDifficultie
   const view = useHighwayView();
   const viewRef = useRef<HighwayView>(view);
   viewRef.current = view;
+  // The notes' names, for whoever wants them: null when off, else what they go by besides the chart
+  const noteNames = useNoteNames();
+  const lang = i18n.language;
+  const namingRef = useRef<Pick<NoteNaming, "songKey" | "lang"> | null>(null);
+  namingRef.current = noteNames ? { songKey, lang } : null;
+  // ...and each part's as last placed, while its notes, their scale and the naming stay
+  const namesRef = useRef<({ notes: readonly LyricNote[]; key: string; names: string[] } | null)[]>([null, null]);
   // What the moving band keeps between frames: the tones it shows and the song they are for, the key of its
   // still picture (backdrop and grid, new only when the tones or the width change), and where the words
   // go on each part's notes with the widths they were measured at
@@ -373,6 +398,7 @@ const MusicBars = ({ store, isHost, playerColors, playerParts, playerDifficultie
   const bandRef = useRef<{ centre: number; width: number } | null>(null);
   const labelLayoutRef = useRef<({ track: ScrollTrack; tickWidth: number; font: string; offsets: Float32Array } | null)[]>([null, null]);
   const labelWidthsRef = useRef({ font: "", widths: new Map<string, number>() });
+  const nameWidthsRef = useRef({ font: "", widths: new Map<string, number>() });
 
   // Bars are hidden between sections (solo mode) — a rare state change
   const [visible, setVisible] = useState(false);
@@ -430,6 +456,8 @@ const MusicBars = ({ store, isHost, playerColors, playerParts, playerDifficultie
     const view = viewRef.current;
     const scrolling = view !== "lines";
     const stretch = textStretchRef.current; // text is drawn this much taller: the canvas is shown that much flatter
+    const naming = namingRef.current;
+    const nameHeight = nameFontPx(width) * stretch;
 
     const bpm = tickData?.lyricData?.bpm ?? p2TickData?.lyricData?.bpm ?? 120;
     const bufferTicks = (bpm / 60) * 3;
@@ -532,7 +560,7 @@ const MusicBars = ({ store, isHost, playerColors, playerParts, playerDifficultie
         follow.track = p1Track;
         follow.at = null;
       }
-      const target = pitchCentre(follow.at?.centre ?? null, wide, near, { half: VISIBLE_SEMITONES / 2, above: view === "lyrics" ? Math.max(LYRICS_ROOM_ABOVE, (labelFontPx(width) * stretch + 4) / NOTE_HEIGHT) : PITCH_ROOM });
+      const target = pitchCentre(follow.at?.centre ?? null, wide, near, { half: VISIBLE_SEMITONES / 2, above: view === "lyrics" ? Math.max(LYRICS_ROOM_ABOVE, (labelFontPx(width) * stretch + 4) / NOTE_HEIGHT) : PITCH_ROOM, below: naming ? Math.max(PITCH_ROOM, (nameHeight + 3) / NOTE_HEIGHT + 0.5) : PITCH_ROOM });
       follow.at = followCentre(follow.at, target ?? 0, nowTick / tps);
       const centre = follow.at.centre;
       if (bandRef.current?.centre !== centre || bandRef.current.width !== width) bandRef.current = { centre, width };
@@ -775,6 +803,40 @@ const MusicBars = ({ store, isHost, playerColors, playerParts, playerDifficultie
     }
     P.endClip(); // end cursor clip
 
+    // --- The notes' names, for whoever switched them on: each under its note's
+    // bar, over the sung lines (the words on the notes stand above the bars) ---
+    if (naming) {
+      const font = `600 ${nameFontPx(width)}px sans-serif`;
+      const widthOf = (name: string) => measureOnce(P, nameWidthsRef.current, name, font);
+      const parts: [LyricNote[], ScrollTrack | null, number | undefined][] = [
+        [expectedNotes, p1Track, lyricData.octaves],
+        [p2ExpectedNotes, p2Track, p2TickData?.lyricData?.octaves],
+      ];
+      P.group(() => {
+        parts.forEach(([inSight, track, octaves], part) => {
+          // (the moving band's are placed for the whole song at once, or a name would come and go as others leave)
+          const notes = track?.notes ?? inSight;
+          if (!inSight.length) return;
+          const key = `${tickWidth}|${font}|${stretch}|${octaves}|${naming.songKey}|${naming.lang}`;
+          let placed = namesRef.current[part];
+          if (!placed || placed.notes !== notes || placed.key !== key) {
+            placed = namesRef.current[part] = { notes, key, names: placeNames(notes, { ...naming, octaves }, { widthOf, pxPerTick: tickWidth, pxPerTone: NOTE_HEIGHT, height: nameHeight }) };
+          }
+          const [first, end] = track ? notesBetween(track, lineStartTick - 40 / tickWidth, lastLineTick + 40 / tickWidth) : [0, notes.length];
+          for (let i = first; i < end; i++) {
+            const name = placed.names[i];
+            if (!name) continue;
+            const el = notes[i];
+            const y = Math.min(HEIGHT - nameHeight, toneToY(el.tone) + NOTE_HEIGHT / 2 + 2);
+            P.text(name, tickToX(el.start + el.length / 2), y, {
+              font, align: "center", baseline: "top", fill: NAME_COLORS[part], stroke: LABEL_EDGE, lineWidth: 3, stretch,
+              alpha: nowTick < el.start + el.length ? 0.95 : 0.6,
+            });
+          }
+        });
+      });
+    }
+
     // --- The words on the notes ('lyrics'): every syllable on its note's bar,
     // starting where the note starts unless the words are sung faster than
     // they can be written (labelOffsets); lit from the moment its note is to
@@ -782,16 +844,7 @@ const MusicBars = ({ store, isHost, playerColors, playerParts, playerDifficultie
     if (view === "lyrics") {
       const fontPx = labelFontPx(width);
       const font = `bold ${fontPx}px sans-serif`;
-      const measured = labelWidthsRef.current;
-      if (measured.font !== font || measured.widths.size > 4000) {
-        measured.font = font;
-        measured.widths.clear();
-      }
-      const widthOf = (label: string) => {
-        let w = measured.widths.get(label);
-        if (w === undefined) measured.widths.set(label, (w = P.measure(label, font)));
-        return w;
-      };
+      const widthOf = (label: string) => measureOnce(P, labelWidthsRef.current, label, font);
       const reach = LABEL_REACH / tickWidth;
       P.group(() => {
         [p1Track, p2Track].forEach((track, part) => {
@@ -1014,7 +1067,7 @@ const MusicBars = ({ store, isHost, playerColors, playerParts, playerDifficultie
       pacerRef.current = null;
     };
   }, [store, draw]);
-  useEffect(() => { draw(false); }, [draw, bounds.width, bounds.height, visible, view]);
+  useEffect(() => { draw(false); }, [draw, bounds.width, bounds.height, visible, view, noteNames, songKey, lang]);
   // A profile picture that arrives while nothing moves (paused) shows at once
   useEffect(() => onAvatarReady(() => draw(false)), [draw]);
 

@@ -596,6 +596,8 @@
       "scroll": "音符从固定不动的光标前滚过。",
       "lyrics": "音符滚动，每个字都写在它的音符上。"
     },
+    "noteNames": "音名",
+    "noteNamesHint": "在每个音符下方标出音名，例如 A3。不知道八度时只显示 A。",
     "speed": "播放速度",
     "speedNormal": "正常",
     "speedReset": "恢复正常速度",
@@ -627,7 +629,15 @@
     "instrumental": "伴奏",
     "useTheseControls": "Use these sliders to adjust volume",
     "stemsHint": "这首歌的人声是独立音轨。使用“{{vocals}}”滑块可以调低或关闭原唱。",
-    "gotIt": "知道了"
+    "gotIt": "知道了",
+    "advanced": "高级",
+    "vocalsOutput": "Vocals 播放设备",
+    "sameOutput": "与音乐相同",
+    "vocalsOutputHint": "让原唱从另一个输出播放，例如你的耳机，音乐则留在音箱上。",
+    "showOutputs": "显示我的设备",
+    "showOutputsHint": "浏览器要先获准使用麦克风，才会列出你的音箱和耳机。",
+    "outputMissing": "{{device}} 未连接，因此 Vocals 会与音乐一起播放。",
+    "outputFailed": "无法将 Vocals 发送到该设备，因此会与音乐一起播放。"
   },
   "difficulty": {
     "veryEasy": "非常简单",

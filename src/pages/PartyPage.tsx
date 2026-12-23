@@ -95,6 +95,8 @@ import { getSessionId, getGuestId } from "../logic/sessionId";
 import { trackEvent } from "../logic/track";
 import { flushSettings, settingChanged, settingsWho } from "../logic/settingsUse";
 import { loadHighwayView } from "../logic/highwayView";
+import { loadNoteNames } from "../logic/noteNames";
+import { canPickOutput, createVocalsOutput, loadVocalsDevice, storeVocalsDevice, type OutputDevice, type VocalsOutput, type VocalsOutputState } from "../logic/vocalsOutput";
 import { loadLyricRows } from "../logic/lyricRows";
 import { loadSaveRecordings, storeSaveRecordings, takeMoment } from "../logic/takes";
 import { DEFAULT_DIFFICULTY, TOLERANCE, loadDifficulty, storeDifficulty, type Difficulty } from "../logic/difficulty";
@@ -766,6 +768,15 @@ const PartyPage = () => {
   // What the page does when its stems' key changed (set below, where the stems' sync is)
   const onKeyShiftRef = useRef<() => void>(() => {});
 
+  // The vocals on an output of their own (the volume menu's "Advanced",
+  // vocalsOutput.ts): the device picked on this browser (null: with the music),
+  // and how that went
+  const [vocalsDevice, setVocalsDevice] = useState(() => (canPickOutput() ? loadVocalsDevice() : null));
+  const vocalsDeviceRef = useRef(vocalsDevice);
+  vocalsDeviceRef.current = vocalsDevice;
+  const [vocalsOutputState, setVocalsOutputState] = useState<VocalsOutputState>('off');
+  const onVocalsOutputRef = useRef<() => void>(() => {}); // (set below, as the key's)
+
   // ── Stem audio: when both karaoke + vocals are available, mute YouTube and
   //    play both stems from our server with independent volume control. ──
   // Whether the song has stems, with the song it was fetched for: right after
@@ -849,7 +860,8 @@ const PartyPage = () => {
   // The shared AudioContext and its two GainNodes (instrumental, vocals), made together, and
   // `music`: both stems' mix (no output of its own), which the voices on the speakers are measured against
   // (out to the speakers, straight or through the key's pitch shifter: `key`, keyShift.ts)
-  const audioRef = useRef<{ ctx: AudioContext; karaoke: GainNode; vocals: GainNode; music: GainNode; key: KeyShift } | null>(null);
+  // (`out`: the vocals' way there, or to an output of their own, vocalsOutput.ts; `music` is then without them)
+  const audioRef = useRef<{ ctx: AudioContext; karaoke: GainNode; vocals: GainNode; music: GainNode; key: KeyShift; out: VocalsOutput | null } | null>(null);
   const sessionKeeperRef = useRef<HTMLAudioElement | null>(null); // silent <audio> looping while the stems play (see keepAudioSession)
 
   hasStemsRef.current = hasStems;
@@ -864,6 +876,7 @@ const PartyPage = () => {
     audio.karaoke.gain.value = master * (instrumentalLevelRef.current / 100);
     audio.vocals.gain.value = master * (vocalsLevelRef.current / 100);
     if (audio.ctx.state === 'suspended') audio.ctx.resume().catch(e => debugLog('stems', 'resume() rejected:', e));
+    audio.out?.resume();
   }, []);
 
   // The page's AudioContext with its gains, made on first use (the stems, the
@@ -885,11 +898,23 @@ const PartyPage = () => {
     // own key straight from their gains, in another through the pitch shifter
     const music = made.createGain();
     music.connect(made.destination);
-    const key = createKeyShift(made, keyShiftPaths({ karaoke: kGain, vocals: vGain }), music, {
+    const karaokeOut = made.createGain();
+    const vocalsOut = made.createGain();
+    const key = createKeyShift(made, keyShiftPaths({ karaoke: kGain, vocals: vGain, karaokeOut, vocalsOut }), {
       onChange: () => onKeyShiftRef.current(),
       log: line => debugLog('stems', line),
     });
-    audio = { ctx: made, karaoke: kGain, vocals: vGain, music, key };
+    let out: VocalsOutput | null = null;
+    if (canPickOutput()) {
+      out = createVocalsOutput(made, { vocals: vocalsOut, karaoke: karaokeOut, music }, {
+        onChange: () => onVocalsOutputRef.current(),
+        log: line => debugLog('stems', line),
+      });
+    } else {
+      karaokeOut.connect(music);
+      vocalsOut.connect(music);
+    }
+    audio = { ctx: made, karaoke: kGain, vocals: vGain, music, key, out };
     audioRef.current = audio;
     applyStemGains();
     return audio;
@@ -1139,8 +1164,9 @@ const PartyPage = () => {
   // it, a joiner's host clock), and the lead in song seconds at it (the lead is
   // the audio's way in seconds of ours: at 0.8× that is 0.8 of it in song time)
   const clockRate = () => (isHostRef.current ? videoClock.rate : hostClock.rate);
-  // (in another key the sound also comes out of the pitch shifter later, by its fixed delay: keyShift.ts)
-  const stemLead = () => (stemLeadRef.current + (audioRef.current?.key.latency ?? 0)) * clockRate();
+  // (in another key the sound also comes out of the pitch shifter later, by its fixed delay: keyShift.ts;
+  // and with the vocals on an output of their own the music waits for them: vocalsOutput.ts)
+  const stemLead = () => (stemLeadRef.current + (audioRef.current?.key.latency ?? 0) + (audioRef.current?.out?.delay ?? 0)) * clockRate();
   const alignStems = useCallback((clockTime: number, immediate = false) => {
     const player = stemPlayerRef.current;
     if (!player?.loaded) return;
@@ -1188,6 +1214,7 @@ const PartyPage = () => {
     // streamed ones are media elements themselves, and on Android the clip
     // was a second audio stream for nothing
     if (player.mode === 'memory') keepAudioSession();
+    audioRef.current?.out?.resume();
     updateStemLead();
     player.setRate?.(clockRate());
     if (player.playing) alignStems(time);
@@ -1219,6 +1246,32 @@ const PartyPage = () => {
     setKeyFailed(shift.state === 'failed');
     if (stemPlayerRef.current?.playing) alignStems(isHostRef.current ? hostVideoTime() : getHostVideoTime(), true);
   };
+  // The vocals on their own output, while this device plays stems at all
+  useEffect(() => {
+    const device = hasStems && joinerSoundOn ? vocalsDevice : null;
+    if (device) pageAudio()?.out?.set(device);
+    else audioRef.current?.out?.set(null);
+  }, [vocalsDevice, hasStems, joinerSoundOn, pageAudio]);
+  // They went there or came back: the music waits for them there, so the stems
+  // jump to their new place, as for the key
+  const vocalsDelayRef = useRef(0);
+  onVocalsOutputRef.current = () => {
+    const out = audioRef.current?.out;
+    if (!out) return;
+    setVocalsOutputState(out.state);
+    if (out.delay === vocalsDelayRef.current) return;
+    vocalsDelayRef.current = out.delay;
+    if (stemPlayerRef.current?.playing) alignStems(isHostRef.current ? hostVideoTime() : getHostVideoTime(), true);
+  };
+  const changeVocalsDevice = useCallback((device: OutputDevice | null) => {
+    settingChanged('vocalsOutput', device !== null, vocalsDeviceRef.current !== null);
+    storeVocalsDevice(device);
+    setVocalsDevice(device);
+  }, []);
+  const vocalsOutput = useMemo(
+    () => (canPickOutput() ? { device: vocalsDevice, state: vocalsOutputState, onChange: changeVocalsDevice } : undefined),
+    [vocalsDevice, vocalsOutputState, changeVocalsDevice],
+  );
   // The host's page: a new song plays in its own key, and so does one whose
   // sound YouTube carries here (nothing of ours to move) or whose shifter failed
   useEffect(() => { if (isHost) setSongKey(0); }, [isHost, activeSongId]);
@@ -1273,6 +1326,7 @@ const PartyPage = () => {
     if (!hasStems) return;
     const id = setInterval(() => {
       updateStemLead();
+      audioRef.current?.out?.update();
       if (isHost) releaseHeldStems();
       if (!stemPlayerRef.current?.playing) return;
       if (!isHost && !hostIsPlayingRef.current) { pauseStems(); return; }
@@ -1297,6 +1351,7 @@ const PartyPage = () => {
       stemPlayerRef.current?.dispose();
       sessionKeeperRef.current?.pause();
       const ctx = audioRef.current?.ctx;
+      audioRef.current?.out?.close();
       if (ctx) ctx.close().catch(() => {});
     };
   }, []);
@@ -1416,7 +1471,7 @@ const PartyPage = () => {
   const lyricDataRef = useRef<LyricData | null>(null);
   const songRawRef = useRef<{
     lyrics: string; duetLyrics: string | null; lyricsScripts: Record<string, string> | null;
-  } & Pick<SongApiData, 'gap' | 'defaultGap' | 'duetGap'> | null>(null); // { lyrics, duetLyrics, gap, defaultGap, duetGap, lyricsScripts } from API
+  } & Pick<SongApiData, 'gap' | 'defaultGap' | 'duetGap' | 'octaves'> | null>(null); // { lyrics, duetLyrics, gap, defaultGap, duetGap, lyricsScripts, octaves } from API
   // The chart in its own script (晴天 for "Qing Tian"), per viewer: { tag, on } (logic/lyricsScripts.ts)
   const [lyricsScript, setLyricsScript] = useState<ScriptChoice>({ tag: null, on: false });
   const lyricsScriptRef = useRef(lyricsScript);
@@ -2214,6 +2269,7 @@ const PartyPage = () => {
             defaultGap: jsonObj.data.defaultGap,
             duetGap: jsonObj.data.duetGap,
             lyricsScripts: jsonObj.data.lyricsScripts ?? null,
+            octaves: jsonObj.data.octaves,
           };
           setHasDuetLyrics(!!jsonObj.data.duetLyrics);
           const script = scriptChoice(jsonObj.data.lyricsScripts, {
@@ -2236,6 +2292,7 @@ const PartyPage = () => {
           // What the chart plays at by itself: the API's defaultGap carries the
           // video offset (#VIDEOGAP) that the file's #GAP alone does not
           if (Number.isFinite(Number(jsonObj.data.defaultGap))) lyricData.defaultGap = Number(jsonObj.data.defaultGap);
+          lyricData.octaves = jsonObj.data.octaves;
           soloBaseRef.current = baseGapRef.current = lyricData.defaultGap;
 
           // Timing priority: saved on this device (host) > the API's gap (a shared
@@ -2410,13 +2467,14 @@ const PartyPage = () => {
             // How this screen stands as the song begins, for the admin page's count of the settings in use
             // (logic/settingsUse.ts). The party's own come from the host's page alone: a party counts once
             settings: {
-              highway: loadHighwayView(), blur: blurVideoRef.current, video: showVideoRef.current,
+              highway: loadHighwayView(), noteNames: loadNoteNames(), blur: blurVideoRef.current, video: showVideoRef.current,
               lyricRows: loadLyricRows() ?? 0, difficulty: difficultyRef.current,
               ...(isHostRef.current ? {
                 speed: songRateRef.current, key: songKeyRef.current, autoSkip: autoSkipRef.current,
                 // (the party's switch comes with its first party:state, and a party's first song is ahead of that: unknown is not "off")
                 ...(partyVoicesOnRef.current === null ? {} : { voices: partyVoicesOnRef.current }),
                 vocals: vocalsLevelRef.current, music: instrumentalLevelRef.current,
+                vocalsOutput: vocalsDeviceRef.current !== null,
               } : {}),
             },
           };
@@ -2461,6 +2519,7 @@ const PartyPage = () => {
     const apiBase = Number(newMode ? raw.duetGap : raw.defaultGap);
     const toBase = Number.isFinite(apiBase) ? apiBase : ld.gap;
     ld.defaultGap = toBase;
+    if (!newMode) ld.octaves = raw.octaves; // (measured on the main chart; the twin has its own author, and its own octave)
     const hostGap = hostGapRef.current;
     ld.gap = !isHostRef.current && hostGap && hostGap.songId === activeSongIdRef.current
       ? hostGap.gap // the timing the host announced for the song on (it has a duet twin)
@@ -2505,7 +2564,7 @@ const PartyPage = () => {
     const ld = await parseShown(raw.lyrics, raw.lyricsScripts, next);
     if (songRawRef.current !== raw || duetModeRef.current && raw.duetLyrics) return; // the song or stage changed meanwhile
     const prev = lyricDataRef.current;
-    if (prev) { ld.gap = prev.gap; ld.defaultGap = prev.defaultGap; }
+    if (prev) { ld.gap = prev.gap; ld.defaultGap = prev.defaultGap; ld.octaves = prev.octaves; }
     lyricDataRef.current = ld;
   }, []);
 
@@ -2714,6 +2773,7 @@ const PartyPage = () => {
     const ps = ctx?.playbackStats;
     const underruns = ps ? ` underruns=${ps.underrunEvents ?? ps.fallbackFramesEvents ?? '?'} (${ms(ps.underrunDuration ?? ps.fallbackFramesDuration ?? null)}) avg=${ms(ps.averageLatency ?? null)}` : '';
     lines.push(`audioCtx: ${ctx ? `${ctx.state} ${ctx.sampleRate}Hz hint=${audioLatencyHint() ?? 'default'} base=${ms(ctx.baseLatency)} out=${ms(ctx.outputLatency)}${underruns}` : 'none'} gain k=${audio?.karaoke.gain.value.toFixed(2) ?? '-'} v=${audio?.vocals.gain.value.toFixed(2) ?? '-'} key=${audio ? `${audio.key.key} (${audio.key.state}${audio.key.latency ? ` +${ms(audio.key.latency)}` : ''})` : '-'} party=${songKeyRef.current}`);
+    if (audio?.out && audio.out.state !== 'off') lines.push(`vocals out: ${audio.out.info()}`);
     const sp = stemPlayerRef.current;
     const keeper = sessionKeeperRef.current;
     lines.push(sp
@@ -4197,6 +4257,7 @@ const PartyPage = () => {
         onVolumeChange={handleVolumeChange}
         onVocalsLevelChange={changeVocalsLevel}
         onInstrumentalLevelChange={changeInstrumentalLevel}
+        vocalsOutput={vocalsOutput}
         hasStems={hasStems}
         volumeTooltip={volumeTooltip}
         stemsHint={stemsHint}
@@ -4454,6 +4515,7 @@ const PartyPage = () => {
                 onClick={handleStageClick}
                 gapDragEnabled={isFixingTiming}
                 setGap={setGap}
+                songKey={songKey}
               />
             </div>
             {/* The lyrics' script (anyone, for their own screen: 晴天 / Qing Tian). Duet: the

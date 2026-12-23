@@ -598,6 +598,8 @@
       "scroll": "De noten schuiven langs een markering die stilstaat.",
       "lyrics": "De noten schuiven door, en elk woord staat op zijn noot."
     },
+    "noteNames": "Nootnamen",
+    "noteNamesHint": "Schrijft onder elke noot de naam, bijvoorbeeld A3. Waar we het octaaf niet kennen, alleen A.",
     "speed": "Snelheid",
     "speedNormal": "Normaal",
     "speedReset": "Terug naar normale snelheid",
@@ -629,7 +631,15 @@
     "instrumental": "Instrumentaal",
     "useTheseControls": "Use these sliders to adjust volume",
     "stemsHint": "Dit nummer heeft een apart zangspoor. Gebruik de schuifregelaar “{{vocals}}” om de originele zanger zachter te zetten of uit te schakelen.",
-    "gotIt": "Begrepen"
+    "gotIt": "Begrepen",
+    "advanced": "Geavanceerd",
+    "vocalsOutput": "Vocals afspelen op",
+    "sameOutput": "Zelfde als de muziek",
+    "vocalsOutputHint": "De originele zang op een andere uitgang, zoals je koptelefoon, terwijl de muziek op de luidsprekers blijft.",
+    "showOutputs": "Mijn apparaten tonen",
+    "showOutputsHint": "De browser toont je luidsprekers en koptelefoons pas als hij de microfoon mag gebruiken.",
+    "outputMissing": "{{device}} is niet verbonden, dus de vocals spelen mee met de muziek.",
+    "outputFailed": "De vocals konden daar niet worden afgespeeld, dus ze spelen mee met de muziek."
   },
   "difficulty": {
     "veryEasy": "Heel makkelijk",

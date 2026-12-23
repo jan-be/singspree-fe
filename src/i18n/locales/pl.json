@@ -602,6 +602,8 @@
       "scroll": "Nuty przesuwają się obok znacznika, który stoi w miejscu.",
       "lyrics": "Nuty się przesuwają, a każde słowo jest zapisane na swojej nucie."
     },
+    "noteNames": "Nazwy nut",
+    "noteNamesHint": "Pod każdą nutą wypisuje jej nazwę, na przykład A3. Gdy nie znamy oktawy, tylko A.",
     "speed": "Prędkość",
     "speedNormal": "Normalna",
     "speedReset": "Wróć do normalnej prędkości",
@@ -633,7 +635,15 @@
     "instrumental": "Instrumental",
     "useTheseControls": "Use these sliders to adjust volume",
     "stemsHint": "Ta piosenka ma osobną ścieżkę wokalną. Suwakiem „{{vocals}}” możesz ściszyć lub wyłączyć oryginalny wokal.",
-    "gotIt": "Rozumiem"
+    "gotIt": "Rozumiem",
+    "advanced": "Zaawansowane",
+    "vocalsOutput": "Odtwarzaj vocals na",
+    "sameOutput": "Tak jak muzyka",
+    "vocalsOutputHint": "Oryginalny wokal na innym wyjściu, na przykład w Twoich słuchawkach, a muzyka zostaje na głośnikach.",
+    "showOutputs": "Pokaż moje urządzenia",
+    "showOutputsHint": "Przeglądarka pokazuje głośniki i słuchawki dopiero wtedy, gdy może używać mikrofonu.",
+    "outputMissing": "Urządzenie {{device}} nie jest podłączone, więc vocals grają razem z muzyką.",
+    "outputFailed": "Nie udało się wysłać tam vocals, więc grają razem z muzyką."
   },
   "difficulty": {
     "veryEasy": "Bardzo łatwy",

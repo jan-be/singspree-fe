@@ -598,6 +598,8 @@
       "scroll": "Notalar, yerinde duran bir imlecin önünden kayar.",
       "lyrics": "Notalar kayar ve her kelime kendi notasının üzerinde yazar."
     },
+    "noteNames": "Nota adları",
+    "noteNamesHint": "Her notanın adını altına yazar, örneğin A3. Oktavı bilmediğimizde yalnızca A.",
     "speed": "Hız",
     "speedNormal": "Normal",
     "speedReset": "Normal hıza dön",
@@ -629,7 +631,15 @@
     "instrumental": "Enstrümantal",
     "useTheseControls": "Use these sliders to adjust volume",
     "stemsHint": "Bu şarkının vokali ayrı bir parçada. Orijinal sesi kısmak veya kapatmak için “{{vocals}}” kaydırıcısını kullan.",
-    "gotIt": "Anladım"
+    "gotIt": "Anladım",
+    "advanced": "Gelişmiş",
+    "vocalsOutput": "Vocals şurada çalsın",
+    "sameOutput": "Müzikle aynı",
+    "vocalsOutputHint": "Orijinal vokal başka bir çıkışta, örneğin kulaklığında çalar, müzik hoparlörlerde kalır.",
+    "showOutputs": "Cihazlarımı göster",
+    "showOutputsHint": "Tarayıcı, hoparlörlerini ve kulaklıklarını ancak mikrofonu kullanabildiğinde gösterir.",
+    "outputMissing": "{{device}} bağlı değil, bu yüzden vokal müzikle birlikte çalıyor.",
+    "outputFailed": "Vokal oraya gönderilemedi, bu yüzden müzikle birlikte çalıyor."
   },
   "difficulty": {
     "veryEasy": "Çok kolay",

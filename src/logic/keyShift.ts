@@ -35,10 +35,19 @@ const LOAD_TIMEOUT_MS = 10_000;
 // audio thread on a TV stick may not get through in time
 const CONFIG = { blockMs: 120, intervalMs: 30, splitComputation: true };
 
-/** A way through the shifter: what plays into it, and whether its formants stay where they were */
+/** A way through the shifter: what plays into it, whether its formants stay where they were, and what it plays into */
 export interface KeyShiftPath {
   inputs: AudioNode[];
   formants: boolean;
+  output: AudioNode;
+}
+
+/** The page's two stems, and where each goes on to in its key (vocalsOutput.ts: they need not play on the same device) */
+export interface KeyShiftStems {
+  karaoke: AudioNode;
+  vocals: AudioNode;
+  karaokeOut: AudioNode;
+  vocalsOut: AudioNode;
 }
 
 /**
@@ -50,11 +59,12 @@ export interface KeyShiftPath {
  *
  * `light`: both stems through one shifter, formants moving with the pitch as
  * on a karaoke machine. A Fire TV stick's cores are an order of magnitude
- * slower and already busy with the video (not measured on one).
+ * slower and already busy with the video (not measured on one). Both come
+ * out as one sound then (karaokeOut), whose vocals have no output of their own.
  */
-export const keyShiftPaths = ({ karaoke, vocals }: { karaoke: AudioNode; vocals: AudioNode }, light = isFireTv()): KeyShiftPath[] => (light
-  ? [{ inputs: [vocals, karaoke], formants: false }]
-  : [{ inputs: [vocals], formants: true }, { inputs: [karaoke], formants: false }]);
+export const keyShiftPaths = ({ karaoke, vocals, karaokeOut, vocalsOut }: KeyShiftStems, light = isFireTv()): KeyShiftPath[] => (light
+  ? [{ inputs: [vocals, karaoke], formants: false, output: karaokeOut }]
+  : [{ inputs: [vocals], formants: true, output: vocalsOut }, { inputs: [karaoke], formants: false, output: karaokeOut }]);
 
 /** 'off': the recording's key; 'loading': the shifter is on its way; 'on': moved; 'failed': this browser cannot */
 export type KeyShiftState = 'off' | 'loading' | 'on' | 'failed';
@@ -96,11 +106,11 @@ const within = <T,>(promise: Promise<T>, ms: number, what: string) => new Promis
 });
 
 /**
- * Wires `paths` to `output` (directly, until a key is asked for) and returns
+ * Wires `paths` to their outputs (directly, until a key is asked for) and returns
  * the key's control. The inputs must play into nothing else that is heard.
  */
-export function createKeyShift(ctx: BaseAudioContext, paths: KeyShiftPath[], output: AudioNode, { onChange = () => {}, log = () => {}, makeNode = stretchNode }: KeyShiftOptions = {}): KeyShift {
-  const direct = paths.map(({ inputs }) => {
+export function createKeyShift(ctx: BaseAudioContext, paths: KeyShiftPath[], { onChange = () => {}, log = () => {}, makeNode = stretchNode }: KeyShiftOptions = {}): KeyShift {
+  const direct = paths.map(({ inputs, output }) => {
     const gain = ctx.createGain();
     for (const input of inputs) input.connect(gain);
     gain.connect(output);
@@ -125,7 +135,7 @@ export function createKeyShift(ctx: BaseAudioContext, paths: KeyShiftPath[], out
     // (silence that keeps each shifter's input alive while the stems stand still: it then stays on its live path)
     const idle = ctx.createConstantSource();
     idle.offset.value = 0;
-    const made = await Promise.all(paths.map(async ({ inputs, formants }) => {
+    const made = await Promise.all(paths.map(async ({ inputs, formants, output }) => {
       const node = await makeNode(ctx);
       const moved = ctx.createGain();
       moved.gain.value = 0;

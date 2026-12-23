@@ -74,7 +74,7 @@ export const LiveStageLyrics = ({ store, p1Label, p2Label, resizeLabel, onSeek }
 /** What MusicBars takes, handed on as it is */
 export type LiveMusicBarsProps = React.ComponentProps<typeof MusicBars>;
 
-export const LiveMusicBars = ({ store, isHost, playerColors, playerParts, playerDifficulties, gapDragEnabled, setGap, onClick }: LiveMusicBarsProps) => (
+export const LiveMusicBars = ({ store, isHost, playerColors, playerParts, playerDifficulties, gapDragEnabled, setGap, songKey, onClick }: LiveMusicBarsProps) => (
   <MusicBars
     store={store}
     isHost={isHost}
@@ -83,6 +83,7 @@ export const LiveMusicBars = ({ store, isHost, playerColors, playerParts, player
     playerDifficulties={playerDifficulties}
     gapDragEnabled={gapDragEnabled}
     setGap={setGap}
+    songKey={songKey}
     onClick={onClick}
   />
 );

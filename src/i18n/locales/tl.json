@@ -598,6 +598,8 @@
       "scroll": "Dumadaan ang mga nota sa marker na hindi gumagalaw.",
       "lyrics": "Gumagalaw ang mga nota, at nakasulat ang bawat salita sa nota nito."
     },
+    "noteNames": "Pangalan ng nota",
+    "noteNamesHint": "Isinusulat ang pangalan ng bawat nota sa ilalim nito, gaya ng A3. Kung hindi namin alam ang octave, A lang.",
     "speed": "Bilis",
     "speedNormal": "Normal",
     "speedReset": "Ibalik sa normal na bilis",
@@ -629,7 +631,15 @@
     "instrumental": "Instrumental",
     "useTheseControls": "Use these sliders to adjust volume",
     "stemsHint": "May hiwalay na vocal track ang kantang ito. Gamitin ang slider na “{{vocals}}” para hinaan o patayin ang orihinal na boses.",
-    "gotIt": "Nakuha ko"
+    "gotIt": "Nakuha ko",
+    "advanced": "Advanced",
+    "vocalsOutput": "Patugtugin ang vocals sa",
+    "sameOutput": "Kapareho ng musika",
+    "vocalsOutputHint": "Ang orihinal na mang-aawit sa ibang output, gaya ng headphones mo, habang nasa speaker pa rin ang musika.",
+    "showOutputs": "Ipakita ang mga device ko",
+    "showOutputsHint": "Ipinapakita lang ng browser ang mga speaker at headphones mo kapag puwede na nitong gamitin ang mikropono.",
+    "outputMissing": "Hindi nakakonekta ang {{device}}, kaya kasabay ng musika ang vocals.",
+    "outputFailed": "Hindi maipadala roon ang vocals, kaya kasabay ito ng musika."
   },
   "difficulty": {
     "veryEasy": "Napakadali",

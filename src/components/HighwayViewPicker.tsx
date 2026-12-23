@@ -1,6 +1,7 @@
 import React, { useEffect, useId, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { HIGHWAY_VIEWS, storeHighwayView, useHighwayView, type HighwayView } from "../logic/highwayView";
+import { storeNoteNames, useNoteNames } from "../logic/noteNames";
 
 /**
  * How this screen shows the note highway (highwayView.ts), in the party's
@@ -19,6 +20,9 @@ import { HIGHWAY_VIEWS, storeHighwayView, useHighwayView, type HighwayView } fro
  * as a phone leaves it (15rem) and as tall as a TV's 540 px leave it, and a
  * picture a third of that width says nothing. Here each is a strip as wide as
  * the panel, the shape of the highway itself.
+ *
+ * Below them a switch for the notes' names (noteNames.ts), which any of the
+ * three can carry.
  *
  * The pictures are small canvases drawn from here, 30 times a second while
  * the panel is open (and one still frame for whoever asked for less motion).
@@ -175,6 +179,7 @@ export const HighwayViewRow = ({ onOpen }: { onOpen: () => void }) => {
 const HighwayViewPicker = ({ onBack }: { onBack?: () => void }) => {
   const { t } = useTranslation();
   const view = useHighwayView();
+  const names = useNoteNames();
   const id = useId();
   const canvases = useRef<Partial<Record<HighwayView, HTMLCanvasElement | null>>>({});
 
@@ -250,6 +255,22 @@ const HighwayViewPicker = ({ onBack }: { onBack?: () => void }) => {
       </div>
       {/* (not on a short screen, a phone on its side: the three pictures are all it has room for) */}
       <p className="short:hidden mt-1.5 px-1.5 pb-0.5 text-xs text-white/45 leading-snug">{t(`bottom.highwayHint.${view}`)}</p>
+      <div className="mt-1.5 border-t border-white/10 px-1.5 pt-2 pb-1">
+        <div className="flex items-center justify-between gap-3 text-sm text-white/85">
+          <span id={`${id}-names`}>{t("bottom.noteNames")}</span>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={names}
+            aria-labelledby={`${id}-names`}
+            aria-describedby={`${id}-names-hint`}
+            onClick={() => storeNoteNames(!names)}
+            data-note-names={names ? "on" : "off"}
+            className="switch"
+          />
+        </div>
+        <p id={`${id}-names-hint`} className="short:hidden mt-1 text-xs text-white/45 leading-snug">{t("bottom.noteNamesHint")}</p>
+      </div>
     </div>
   );
 };

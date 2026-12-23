@@ -598,6 +598,8 @@
       "scroll": "Noterna rullar förbi en markör som står still.",
       "lyrics": "Noterna rullar, och varje ord står på sin not."
     },
+    "noteNames": "Notnamn",
+    "noteNamesHint": "Skriver varje nots namn under den, till exempel A3. Där vi inte vet oktaven står det bara A.",
     "speed": "Hastighet",
     "speedNormal": "Normal",
     "speedReset": "Tillbaka till normal hastighet",
@@ -629,7 +631,15 @@
     "instrumental": "Instrumental",
     "useTheseControls": "Use these sliders to adjust volume",
     "stemsHint": "Den här låten har sången på ett separat spår. Använd reglaget ”{{vocals}}” för att sänka eller stänga av originalsången.",
-    "gotIt": "Uppfattat"
+    "gotIt": "Uppfattat",
+    "advanced": "Avancerat",
+    "vocalsOutput": "Spela vocals på",
+    "sameOutput": "Samma som musiken",
+    "vocalsOutputHint": "Originalsången på en annan utgång, till exempel dina hörlurar, medan musiken ligger kvar på högtalarna.",
+    "showOutputs": "Visa mina enheter",
+    "showOutputsHint": "Webbläsaren visar dina högtalare och hörlurar först när den får använda mikrofonen.",
+    "outputMissing": "{{device}} är inte ansluten, så vocals spelas med musiken.",
+    "outputFailed": "Vocals kunde inte skickas dit, så de spelas med musiken."
   },
   "difficulty": {
     "veryEasy": "Mycket lätt",

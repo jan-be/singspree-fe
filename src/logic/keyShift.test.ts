@@ -43,8 +43,10 @@ function setup({ fail = false, paths = 'split' as 'split' | 'mix' } = {}) {
   });
   const shift = createKeyShift(
     ctx as unknown as BaseAudioContext,
-    keyShiftPaths({ karaoke: karaoke as unknown as AudioNode, vocals: vocals as unknown as AudioNode }, paths === 'mix'),
-    out as unknown as AudioNode,
+    keyShiftPaths({
+      karaoke: karaoke as unknown as AudioNode, vocals: vocals as unknown as AudioNode,
+      karaokeOut: out as unknown as AudioNode, vocalsOut: out as unknown as AudioNode,
+    }, paths === 'mix'),
     { onChange: () => changes.push(`${shift.state}:${shift.key}`), makeNode },
   );
   const settle = () => new Promise(r => setTimeout(r, 0));

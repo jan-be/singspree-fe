@@ -602,6 +602,8 @@
       "scroll": "Die Noten laufen an einer Markierung vorbei, die stehen bleibt.",
       "lyrics": "Die Noten laufen durch, und jedes Wort steht auf seiner Note."
     },
+    "noteNames": "Notennamen",
+    "noteNamesHint": "Schreibt unter jede Note ihren Namen, zum Beispiel A3. Wo wir die Oktave nicht kennen, nur A.",
     "speed": "Geschwindigkeit",
     "speedNormal": "Normal",
     "speedReset": "Zurück zur normalen Geschwindigkeit",
@@ -633,7 +635,15 @@
     "instrumental": "Instrumental",
     "useTheseControls": "Use these sliders to adjust volume",
     "stemsHint": "Dieser Song hat eine separate Gesangsspur. Mit dem Regler „{{vocals}}“ kannst du die Originalstimme leiser machen oder ausschalten.",
-    "gotIt": "Verstanden"
+    "gotIt": "Verstanden",
+    "advanced": "Erweitert",
+    "vocalsOutput": "Vocals ausgeben über",
+    "sameOutput": "Wie die Musik",
+    "vocalsOutputHint": "Der Originalgesang auf einem anderen Ausgang, zum Beispiel deinem Kopfhörer, während die Musik auf den Lautsprechern bleibt.",
+    "showOutputs": "Meine Geräte anzeigen",
+    "showOutputsHint": "Der Browser nennt deine Lautsprecher und Kopfhörer erst, wenn er das Mikrofon benutzen darf.",
+    "outputMissing": "{{device}} ist nicht verbunden, deshalb laufen die Vocals mit der Musik.",
+    "outputFailed": "Die Vocals konnten dort nicht ausgegeben werden, deshalb laufen sie mit der Musik."
   },
   "difficulty": {
     "veryEasy": "Sehr leicht",
@@ -1699,12 +1709,14 @@
       },
       "names": {
         "highway": "Notenansicht",
+        "noteNames": "Notennamen",
         "blur": "Video unscharf",
         "video": "Video gezeigt",
         "lyricRows": "Zeilen im Textband",
         "difficulty": "Schwierigkeit",
         "vocals": "Gesangsregler",
         "music": "Musikregler",
+        "vocalsOutput": "Vocals auf eigenem Ausgang",
         "speed": "Tempo",
         "key": "Tonart",
         "autoSkip": "Auto-Skip",

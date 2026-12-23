@@ -596,6 +596,8 @@
       "scroll": "Các nốt trôi qua một vạch đứng yên.",
       "lyrics": "Các nốt trôi, và mỗi từ được viết ngay trên nốt của nó."
     },
+    "noteNames": "Tên nốt",
+    "noteNamesHint": "Ghi tên từng nốt bên dưới nốt đó, ví dụ A3. Khi không biết quãng tám thì chỉ ghi A.",
     "speed": "Tốc độ",
     "speedNormal": "Bình thường",
     "speedReset": "Trở về tốc độ bình thường",
@@ -627,7 +629,15 @@
     "instrumental": "Nhạc nền",
     "useTheseControls": "Use these sliders to adjust volume",
     "stemsHint": "Bài hát này có phần giọng hát tách riêng. Dùng thanh trượt “{{vocals}}” để giảm hoặc tắt giọng ca sĩ gốc.",
-    "gotIt": "Đã hiểu"
+    "gotIt": "Đã hiểu",
+    "advanced": "Nâng cao",
+    "vocalsOutput": "Phát vocals trên",
+    "sameOutput": "Giống như nhạc",
+    "vocalsOutputHint": "Giọng ca sĩ gốc phát ở thiết bị khác, chẳng hạn tai nghe của bạn, còn nhạc vẫn ở loa.",
+    "showOutputs": "Hiện thiết bị của tôi",
+    "showOutputsHint": "Trình duyệt chỉ hiện loa và tai nghe khi được phép dùng micro.",
+    "outputMissing": "{{device}} chưa được kết nối nên vocals phát cùng với nhạc.",
+    "outputFailed": "Không thể phát vocals ở đó nên vocals phát cùng với nhạc."
   },
   "difficulty": {
     "veryEasy": "Rất dễ",

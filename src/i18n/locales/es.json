@@ -598,6 +598,8 @@
       "scroll": "Las notas pasan por un marcador que no se mueve.",
       "lyrics": "Las notas se mueven y cada palabra va escrita sobre su nota."
     },
+    "noteNames": "Nombres de las notas",
+    "noteNamesHint": "Escribe el nombre de cada nota debajo de ella, por ejemplo A3. Si no conocemos la octava, solo A.",
     "speed": "Velocidad",
     "speedNormal": "Normal",
     "speedReset": "Volver a la velocidad normal",
@@ -629,7 +631,15 @@
     "instrumental": "Instrumental",
     "useTheseControls": "Use these sliders to adjust volume",
     "stemsHint": "Esta canción tiene la voz en una pista separada. Usa el control “{{vocals}}” para bajar o quitar la voz original.",
-    "gotIt": "Entendido"
+    "gotIt": "Entendido",
+    "advanced": "Avanzado",
+    "vocalsOutput": "Reproducir las vocals en",
+    "sameOutput": "Igual que la música",
+    "vocalsOutputHint": "La voz original en otra salida, por ejemplo tus auriculares, mientras la música sigue en los altavoces.",
+    "showOutputs": "Mostrar mis dispositivos",
+    "showOutputsHint": "El navegador solo muestra tus altavoces y auriculares cuando puede usar el micrófono.",
+    "outputMissing": "{{device}} no está conectado, así que las vocals suenan con la música.",
+    "outputFailed": "No se pudieron enviar las vocals a ese dispositivo, así que suenan con la música."
   },
   "difficulty": {
     "veryEasy": "Muy fácil",

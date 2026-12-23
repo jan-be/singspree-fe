@@ -596,6 +596,8 @@
       "scroll": "Nada bergerak melewati penanda yang diam.",
       "lyrics": "Nada bergerak, dan setiap kata tertulis di nadanya."
     },
+    "noteNames": "Nama nada",
+    "noteNamesHint": "Menulis nama setiap nada di bawahnya, misalnya A3. Jika oktafnya tidak kami ketahui, hanya A.",
     "speed": "Kecepatan",
     "speedNormal": "Normal",
     "speedReset": "Kembali ke kecepatan normal",
@@ -627,7 +629,15 @@
     "instrumental": "Instrumental",
     "useTheseControls": "Use these sliders to adjust volume",
     "stemsHint": "Lagu ini memiliki trek vokal terpisah. Gunakan penggeser “{{vocals}}” untuk mengecilkan atau mematikan suara penyanyi aslinya.",
-    "gotIt": "Mengerti"
+    "gotIt": "Mengerti",
+    "advanced": "Lanjutan",
+    "vocalsOutput": "Putar vocals di",
+    "sameOutput": "Sama dengan musik",
+    "vocalsOutputHint": "Suara penyanyi asli di keluaran lain, misalnya headphone-mu, sementara musik tetap di speaker.",
+    "showOutputs": "Tampilkan perangkat saya",
+    "showOutputsHint": "Browser baru menampilkan speaker dan headphone setelah boleh memakai mikrofon.",
+    "outputMissing": "{{device}} tidak terhubung, jadi vocals diputar bersama musik.",
+    "outputFailed": "Vocals tidak bisa dikirim ke sana, jadi diputar bersama musik."
   },
   "difficulty": {
     "veryEasy": "Sangat mudah",

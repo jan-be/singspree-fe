@@ -596,6 +596,8 @@
       "scroll": "音符が流れて、止まっているカーソルを通り過ぎます。",
       "lyrics": "音符が流れ、歌詞がそれぞれの音符の上に表示されます。"
     },
+    "noteNames": "音名",
+    "noteNamesHint": "各音符の下に「A3」のような音名を表示します。オクターブが分からない曲では「A」だけになります。",
     "speed": "再生速度",
     "speedNormal": "標準",
     "speedReset": "標準の速度に戻す",
@@ -627,7 +629,15 @@
     "instrumental": "伴奏",
     "useTheseControls": "Use these sliders to adjust volume",
     "stemsHint": "この曲はボーカルトラックが分離されています。「{{vocals}}」スライダーで原曲の歌声を小さくしたりオフにできます。",
-    "gotIt": "OK"
+    "gotIt": "OK",
+    "advanced": "詳細設定",
+    "vocalsOutput": "Vocalsの出力先",
+    "sameOutput": "音楽と同じ",
+    "vocalsOutputHint": "原曲の歌声だけをヘッドホンなど別の出力で流し、音楽はスピーカーのままにします。",
+    "showOutputs": "デバイスを表示",
+    "showOutputsHint": "ブラウザは、マイクの使用が許可されるまでスピーカーやヘッドホンを表示しません。",
+    "outputMissing": "{{device}}が接続されていないため、Vocalsは音楽と一緒に流れます。",
+    "outputFailed": "Vocalsをそこに出力できなかったため、音楽と一緒に流れます。"
   },
   "difficulty": {
     "veryEasy": "とてもかんたん",

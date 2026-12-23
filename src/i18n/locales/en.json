@@ -602,6 +602,8 @@
       "scroll": "The notes move past a marker that stands still.",
       "lyrics": "The notes move, and every word is written on its note."
     },
+    "noteNames": "Note names",
+    "noteNamesHint": "Writes each note's name under it, like A3. Where we don't know the octave, just A.",
     "speed": "Speed",
     "speedNormal": "Normal",
     "speedReset": "Back to normal speed",
@@ -628,7 +630,15 @@
     "instrumental": "Instrumental",
     "useTheseControls": "Use these sliders to adjust volume",
     "stemsHint": "This song has a separate vocal track. Use the “{{vocals}}” slider here to turn the original singer down or off.",
-    "gotIt": "Got it"
+    "gotIt": "Got it",
+    "advanced": "Advanced",
+    "vocalsOutput": "Play the vocals on",
+    "sameOutput": "Same as the music",
+    "vocalsOutputHint": "The original singer on another output, such as your headphones, while the music stays on the speakers.",
+    "showOutputs": "Show my devices",
+    "showOutputsHint": "The browser only lists your speakers and headphones once it may use the microphone.",
+    "outputMissing": "{{device}} is not connected, so the vocals play with the music.",
+    "outputFailed": "The vocals could not be sent there, so they play with the music."
   },
   "notFound": {
     "title": "404 — Page not found",
@@ -1699,12 +1709,14 @@
       },
       "names": {
         "highway": "Notes view",
+        "noteNames": "Note names",
         "blur": "Blur video",
         "video": "Video shown",
         "lyricRows": "Lyrics band lines",
         "difficulty": "Difficulty",
         "vocals": "Vocals slider",
         "music": "Music slider",
+        "vocalsOutput": "Vocals on their own output",
         "speed": "Speed",
         "key": "Key",
         "autoSkip": "Auto-skip",

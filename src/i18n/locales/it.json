@@ -598,6 +598,8 @@
       "scroll": "Le note scorrono davanti a un cursore fermo.",
       "lyrics": "Le note scorrono e ogni parola è scritta sulla sua nota."
     },
+    "noteNames": "Nomi delle note",
+    "noteNamesHint": "Scrive il nome di ogni nota sotto di essa, per esempio A3. Se non conosciamo l’ottava, solo A.",
     "speed": "Velocità",
     "speedNormal": "Normale",
     "speedReset": "Torna alla velocità normale",
@@ -629,7 +631,15 @@
     "instrumental": "Strumentale",
     "useTheseControls": "Use these sliders to adjust volume",
     "stemsHint": "Questa canzone ha la voce su una traccia separata. Usa il cursore “{{vocals}}” per abbassare o togliere la voce originale.",
-    "gotIt": "Capito"
+    "gotIt": "Capito",
+    "advanced": "Avanzate",
+    "vocalsOutput": "Riproduci i vocals su",
+    "sameOutput": "Come la musica",
+    "vocalsOutputHint": "La voce originale su un’altra uscita, per esempio le tue cuffie, mentre la musica resta sugli altoparlanti.",
+    "showOutputs": "Mostra i miei dispositivi",
+    "showOutputsHint": "Il browser mostra altoparlanti e cuffie solo quando può usare il microfono.",
+    "outputMissing": "{{device}} non è collegato, quindi i vocals suonano con la musica.",
+    "outputFailed": "Non è stato possibile inviare lì i vocals, quindi suonano con la musica."
   },
   "difficulty": {
     "veryEasy": "Molto facile",
