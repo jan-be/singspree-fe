@@ -10,7 +10,7 @@ import { expireProvisional } from "../logic/provisionalPitch";
 import { highwayWindow, previousLineEnd, shownLineIndex, cursorAlpha, countdown, LEAD_IN_SHARE, LATE_NOTE_SEC } from "../logic/highwayWindow";
 import { useHighwayView, type HighwayView } from "../logic/highwayView";
 import { placeNames, useNoteNames, type NoteNaming } from "../logic/noteNames";
-import { SCROLL_CURSOR_SHARE, PITCH_LOOKAHEAD_SEC, PITCH_ROOM, scrollSpeed, scrollTrack, notesBetween, nextNote, toneSpan, pitchCentre, followCentre, trackGrace, intervalsBetween, labelOffsets, type PitchFollow, type ScrollTrack, type ToneSpan } from "../logic/highwayScroll";
+import { SCROLL_CURSOR_SHARE, PITCH_LOOKAHEAD_SEC, PITCH_ROOM, scrollSpeed, scrollTrack, notesBetween, nextNote, toneSpan, pitchCentre, followCentre, trackGrace, intervalsBetween, labelLayout, type LabelLayout, type PitchFollow, type ScrollTrack, type ToneSpan } from "../logic/highwayScroll";
 import { createFrameGovernor } from "../logic/frameGovernor";
 import { createFramePacer, type FramePacer } from "../logic/framePacer";
 import { headMode, headStrength } from "../logic/headMarker";
@@ -396,7 +396,7 @@ const MusicBars = ({ store, isHost, playerColors, playerParts, playerDifficultie
   // go on each part's notes with the widths they were measured at
   const followRef = useRef<{ track: ScrollTrack | null; at: PitchFollow | null }>({ track: null, at: null });
   const bandRef = useRef<{ centre: number; width: number } | null>(null);
-  const labelLayoutRef = useRef<({ track: ScrollTrack; tickWidth: number; font: string; offsets: Float32Array } | null)[]>([null, null]);
+  const labelLayoutRef = useRef<({ track: ScrollTrack; tickWidth: number; font: string; at: LabelLayout } | null)[]>([null, null]);
   const labelWidthsRef = useRef({ font: "", widths: new Map<string, number>() });
   const nameWidthsRef = useRef({ font: "", widths: new Map<string, number>() });
 
@@ -560,7 +560,15 @@ const MusicBars = ({ store, isHost, playerColors, playerParts, playerDifficultie
         follow.track = p1Track;
         follow.at = null;
       }
-      const target = pitchCentre(follow.at?.centre ?? null, wide, near, { half: VISIBLE_SEMITONES / 2, above: view === "lyrics" ? Math.max(LYRICS_ROOM_ABOVE, (labelFontPx(width) * stretch + 4) / NOTE_HEIGHT) : PITCH_ROOM, below: naming ? Math.max(PITCH_ROOM, (nameHeight + 3) / NOTE_HEIGHT + 0.5) : PITCH_ROOM });
+      // (words in two rows want room for two; where they stand is known from the frame before)
+      const wordRows = view === "lyrics" && [p1Track, p2Track].some((track, part) => {
+        const layout = labelLayoutRef.current[part];
+        if (!track || layout?.track !== track) return false;
+        const [first, end] = notesBetween(track, sightFrom, sightTo);
+        for (let i = first; i < end; i++) if (layout.at.two[i]) return true;
+        return false;
+      }) ? 2 : 1;
+      const target = pitchCentre(follow.at?.centre ?? null, wide, near, { half: VISIBLE_SEMITONES / 2, above: view === "lyrics" ? Math.max(LYRICS_ROOM_ABOVE, (labelFontPx(width) * stretch * wordRows + 4) / NOTE_HEIGHT) : PITCH_ROOM, below: naming ? Math.max(PITCH_ROOM, (nameHeight + 3) / NOTE_HEIGHT + 0.5) : PITCH_ROOM });
       follow.at = followCentre(follow.at, target ?? 0, nowTick / tps);
       const centre = follow.at.centre;
       if (bandRef.current?.centre !== centre || bandRef.current.width !== width) bandRef.current = { centre, width };
@@ -839,7 +847,7 @@ const MusicBars = ({ store, isHost, playerColors, playerParts, playerDifficultie
 
     // --- The words on the notes ('lyrics'): every syllable on its note's bar,
     // starting where the note starts unless the words are sung faster than
-    // they can be written (labelOffsets); lit from the moment its note is to
+    // they can be written (labelLayout: two rows where one is too few); lit from the moment its note is to
     // be sung, whatever the place it got. Over the sung lines, under the cursor ---
     if (view === "lyrics") {
       const fontPx = labelFontPx(width);
@@ -851,17 +859,19 @@ const MusicBars = ({ store, isHost, playerColors, playerParts, playerDifficultie
           if (!track) return;
           let layout = labelLayoutRef.current[part];
           if (!layout || layout.track !== track || layout.tickWidth !== tickWidth || layout.font !== font) {
-            layout = labelLayoutRef.current[part] = { track, tickWidth, font, offsets: labelOffsets(track, widthOf, tickWidth) };
+            layout = labelLayoutRef.current[part] = { track, tickWidth, font, at: labelLayout(track, widthOf, tickWidth) };
           }
           const [first, end] = notesBetween(track, lineStartTick - reach, lastLineTick + reach);
           for (let i = first; i < end; i++) {
-            const label = track.labels[i];
-            if (!label) continue;
+            if (!track.labels[i]) continue;
+            const { offsets, rows, two, tones, tight } = layout.at;
+            const label = tight[i] ? track.labels[i].slice(0, -1) : track.labels[i]; // (no hyphen where the word goes on right behind)
             const el = track.notes[i];
-            const x = tickToX(el.start) + layout.offsets[i];
+            const x = tickToX(el.start) + offsets[i];
             if (x >= width || x + widthOf(label) <= 0) continue;
             // on the bar, or over it where the band has no room above
-            const y = Math.max(fontPx * stretch + 1, toneToY(el.tone) - NOTE_HEIGHT / 2 - 2);
+            const rowPx = fontPx * stretch;
+            const y = Math.max(rowPx * (two[i] ? 2 : 1) + 1, toneToY(tones[i]) - NOTE_HEIGHT / 2 - 2) - rows[i] * rowPx;
             const sung = nowTick >= el.start;
             P.text(label, x, y, {
               font, align: "left", baseline: "bottom", fill: sung ? LABEL_SUNG : LABEL_AHEAD, stroke: LABEL_EDGE, lineWidth: 3, stretch,

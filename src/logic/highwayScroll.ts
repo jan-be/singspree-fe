@@ -16,7 +16,7 @@
  *     or three lines are in sight together, so the band keeps the tones it
  *     shows for as long as everything in sight fits, and glides just far
  *     enough when something would not: most songs hardly move it;
- *   - the words on the notes ('lyrics': noteLabels, labelOffsets).
+ *   - the words on the notes ('lyrics': noteLabels, labelLayout).
  */
 import { graceIntervals, type TickInterval } from './singerNotes';
 import type { LyricElement, LyricNote } from './LyricsParser';
@@ -236,38 +236,47 @@ export function intervalsBetween(intervals: readonly TickInterval[], from: numbe
   return intervals.slice(lo, end);
 }
 
+/** Where the words of a part stand (labelLayout). */
+export interface LabelLayout {
+  /** px each label is moved from its note's start (to the left below zero) */
+  offsets: Float32Array;
+  /** 1: the label stands in the upper of two rows */
+  rows: Uint8Array;
+  /** 1: the label's stretch has two rows, whichever this one is in */
+  two: Uint8Array;
+  /** the tone whose bar the label stands over: its own note's, or in two rows the highest of its stretch, so both rows are straight */
+  tones: Float32Array;
+  /** 1: the word goes on right behind this label, so it needs no hyphen */
+  tight: Uint8Array;
+}
+
+/** px a word may stand off its note before its stretch is set in two rows (about a letter and a half) */
+const ROW_SHIFT = 14;
+/** px of words that stay together in one row before the other one's turn: a few words read better than every other one */
+const ROW_CHUNK = 90;
+/** px of room after a word that make the next one a new phrase */
+const ROW_BREATH = 25;
+/** px without two rows that end a stretch of them: a shorter gap keeps the height, or a rap's words would hop up and down */
+const ROW_PAUSE = 150;
+
 /**
- * How far each label is moved from its note's start, in pixels (to the left
- * below zero), so that no word runs into the next: `widthOf(label)` pixels
- * wide each, `word` px between two words, `join` px after a hyphen, a tick
- * `pxPerTick` wide.
- *
- * Where the words have room, every one starts with its note. Where they are
- * sung faster than they can be written, the run is set word after word around
- * its notes: its first words a little early, its last a little late, the
- * least they can all be off together (the least sum of squares: isotonic
- * regression by pooling adjacent violators). Pushing each word right of the
- * one before would leave a fast line's last words a second and more behind
- * their notes.
+ * The words of `index` set in one row, none running into the next: `offsets` gets how far each is moved from
+ * its note. Where the words have room, every one starts with its note. Where they are sung faster than they can
+ * be written, the run is set word after word around its notes: its first words a little early, its last a little
+ * late, the least they can all be off together (the least sum of squares: isotonic regression by pooling
+ * adjacent violators). Pushing each word right of the one before would leave a fast line's last words a second
+ * and more behind their notes.
  */
-export function labelOffsets(track: ScrollTrack, widthOf: (label: string) => number, pxPerTick: number, { word = 6, join = 1 }: { word?: number; join?: number } = {}): Float32Array {
-  const offsets = new Float32Array(track.notes.length);
+function setInRow(index: readonly number[], starts: readonly number[], taking: readonly number[], offsets: Float32Array): void {
   // A label at `at` px after the labels before it took `taken` px: at - taken may never fall.
   // Blocks of labels that had to be pooled share one value, their mean.
-  const index: number[] = [], wanted: number[] = [], takenBefore: number[] = [];
+  const sum: number[] = [], count: number[] = [], takenBefore: number[] = [];
   let taken = 0;
-  for (let i = 0; i < track.notes.length; i++) {
-    const label = track.labels[i];
-    if (!label) continue;
-    index.push(i);
-    wanted.push(track.notes[i].start * pxPerTick - taken);
+  for (const i of index) {
     takenBefore.push(taken);
-    taken += widthOf(label) + (track.joins[i] ? join : word);
-  }
-  const sum: number[] = [], count: number[] = [];
-  for (const w of wanted) {
-    sum.push(w);
+    sum.push(starts[i] - taken);
     count.push(1);
+    taken += taking[i];
     while (sum.length > 1 && sum[sum.length - 2] / count[count.length - 2] > sum[sum.length - 1] / count[count.length - 1]) {
       const s = sum.pop()!, c = count.pop()!;
       sum[sum.length - 1] += s;
@@ -277,10 +286,80 @@ export function labelOffsets(track: ScrollTrack, widthOf: (label: string) => num
   let k = 0;
   for (let b = 0; b < sum.length; b++) {
     const mean = sum[b] / count[b];
-    for (let n = 0; n < count[b]; n++, k++) {
-      const i = index[k];
-      offsets[i] = mean + takenBefore[k] - track.notes[i].start * pxPerTick;
-    }
+    for (let n = 0; n < count[b]; n++, k++) offsets[index[k]] = mean + takenBefore[k] - starts[index[k]];
   }
-  return offsets;
+}
+
+/**
+ * Where each label stands, so that no word runs into another: `widthOf(text)` pixels wide each, `word` px
+ * between two words, a tick `pxPerTick` wide.
+ *
+ * One row does for most songs (setInRow). A rap has more words a second than a row has room for, and there the
+ * row would fall behind without end: 38 s in "Rap God". So where words stand noticeably off their notes the
+ * stretch gets two rows, a few words in one, the next few in the other, which is room enough for nearly any song.
+ * A word split over notes stays in one row. Both rows of such a stretch are straight, over its highest note:
+ * words that each stood over their own note would run into the other row's.
+ */
+export function labelLayout(track: ScrollTrack, widthOf: (text: string) => number, pxPerTick: number, { word = 6, join = 1 }: { word?: number; join?: number } = {}): LabelLayout {
+  const { notes, labels, joins } = track;
+  const layout: LabelLayout = { offsets: new Float32Array(notes.length), rows: new Uint8Array(notes.length), two: new Uint8Array(notes.length), tones: Float32Array.from(notes, n => n.tone), tight: new Uint8Array(notes.length) };
+  const { offsets, rows, two, tones, tight } = layout;
+  const starts = notes.map(n => n.start * pxPerTick);
+  const index: number[] = [];
+  const widths = labels.map((label, i) => {
+    if (!label) return 0;
+    index.push(i);
+    return widthOf(joins[i] ? label.slice(0, -1) : label);
+  });
+  const taking = widths.map((w, i) => w + (joins[i] ? join : word));
+  setInRow(index, starts, taking, offsets);
+
+  // Whole words, by the places in `index` of their first label and of the one after their last
+  const words: [from: number, end: number][] = [];
+  for (let from = 0; from < index.length;) {
+    let end = from + 1;
+    while (end < index.length && joins[index[end - 1]]) end++;
+    words.push([from, end]);
+    from = end;
+  }
+  const crowded = words.map(([from, end]) => index.slice(from, end).some(i => Math.abs(offsets[i]) > ROW_SHIFT));
+  if (crowded.includes(true)) {
+    let row = 1, inRow = 0; // (the upper row first, as one reads)
+    words.forEach(([from, end], w) => {
+      // (a word beside a crowded one too: it is what the crowd leans on)
+      if (!crowded[w] && !crowded[w - 1] && !crowded[w + 1]) { row = 1; inRow = 0; return; }
+      // (after a breath the upper row again, so a phrase begins on top)
+      const before = index[from - 1];
+      if (from > 0 && starts[index[from]] - starts[before] > taking[before] + ROW_BREATH) { row = 1; inRow = 0; }
+      if (inRow >= ROW_CHUNK) { row = 1 - row; inRow = 0; }
+      for (let k = from; k < end; k++) { rows[index[k]] = row; inRow += taking[index[k]]; }
+    });
+    for (const r of [0, 1]) setInRow(index.filter(i => rows[i] === r), starts, taking, offsets);
+    // Stretches of words that stand over one another, with the short gaps between them, each on one height
+    const at = (i: number) => starts[i] + offsets[i];
+    const ordered = words.map(([from, end]) => ({ from, end, left: at(index[from]), right: at(index[end - 1]) + widths[index[end - 1]] })).sort((a, b) => a.left - b.left);
+    const stretches: [first: number, last: number][] = []; // places in `ordered`
+    for (let first = 0; first < ordered.length;) {
+      let last = first, right = ordered[first].right;
+      while (last + 1 < ordered.length && ordered[last + 1].left < right) right = Math.max(right, ordered[++last].right);
+      if (last > first) {
+        const before = stretches.at(-1);
+        if (before && ordered[first].left - ordered[before[1]].right < ROW_PAUSE) before[1] = last;
+        else stretches.push([first, last]);
+      }
+      first = last + 1;
+    }
+    for (const [first, last] of stretches) {
+      const labelsIn = ordered.slice(first, last + 1).flatMap(w => index.slice(w.from, w.end));
+      const top = Math.max(...labelsIn.map(i => notes[i].tone));
+      for (const i of labelsIn) { tones[i] = top; two[i] = 1; }
+    }
+    // (an upper word with nothing under or beside it stands on its own bar like any other)
+    for (const i of index) if (!two[i]) rows[i] = 0;
+  }
+  for (let k = 0; k + 1 < index.length; k++) {
+    const i = index[k], next = index[k + 1];
+    if (joins[i] && starts[next] + offsets[next] - starts[i] - offsets[i] < widthOf(labels[i])) tight[i] = 1;
+  }
+  return layout;
 }

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   SCROLL_SECONDS, SCROLL_MIN_SPEED, LYRICS_MIN_SPEED, PITCH_GLIDE_SEC,
-  scrollSpeed, noteLabels, scrollTrack, notesBetween, nextNote, toneSpan, pitchCentre, followCentre, trackGrace, intervalsBetween, labelOffsets,
+  scrollSpeed, noteLabels, scrollTrack, notesBetween, nextNote, toneSpan, pitchCentre, followCentre, trackGrace, intervalsBetween, labelLayout,
 } from './highwayScroll';
 import type { LyricElement, LyricLine } from './LyricsParser';
 
@@ -193,41 +193,69 @@ describe('trackGrace, intervalsBetween', () => {
   });
 });
 
-describe('labelOffsets', () => {
-  const width = (label: string) => label.length * 10;
+describe('labelLayout', () => {
+  const width = (text: string) => text.length * 10;
   const placed = (lines: LyricLine[], pxPerTick: number) => {
     const track = scrollTrack(lines);
-    const offsets = labelOffsets(track, width, pxPerTick, { word: 6, join: 1 });
-    return track.notes.map((n, i) => ({ label: track.labels[i], from: n.start * pxPerTick + offsets[i], offset: offsets[i], join: track.joins[i] }));
+    const at = labelLayout(track, width, pxPerTick, { word: 6, join: 1 });
+    return track.notes.map((n, i) => {
+      const label = at.tight[i] ? track.labels[i].slice(0, -1) : track.labels[i];
+      return { label, from: n.start * pxPerTick + at.offsets[i], offset: at.offsets[i], row: at.rows[i], two: at.two[i], tone: at.tones[i] };
+    }).filter(w => w.label);
   };
-
-  it('starts every word with its note where there is room', () => {
-    const words = placed([line(note(0, 10, 0, 'one '), note(10, 10, 0, 'two '), note(20, 10, 0, 'six '))], 10);
-    expect(words.map(w => w.offset)).toEqual([0, 0, 0]);
-  });
-
-  it('never lets a word run into the next', () => {
-    const words = placed([line(note(0, 2, 0, 'never '), note(2, 2, 0, 'gon'), note(4, 2, 0, 'na '), note(6, 2, 0, 'give '), note(8, 2, 0, 'you '))], 5);
-    for (let i = 1; i < words.length; i++) {
-      const before = words[i - 1];
-      expect(words[i].from).toBeGreaterThanOrEqual(before.from + width(before.label) + (before.join ? 1 : 6) - 0.01);
+  /** No word over another in the same row. */
+  const clear = (words: ReturnType<typeof placed>) => {
+    for (const row of [0, 1]) {
+      const own = words.filter(w => w.row === row);
+      for (let i = 1; i < own.length; i++) expect(own[i].from).toBeGreaterThanOrEqual(own[i - 1].from + width(own[i - 1].label) - 0.01);
     }
+  };
+  /** `n` words of four letters, one every two ticks, tones up and down */
+  const rap = (n: number) => line(...Array.from({ length: n }, (_, i) => note(i * 2, 2, i % 5, 'word ')));
+
+  it('starts every word with its note where there is room, over its own bar', () => {
+    const words = placed([line(note(0, 10, 1, 'one '), note(10, 10, 4, 'two '), note(20, 10, 2, 'six '))], 10);
+    expect(words.map(w => w.offset)).toEqual([0, 0, 0]);
+    expect(words.map(w => w.two)).toEqual([0, 0, 0]);
+    expect(words.map(w => w.tone)).toEqual([1, 4, 2]);
   });
 
-  it('sets a crowded run around its notes: the first words early, the last late', () => {
-    const words = placed([line(note(0, 1, 0, 'aaaa '), note(1, 1, 0, 'bbbb '), note(2, 1, 0, 'cccc '))], 10);
+  it('sets a slightly crowded run around its notes, in one row', () => {
+    const words = placed([line(note(0, 1, 0, 'aa '), note(2, 1, 0, 'bb '), note(4, 1, 0, 'cc '))], 10);
     expect(words[0].offset).toBeLessThan(0);
     expect(words[1].offset).toBeCloseTo(0, 3);
     expect(words[2].offset).toBeCloseTo(-words[0].offset, 3);
+    expect(words.every(w => w.row === 0)).toBe(true);
+    clear(words);
   });
 
-  it('leaves the words after a pause where their notes are', () => {
-    const words = placed([line(note(0, 1, 0, 'aaaa '), note(1, 1, 0, 'bbbb ')), line(note(100, 10, 0, 'cc '))], 10);
-    expect(words[2].offset).toBe(0);
+  it('keeps the words of a long rap by their notes, in two straight rows', () => {
+    const words = placed([rap(400)], 13); // 46 px a word, 26 px a note: one row would end up 4,000 px off
+    expect(Math.max(...words.map(w => Math.abs(w.offset)))).toBeLessThan(80);
+    expect(new Set(words.map(w => w.row)).size).toBe(2);
+    // (a word at either end may stand free, on its own bar)
+    expect(words.filter(w => !w.two).length).toBeLessThan(4);
+    expect(new Set(words.filter(w => w.two).map(w => w.tone))).toEqual(new Set([4]));
+    clear(words);
+  });
+
+  it('keeps a word split over notes in one row, with no hyphen where it goes on right behind', () => {
+    const words = placed([line(...Array.from({ length: 60 }, (_, i) => note(i, 1, 0, i % 3 === 2 ? 'ful ' : i % 3 ? 'ti' : 'beau')))], 14);
+    for (let i = 0; i < words.length; i += 3) {
+      expect(new Set(words.slice(i, i + 3).map(w => w.row)).size).toBe(1);
+      expect(words[i].label).toBe('beau');
+    }
+    clear(words);
+    expect(placed([line(note(0, 9, 0, 'beau'), note(9, 9, 0, 'ty'))], 10).map(w => w.label)).toEqual(['beau-', 'ty']);
+  });
+
+  it('leaves the words after a rap where their notes are', () => {
+    const words = placed([rap(40), line(note(200, 10, 7, 'cc '))], 13);
+    expect(words.at(-1)).toMatchObject({ offset: 0, row: 0, two: 0, tone: 7 });
   });
 
   it('gives a held note no place to keep', () => {
     const words = placed([line(note(0, 2, 0, 'so'), note(2, 8, 0, '~ '), note(10, 2, 0, 'long'))], 10);
-    expect(words.map(w => w.offset)).toEqual([0, 0, 0]);
+    expect(words.map(w => w.offset)).toEqual([0, 0]);
   });
 });
