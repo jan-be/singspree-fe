@@ -602,7 +602,8 @@
       "scroll": "Nuty przesuwają się obok znacznika, który stoi w miejscu.",
       "lyrics": "Nuty się przesuwają, a każde słowo jest zapisane na swojej nucie."
     },
-    "noteNames": "Nazwy nut",
+    "noteNamesOn": "Nazwy nut: włączone",
+    "noteNamesOff": "Nazwy nut: wyłączone",
     "noteNamesHint": "Pod każdą nutą wypisuje jej nazwę, na przykład A3. Gdy nie znamy oktawy, tylko A.",
     "speed": "Prędkość",
     "speedNormal": "Normalna",

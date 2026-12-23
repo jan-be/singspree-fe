@@ -598,7 +598,8 @@
       "scroll": "Las notas pasan por un marcador que no se mueve.",
       "lyrics": "Las notas se mueven y cada palabra va escrita sobre su nota."
     },
-    "noteNames": "Nombres de las notas",
+    "noteNamesOn": "Nombres de las notas: sí",
+    "noteNamesOff": "Nombres de las notas: no",
     "noteNamesHint": "Escribe el nombre de cada nota debajo de ella, por ejemplo A3. Si no conocemos la octava, solo A.",
     "speed": "Velocidad",
     "speedNormal": "Normal",

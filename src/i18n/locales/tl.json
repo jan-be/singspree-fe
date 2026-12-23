@@ -598,7 +598,8 @@
       "scroll": "Dumadaan ang mga nota sa marker na hindi gumagalaw.",
       "lyrics": "Gumagalaw ang mga nota, at nakasulat ang bawat salita sa nota nito."
     },
-    "noteNames": "Pangalan ng nota",
+    "noteNamesOn": "Pangalan ng nota: Naka-on",
+    "noteNamesOff": "Pangalan ng nota: Naka-off",
     "noteNamesHint": "Isinusulat ang pangalan ng bawat nota sa ilalim nito, gaya ng A3. Kung hindi namin alam ang octave, A lang.",
     "speed": "Bilis",
     "speedNormal": "Normal",

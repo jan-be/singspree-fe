@@ -598,7 +598,8 @@
       "scroll": "Notalar, yerinde duran bir imlecin önünden kayar.",
       "lyrics": "Notalar kayar ve her kelime kendi notasının üzerinde yazar."
     },
-    "noteNames": "Nota adları",
+    "noteNamesOn": "Nota adları: açık",
+    "noteNamesOff": "Nota adları: kapalı",
     "noteNamesHint": "Her notanın adını altına yazar, örneğin A3. Oktavı bilmediğimizde yalnızca A.",
     "speed": "Hız",
     "speedNormal": "Normal",

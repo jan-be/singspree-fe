@@ -596,7 +596,8 @@
       "scroll": "Các nốt trôi qua một vạch đứng yên.",
       "lyrics": "Các nốt trôi, và mỗi từ được viết ngay trên nốt của nó."
     },
-    "noteNames": "Tên nốt",
+    "noteNamesOn": "Tên nốt: bật",
+    "noteNamesOff": "Tên nốt: tắt",
     "noteNamesHint": "Ghi tên từng nốt bên dưới nốt đó, ví dụ A3. Khi không biết quãng tám thì chỉ ghi A.",
     "speed": "Tốc độ",
     "speedNormal": "Bình thường",

@@ -596,7 +596,8 @@
       "scroll": "音符從固定不動的游標前捲過。",
       "lyrics": "音符捲動，每個字都寫在它的音符上。"
     },
-    "noteNames": "音名",
+    "noteNamesOn": "音名：開",
+    "noteNamesOff": "音名：關",
     "noteNamesHint": "在每個音符下方標示音名，例如 A3。不知道八度時只顯示 A。",
     "speed": "播放速度",
     "speedNormal": "正常",

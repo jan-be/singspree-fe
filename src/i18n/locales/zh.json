@@ -596,7 +596,8 @@
       "scroll": "音符从固定不动的光标前滚过。",
       "lyrics": "音符滚动，每个字都写在它的音符上。"
     },
-    "noteNames": "音名",
+    "noteNamesOn": "音名：开",
+    "noteNamesOff": "音名：关",
     "noteNamesHint": "在每个音符下方标出音名，例如 A3。不知道八度时只显示 A。",
     "speed": "播放速度",
     "speedNormal": "正常",

@@ -602,7 +602,8 @@
       "scroll": "Die Noten laufen an einer Markierung vorbei, die stehen bleibt.",
       "lyrics": "Die Noten laufen durch, und jedes Wort steht auf seiner Note."
     },
-    "noteNames": "Notennamen",
+    "noteNamesOn": "Notennamen: An",
+    "noteNamesOff": "Notennamen: Aus",
     "noteNamesHint": "Schreibt unter jede Note ihren Namen, zum Beispiel A3. Wo wir die Oktave nicht kennen, nur A.",
     "speed": "Geschwindigkeit",
     "speedNormal": "Normal",

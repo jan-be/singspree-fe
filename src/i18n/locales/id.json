@@ -596,7 +596,8 @@
       "scroll": "Nada bergerak melewati penanda yang diam.",
       "lyrics": "Nada bergerak, dan setiap kata tertulis di nadanya."
     },
-    "noteNames": "Nama nada",
+    "noteNamesOn": "Nama nada: aktif",
+    "noteNamesOff": "Nama nada: mati",
     "noteNamesHint": "Menulis nama setiap nada di bawahnya, misalnya A3. Jika oktafnya tidak kami ketahui, hanya A.",
     "speed": "Kecepatan",
     "speedNormal": "Normal",

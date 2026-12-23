@@ -598,7 +598,8 @@
       "scroll": "Les notes défilent devant un repère qui ne bouge pas.",
       "lyrics": "Les notes défilent, et chaque mot est écrit sur sa note."
     },
-    "noteNames": "Noms des notes",
+    "noteNamesOn": "Noms des notes : activés",
+    "noteNamesOff": "Noms des notes : désactivés",
     "noteNamesHint": "Écrit le nom de chaque note en dessous, par exemple A3. Si nous ne connaissons pas l’octave, seulement A.",
     "speed": "Vitesse",
     "speedNormal": "Normale",

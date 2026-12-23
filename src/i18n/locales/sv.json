@@ -598,7 +598,8 @@
       "scroll": "Noterna rullar förbi en markör som står still.",
       "lyrics": "Noterna rullar, och varje ord står på sin not."
     },
-    "noteNames": "Notnamn",
+    "noteNamesOn": "Notnamn: på",
+    "noteNamesOff": "Notnamn: av",
     "noteNamesHint": "Skriver varje nots namn under den, till exempel A3. Där vi inte vet oktaven står det bara A.",
     "speed": "Hastighet",
     "speedNormal": "Normal",

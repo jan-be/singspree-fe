@@ -598,7 +598,8 @@
       "scroll": "De noten schuiven langs een markering die stilstaat.",
       "lyrics": "De noten schuiven door, en elk woord staat op zijn noot."
     },
-    "noteNames": "Nootnamen",
+    "noteNamesOn": "Nootnamen: aan",
+    "noteNamesOff": "Nootnamen: uit",
     "noteNamesHint": "Schrijft onder elke noot de naam, bijvoorbeeld A3. Waar we het octaaf niet kennen, alleen A.",
     "speed": "Snelheid",
     "speedNormal": "Normaal",

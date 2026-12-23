@@ -598,7 +598,8 @@
       "scroll": "Le note scorrono davanti a un cursore fermo.",
       "lyrics": "Le note scorrono e ogni parola è scritta sulla sua nota."
     },
-    "noteNames": "Nomi delle note",
+    "noteNamesOn": "Nomi delle note: sì",
+    "noteNamesOff": "Nomi delle note: no",
     "noteNamesHint": "Scrive il nome di ogni nota sotto di essa, per esempio A3. Se non conosciamo l’ottava, solo A.",
     "speed": "Velocità",
     "speedNormal": "Normale",

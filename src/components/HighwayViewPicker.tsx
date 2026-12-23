@@ -21,9 +21,6 @@ import { storeNoteNames, useNoteNames } from "../logic/noteNames";
  * picture a third of that width says nothing. Here each is a strip as wide as
  * the panel, the shape of the highway itself.
  *
- * Below them a switch for the notes' names (noteNames.ts), which any of the
- * three can carry.
- *
  * The pictures are small canvases drawn from here, 30 times a second while
  * the panel is open (and one still frame for whoever asked for less motion).
  */
@@ -175,11 +172,34 @@ export const HighwayViewRow = ({ onOpen }: { onOpen: () => void }) => {
   );
 };
 
+/** The settings menu's switch for the notes' names (noteNames.ts), which any of the three ways can carry: on this screen, off unless asked for */
+export const NoteNamesRow = () => {
+  const { t } = useTranslation();
+  const on = useNoteNames();
+  return (
+    <button
+      type="button"
+      onClick={() => storeNoteNames(!on)}
+      title={t("bottom.noteNamesHint")}
+      role="menuitemcheckbox"
+      aria-checked={on}
+      data-note-names={on ? "on" : "off"}
+      className={`menu-item ${on ? "text-neon-green hover:text-neon-green" : ""}`}
+    >
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        {/* a note's bar, its name under it */}
+        <line x1="4" y1="4" x2="20" y2="4" strokeWidth="3" />
+        <path d="M7 21l5-12 5 12M9 17h6" />
+      </svg>
+      {t(on ? "bottom.noteNamesOn" : "bottom.noteNamesOff")}
+    </button>
+  );
+};
+
 /** The panel: the three ways, each with its moving picture. `onBack` (in the menu) leads back to the menu. */
 const HighwayViewPicker = ({ onBack }: { onBack?: () => void }) => {
   const { t } = useTranslation();
   const view = useHighwayView();
-  const names = useNoteNames();
   const id = useId();
   const canvases = useRef<Partial<Record<HighwayView, HTMLCanvasElement | null>>>({});
 
@@ -255,22 +275,6 @@ const HighwayViewPicker = ({ onBack }: { onBack?: () => void }) => {
       </div>
       {/* (not on a short screen, a phone on its side: the three pictures are all it has room for) */}
       <p className="short:hidden mt-1.5 px-1.5 pb-0.5 text-xs text-white/45 leading-snug">{t(`bottom.highwayHint.${view}`)}</p>
-      <div className="mt-1.5 border-t border-white/10 px-1.5 pt-2 pb-1">
-        <div className="flex items-center justify-between gap-3 text-sm text-white/85">
-          <span id={`${id}-names`}>{t("bottom.noteNames")}</span>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={names}
-            aria-labelledby={`${id}-names`}
-            aria-describedby={`${id}-names-hint`}
-            onClick={() => storeNoteNames(!names)}
-            data-note-names={names ? "on" : "off"}
-            className="switch"
-          />
-        </div>
-        <p id={`${id}-names-hint`} className="short:hidden mt-1 text-xs text-white/45 leading-snug">{t("bottom.noteNamesHint")}</p>
-      </div>
     </div>
   );
 };

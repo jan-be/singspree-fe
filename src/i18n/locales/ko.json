@@ -596,7 +596,8 @@
       "scroll": "음표가 멈춰 있는 커서를 지나 흘러갑니다.",
       "lyrics": "음표가 흘러가고, 가사가 각 음표 위에 표시됩니다."
     },
-    "noteNames": "음이름",
+    "noteNamesOn": "음이름: 켜짐",
+    "noteNamesOff": "음이름: 꺼짐",
     "noteNamesHint": "각 음표 아래에 A3 같은 음이름을 표시해요. 옥타브를 모르는 곡은 A만 표시돼요.",
     "speed": "재생 속도",
     "speedNormal": "보통",

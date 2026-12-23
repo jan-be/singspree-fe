@@ -6,7 +6,7 @@ import { useAuth } from "../logic/AuthContext";
 import VolumeControl, { type VolumeControlProps } from "./VolumeControl";
 import MicPanel, { type MicPanelProps } from "./MicPanel";
 import CameraButton, { type CameraButtonProps } from "./CameraButton";
-import HighwayViewPicker, { HighwayViewRow } from "./HighwayViewPicker";
+import HighwayViewPicker, { HighwayViewRow, NoteNamesRow } from "./HighwayViewPicker";
 import { LockIcon, PopOutIcon } from "./Icons";
 import QueueChartBadge from "./QueueChartBadge";
 import QueueUpNext from "./QueueUpNext";
@@ -354,6 +354,7 @@ const PartyBar = ({ partyId, songId, gapData, onGoToMenu, onEndParty, onLeavePar
                   </>
                 )}
                 <HighwayViewRow onOpen={() => setMenuViews(menuPopRef.current?.offsetWidth ?? 240)} />
+                <NoteNamesRow />
                 {onToggleAutoSkip && (
                   <button
                     onClick={onToggleAutoSkip}
