@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { startEmailCode, verifyEmailCode } from './authApi';
+import { ApiError, friendRequestErrorKey, startEmailCode, verifyEmailCode } from './authApi';
 
 describe('a sign-in code and what this browser sang as a guest', () => {
   const store = new Map<string, string>();
@@ -54,5 +54,21 @@ describe('a sign-in code and what this browser sang as a guest', () => {
     await startEmailCode('anna@example.com', 'en');
     await verifyEmailCode('anna@example.com', '123456');
     expect(verifyBodies[0].guestId).toBeTruthy();
+  });
+});
+
+describe('friendRequestErrorKey', () => {
+  const key = (code: string) => friendRequestErrorKey(new ApiError(code, 'English', 400));
+  it('says that you blocked them yourself', () => {
+    expect(key('blocked')).toBe('block.done');
+  });
+  it('reads neutrally for any other refusal: they may have blocked you', () => {
+    expect(key('not_sent')).toBe('friends.notSent');
+    expect(key('unknown_user')).toBe('friends.notSent');
+  });
+  it('says what has nothing to do with the other person', () => {
+    expect(key('rate_limited')).toBe('auth.errors.rate_limited');
+    expect(key('network')).toBe('auth.errors.network');
+    expect(friendRequestErrorKey(new TypeError('x'))).toBe('auth.errors.network');
   });
 });

@@ -43,6 +43,21 @@ export function faderAt(y: number, top: number, bottom: number): number {
   return Math.round(Math.min(1, Math.max(0, (bottom - y) / (bottom - top))) * 100);
 }
 
+/**
+ * What "unmute" brings back for a channel at `value` (`usual` when it starts at 0): the last level it stood at. The
+ * ones a held fader passes on its way do not count, only where it is let go.
+ */
+export function unmuteLevel(value: number, usual: number) {
+  let last = value > 0 ? value : usual, held = false;
+  const at = (level: number) => { if (level > 0 && !held) last = level; };
+  return {
+    at,
+    hold() { held = true; },
+    letGo(level: number) { held = false; at(level); },
+    get level() { return last; },
+  };
+}
+
 /** Where a key takes a fader that stands at `value`; null for a key that is not the fader's */
 export function faderKey(key: string, value: number): number | null {
   const to = key === 'ArrowUp' || key === 'ArrowRight' ? value + 5

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { firstPlayable, handlePartyMessage, isPendingEntry, _partyChartState, type ChartQueueEntry } from './partyChartJobs';
+import { firstPlayable, handlePartyMessage, isPendingEntry, pickBesideQueue, _partyChartState, type ChartQueueEntry } from './partyChartJobs';
 
 const pendingEntry = (id: number, extra = {}): ChartQueueEntry => ({ songId: null, title: `Video ${id}`, artist: '', videoId: `vid${id}`, addedBy: 'Ann',
   job: { id, status: 'generating', progress: { stage: 'separate', fraction: 0.3, eta: 90 }, at: 10 }, ...extra });
@@ -12,6 +12,15 @@ describe('the queue with songs being charted', () => {
     expect(firstPlayable([])).toBe(null);
     expect(isPendingEntry(pendingEntry(1))).toBe(true);
     expect(isPendingEntry(song('a'))).toBe(false);
+  });
+
+  it('the song announced at the end counts beside the queue only while the queue does not have it', () => {
+    const pick = { songId: 's', artist: 'A', title: 'S' };
+    expect(pickBesideQueue(pick, [])).toBe(pick); // a similar one, or the queue lost it before the end was told
+    expect(pickBesideQueue(pick, [pendingEntry(1)])).toBe(pick);
+    expect(pickBesideQueue(pick, [pendingEntry(1), song('s')])).toBe(null); // removed there later, nothing comes next
+    expect(pickBesideQueue(null, [])).toBe(null);
+    expect(pickBesideQueue(undefined, [])).toBe(null);
   });
 
   it('follows the party: entries, fresher pushes, refusals, and a word when one is ready', () => {

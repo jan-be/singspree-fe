@@ -95,7 +95,8 @@ const AdminConsole = ({ myId, tab }: { myId: number; tab: Tab }) => {
   const [overview, setOverview] = useState<AdminOverview | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
-  const [err, setErr] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null); // of a button or a tab
+  const [pollErr, setPollErr] = useState<string | null>(null); // of the overview's reading, until the next good one
   const [updatedAt, setUpdatedAt] = useState<number | null>(null);
 
   const fail = useCallback((e: unknown) => setErr(errorMessage(t, e)), [t]);
@@ -104,8 +105,9 @@ const AdminConsole = ({ myId, tab }: { myId: number; tab: Tab }) => {
     try {
       setOverview(await getAdminOverview());
       setUpdatedAt(Date.now());
-    } catch (e) { fail(e); }
-  }, [fail]);
+      setPollErr(null);
+    } catch (e) { setPollErr(errorMessage(t, e)); }
+  }, [t]);
 
   useEffect(() => {
     loadOverview();
@@ -143,7 +145,7 @@ const AdminConsole = ({ myId, tab }: { myId: number; tab: Tab }) => {
       <TabBar current={tab} counts={counts} />
 
       {msg && <Notice className="mt-5">{msg}</Notice>}
-      {err && <Notice tone="error" className="mt-5">{err}</Notice>}
+      {(err ?? pollErr) && <Notice tone="error" className="mt-5">{err ?? pollErr}</Notice>}
 
       {/* (a tab's first section sits under the tabs, not a section's distance away) */}
       <div className="mt-8 [&>:first-child]:mt-0">

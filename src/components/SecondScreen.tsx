@@ -41,7 +41,7 @@ export interface SongControls {
   keyState: KeyState;
 }
 
-export interface SecondScreenProps extends Pick<QueuePanelProps, "canManage" | "currentUserName" | "onAdd" | "onAddJob" | "onRemove" | "onReorder" | "onAssign" | "hosts" | "onSkip" | "played"> {
+export interface SecondScreenProps extends Pick<QueuePanelProps, "canManage" | "currentUserName" | "onAdd" | "onAddJob" | "onRemove" | "onReorder" | "onAssign" | "hosts" | "onSkip" | "currentSongId" | "played"> {
   queue: QueueEntry[];
   partyId?: string;
   song: SecondScreenSong | null;
@@ -174,7 +174,7 @@ type Tab = 'queue' | 'mixer' | 'stage' | 'party';
  */
 const SecondScreen = ({
   partyId, song, controls, lyrics, scores, playerColors, playerAvatars, members,
-  queue, canManage, currentUserName, onAdd, onAddJob, onRemove, onReorder, onAssign, hosts, onSkip,
+  queue, canManage, currentUserName, onAdd, onAddJob, onRemove, onReorder, onAssign, hosts, onSkip, currentSongId,
   suggestFrom, played, onDock, extraAction, mixer, sounds, message, party,
 }: SecondScreenProps) => {
   const { t, i18n } = useTranslation();
@@ -264,6 +264,7 @@ const SecondScreen = ({
               onAssign={onAssign}
               hosts={hosts}
               onSkip={onSkip}
+              currentSongId={currentSongId}
               suggestFrom={suggestFrom}
               played={played}
               headerAction={(onDock || extraAction) && (

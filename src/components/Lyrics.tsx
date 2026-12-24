@@ -643,7 +643,7 @@ export const LyricsBand = ({ fixedRows, duet, translated, resizeLabel, children 
   const [rows, setRows] = useState(loadLyricRows);
   const rowsRef = useRef(rows);
   const bandRef = useRef<HTMLDivElement>(null);
-  const dragRef = useRef<{ bottom: number; grab: number; chrome: number; row: number } | null>(null);
+  const dragRef = useRef<{ bottom: number; grab: number; chrome: number; row: number; at: number; from: number | null } | null>(null);
 
   // The band now: a line's height, what of the band is no line, and the lines
   // it has room for, with the room the page's controls give it when they go
@@ -679,22 +679,26 @@ export const LyricsBand = ({ fixedRows, duet, translated, resizeLabel, children 
     e.currentTarget.setPointerCapture?.(e.pointerId);
     e.currentTarget.dataset.dragging = '';
     const box = m.band.getBoundingClientRect();
-    // (the band grows upwards: its lower edge stays where it is)
-    dragRef.current = { bottom: box.bottom, grab: e.clientY - box.top, chrome: m.chrome, row: m.row };
+    // (the band grows upwards: its lower edge stays where it is. `at`: the lines it is at, by its height: fewer than
+    // `from`, those asked for, where the stage has no room for them)
+    dragRef.current = { bottom: box.bottom, grab: e.clientY - box.top, chrome: m.chrome, row: m.row, at: clampLyricRows((box.height - m.chrome) / m.row), from: rowsRef.current };
   };
   const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     const d = dragRef.current;
     if (!d) return;
     const next = clampLyricRows((d.bottom - (e.clientY - d.grab) - d.chrome) / d.row);
-    if (next !== rowsRef.current) show(next);
+    if (next === d.at) return;
+    d.at = next;
+    show(next);
   };
   const onPointerEnd = (e: React.PointerEvent<HTMLDivElement>) => {
     delete e.currentTarget.dataset.dragging;
-    if (!dragRef.current) return;
+    const from = dragRef.current?.from;
+    if (from === undefined) return;
     dragRef.current = null;
     const asked = rowsRef.current;
     // (dragged past what the stage has room for: what is seen counts. Not dragged at all: nothing is picked)
-    if (asked !== null) keep(Math.min(asked, measure()?.fit ?? asked));
+    if (asked !== null && asked !== from) keep(Math.min(asked, measure()?.fit ?? asked));
   };
   const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;

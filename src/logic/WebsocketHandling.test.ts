@@ -1,5 +1,5 @@
 import { assert, describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { BIN_PLAYER_NOTE, BIN_NOTES_BATCH, sendPlayerNote, sendPartyJoin, sendQueueReorder, sendVideoTime, parseBinaryBatch, parseStanding, reconnectDelay, keepSocket,
+import { BIN_PLAYER_NOTE, BIN_NOTES_BATCH, sendPlayerNote, sendPartyJoin, sendQueueReorder, sendQueueRemove, sendSongGap, sendVideoTime, parseBinaryBatch, parseStanding, reconnectDelay, keepSocket,
   sendSongAdvance, sendSongSkip, sendSongAgain, sendPlaybackControl, sendCohost, sendPartySettings, MOVED_CLOSE_CODE, type KeptWebSocket, type ObjSocket } from './WebsocketHandling';
 import { getGuestId } from './sessionId';
 
@@ -304,6 +304,23 @@ describe('sendQueueReorder', () => {
     const sent: Sent[] = [];
     sendQueueReorder({ sendObj: (obj: Sent) => sent.push(obj) }, { from: 2, to: 0 });
     expect(sent).toEqual([{ type: 'queue:reorder', data: { fromIndex: 2, toIndex: 0 } }]);
+  });
+
+  it('a move, a removal and a timing change say which song they mean', () => {
+    const sent: Sent[] = [];
+    const ws = { sendObj: (obj: Sent) => sent.push(obj) };
+    sendQueueReorder(ws, { from: 2, to: 0, songId: 'abc' });
+    sendQueueRemove(ws, { index: 1, songId: 'abc', jobId: 7 });
+    sendQueueRemove(ws, { index: 1, songId: null, jobId: 7 }); // still being charted
+    sendQueueRemove(ws, { index: 1 });
+    sendSongGap(ws, { gap: 120, songId: 'abc' });
+    expect(sent).toEqual([
+      { type: 'queue:reorder', data: { fromIndex: 2, toIndex: 0, songId: 'abc' } },
+      { type: 'queue:remove', data: { index: 1, songId: 'abc' } },
+      { type: 'queue:remove', data: { index: 1, jobId: 7 } },
+      { type: 'queue:remove', data: { index: 1 } },
+      { type: 'song:gap', data: { gap: 120, songId: 'abc' } },
+    ]);
   });
 });
 

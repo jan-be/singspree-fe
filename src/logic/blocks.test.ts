@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const api = vi.hoisted(() => ({
   getBlocks: vi.fn(async () => [] as { username: string; avatar: string | null }[]),
@@ -123,5 +123,48 @@ describe('blockKey', () => {
   it('compares names as the server does', () => {
     expect(blockKey('BoB')).toBe(blockKey('bob'));
     expect(blockKey('Bob')).not.toBe(blockKey('Bobby'));
+  });
+});
+
+describe('an account\'s list that is slow or fails', () => {
+  afterEach(() => { vi.useRealTimers(); });
+
+  it('keeps what was blocked and unblocked while it was on its way', async () => {
+    let arrive: (list: { username: string; avatar: string | null }[]) => void = () => {};
+    api.getBlocks.mockReturnValue(new Promise(resolve => { arrive = resolve; }));
+    readBlocks('4');
+    await blockPerson(bob);
+    await blockPerson({ username: 'Dee', avatar: null });
+    await unblockPerson('cat');
+    arrive([cat, { username: 'BOB', avatar: null }, { username: 'Eve', avatar: null }]);
+    await settled();
+    expect(names()).toEqual(['Dee', 'Bob', 'Eve']);
+  });
+
+  it('is asked for again, a few times at most', async () => {
+    vi.useFakeTimers();
+    api.getBlocks.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce([bob]);
+    readBlocks('4');
+    await vi.advanceTimersByTimeAsync(4_000);
+    expect(names()).toEqual([]);
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(names()).toEqual(['Bob']);
+
+    api.getBlocks.mockClear();
+    api.getBlocks.mockRejectedValue(new Error('offline'));
+    readBlocks('5');
+    await vi.advanceTimersByTimeAsync(3_600_000);
+    expect(api.getBlocks).toHaveBeenCalledTimes(4);
+  });
+
+  it('is not asked for again once someone else is here', async () => {
+    vi.useFakeTimers();
+    api.getBlocks.mockClear();
+    api.getBlocks.mockRejectedValue(new Error('offline'));
+    readBlocks('4');
+    await vi.advanceTimersByTimeAsync(100);
+    readBlocks(null);
+    await vi.advanceTimersByTimeAsync(3_600_000);
+    expect(api.getBlocks).toHaveBeenCalledTimes(1);
   });
 });

@@ -3,7 +3,7 @@ import { createExtraSinger, deviceKey, freeDevices, loadExtraMics, nameProblem, 
 import type { ExtraSingerState, SingerSocketOptions } from './extraSingers';
 import { readTextFile } from './LyricsParser';
 import { createMicStats } from './MicrophoneInput';
-import type { PitchCallback, ProcessedPitch } from './MicrophoneInput';
+import type { MicLoss, PitchCallback, ProcessedPitch } from './MicrophoneInput';
 import type { ClientMessage } from './WebsocketHandling';
 
 /** A sent binary note (sendPlayerNote sends its ArrayBuffer) */
@@ -215,6 +215,108 @@ describe('an extra microphone as a singer', () => {
     const broken = setup({ fail: Object.assign(new Error('no'), { name: 'NotAllowedError' }) });
     await broken.singer.openMic();
     expect(broken.states.at(-1)).toMatchObject({ phase: 'off', error: 'denied' });
+  });
+
+  describe('its microphone goes away mid-song', () => {
+    type InitOptions = { deviceId?: string, onLost?: (why: MicLoss) => void };
+    const lossSetup = ({ defaultFree = false }: { defaultFree?: boolean } = {}) => {
+      let playing = true;
+      let plugged = true;
+      const opened: { options: InitOptions, mic: ReturnType<typeof fakeMic> & { track: MediaStreamTrack } }[] = [];
+      const initMic = vi.fn(async (options: InitOptions) => {
+        if (options.deviceId && !plugged) throw Object.assign(new Error('gone'), { name: 'OverconstrainedError' });
+        const mic = { ...fakeMic(), track: { label: options.deviceId ?? 'built-in' } as MediaStreamTrack };
+        opened.push({ options, mic });
+        return mic;
+      });
+      const onLoss = vi.fn();
+      const onTrack = vi.fn();
+      const singer = createExtraSinger({
+        slot: { name: 'Mic 2', deviceId: 'usb', color: 1, guestId: 'g', difficulty: 'easy' }, partyId: 'ABCD', songTime: () => 1,
+        isSongPlaying: () => playing, defaultFree: async () => defaultFree, onLoss, voice: { onTrack }, initMic,
+        keep: ({ onOpen }) => { onOpen(fakeSocket(), { reconnect: false }); return { close() {} }; },
+      });
+      singer.setVoice(true);
+      return {
+        singer, initMic, opened, onLoss, onTrack,
+        lose: (why: MicLoss = 'device') => opened.at(-1)?.options.onLost?.(why),
+        plug: (on: boolean) => { plugged = on; }, play: (on: boolean) => { playing = on; singer.setActive(on); },
+      };
+    };
+    const settle = () => new Promise(resolve => setTimeout(resolve));
+
+    test('only interrupted: the same one again, without a word, its voice too', async () => {
+      const s = lossSetup();
+      await s.singer.openMic();
+      s.lose();
+      expect(s.opened[0].mic.stopMicInput).toHaveBeenCalledTimes(1);
+      expect(s.onTrack).toHaveBeenLastCalledWith(null);
+      await settle();
+      expect(s.singer.state).toMatchObject({ phase: 'on', error: null });
+      expect(s.onTrack).toHaveBeenLastCalledWith(s.opened[1].mic.track);
+      expect(s.onLoss).not.toHaveBeenCalled();
+    });
+
+    test('unplugged: off and told once, not a copy of a microphone in use; back when the song goes on with it plugged in', async () => {
+      const s = lossSetup();
+      await s.singer.openMic();
+      s.plug(false);
+      s.lose();
+      await settle();
+      expect(s.singer.state).toMatchObject({ phase: 'off', error: 'noDevice' });
+      s.play(false);
+      s.play(true);
+      await settle();
+      expect(s.onLoss.mock.calls).toEqual([['off']]);
+      s.plug(true);
+      s.play(true);
+      await settle();
+      expect(s.singer.state).toMatchObject({ phase: 'on', error: null });
+      expect(s.onLoss).toHaveBeenCalledTimes(1);
+    });
+
+    test('unplugged with the default microphone free: that one, and told', async () => {
+      const s = lossSetup({ defaultFree: true });
+      await s.singer.openMic();
+      s.plug(false);
+      s.lose();
+      await settle();
+      expect(s.singer.state.phase).toBe('on');
+      expect(s.opened.at(-1)?.options.deviceId).toBeUndefined();
+      expect(s.onLoss.mock.calls).toEqual([['default']]);
+    });
+
+    test('nothing opens while no song plays, nor once it was closed', async () => {
+      const s = lossSetup();
+      await s.singer.openMic();
+      s.play(false);
+      s.lose();
+      await settle();
+      expect(s.initMic).toHaveBeenCalledTimes(1);
+      s.singer.closeMic();
+      s.play(true);
+      await settle();
+      expect(s.initMic).toHaveBeenCalledTimes(1);
+    });
+
+    test('coming and going: three times a minute, then off', async () => {
+      const s = lossSetup();
+      await s.singer.openMic();
+      for (let i = 0; i < 6; i++) { s.lose(); await settle(); }
+      expect(s.opened).toHaveLength(4);
+      expect(s.singer.state).toMatchObject({ phase: 'off', error: 'noDevice' });
+      expect(s.onLoss.mock.calls).toEqual([['off']]);
+    });
+
+    test('no pitch detector any more: off and told', async () => {
+      const s = lossSetup();
+      await s.singer.openMic();
+      s.lose('pitch');
+      await settle();
+      expect(s.opened).toHaveLength(1);
+      expect(s.singer.state).toMatchObject({ phase: 'off', error: 'failed' });
+      expect(s.onLoss.mock.calls).toEqual([['pitch']]);
+    });
   });
 
   test('talking near it, not singing along the chart, goes out without its pitch (singingGate.js)', async () => {

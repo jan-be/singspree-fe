@@ -38,6 +38,19 @@ export interface QueueAddSongProps {
   canPlace?: boolean;
 }
 
+/** Why the queue did not take a song (party:queue_refused), for a few seconds */
+export const QueueRefused = ({ className = '' }: { className?: string }) => {
+  const { t } = useTranslation();
+  const maxPending = usePartyChartState(s => s.maxPending);
+  const refused = usePartyChartState(s => s.notice);
+  useEffect(() => {
+    if (!refused) return undefined;
+    const id = setTimeout(clearPartyNotice, 6000);
+    return () => clearTimeout(id);
+  }, [refused]);
+  return refused && <p role="status" className={`px-1 text-xs text-[#ff8a97] ${className}`}>{t(`queue.refused.${refused.reason}`, { count: maxPending, defaultValue: t('queue.refused.unknown') })}</p>;
+};
+
 /**
  * The queue's "add a song" (SongPicker): with nothing typed, songs that fit
  * the party, new ones after each add; typed, the entry page's search. The
@@ -50,14 +63,9 @@ const QueueAddSong = ({ onAdd, onAddJob, pendingCount = 0, queuedIds, suggestFro
   const { t } = useTranslation();
   const maxPending = usePartyChartState(s => s.maxPending);
   const refused = usePartyChartState(s => s.notice);
-  useEffect(() => {
-    if (!refused) return undefined;
-    const id = setTimeout(clearPartyNotice, 6000);
-    return () => clearTimeout(id);
-  }, [refused]);
   const atLimit = maxPending > 0 && pendingCount >= maxPending;
   const queued = useMemo(() => new Set(queuedIds), [queuedIds]);
-  const notice = refused && <p role="status" className="px-1 text-xs text-[#ff8a97]">{t(`queue.refused.${refused.reason}`, { count: maxPending, defaultValue: t('queue.refused.unknown') })}</p>;
+  const notice = refused && <QueueRefused />;
 
   const found = (source: PickSource) => (source === 'suggestion'
     ? { source: 'queue-similar', searchId: undefined }

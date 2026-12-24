@@ -76,6 +76,12 @@ function update(change: Partial<PartyChartState>) {
 export const isPendingEntry = (entry: ChartQueueEntry): entry is PendingEntry => Boolean(entry.job) && !entry.songId;
 /** the entry the queue plays next: pending ones are passed over (they keep their place) */
 export const firstPlayable = <E extends ChartQueueEntry>(queue: E[]): E | null => queue.find(e => e.songId) ?? null;
+/**
+ * The song the server plays next without the queue (party:song_ended nextSong): null while the queue has it, as it
+ * is not next any more once it is removed there.
+ */
+export const pickBesideQueue = <S extends { songId: string }>(nextSong: S | null | undefined, queue: ChartQueueEntry[]): S | null =>
+  (nextSong && !queue.some(e => e.songId === nextSong.songId) ? nextSong : null);
 
 const stamp = (job: ChartJob): ChartJob => ({ ...job, receivedAt: Date.now() });
 

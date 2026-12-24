@@ -95,6 +95,8 @@ const START_ERROR_KEYS: Partial<Record<string, string>> = {
   limit_user: 'limitUser', limit_daily: 'limitDaily', unavailable: 'unavailable', unauthorized: 'signIn',
   held: 'held', not_music: 'notMusic', too_long: 'too_long', too_short: 'tooShort', live: 'live', unavailable_video: 'videoGone',
   karaoke: 'karaoke',
+  // (forbidden: the switch went back to admins only since this page asked; download: YouTube did not hand it over just now)
+  forbidden: 'unavailable', rate_limited: 'tooMany', download: 'notRead', bad_video: 'badVideo',
 };
 
 export const startErrorKey = (e: unknown): string => (e instanceof ApiError && START_ERROR_KEYS[e.code]) || 'failed';

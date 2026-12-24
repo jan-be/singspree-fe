@@ -7,7 +7,7 @@ import { isPendingEntry, usePartyJob, type AddJobToParty, type ChartQueueEntry, 
 import type { SongNamesSource } from "../logic/lyricsScripts";
 import type { AvatarPaths } from "../logic/avatar";
 import type { HistorySong } from "../logic/partyHistory";
-import QueueAddSong, { type AddToQueue } from "./QueueAddSong";
+import QueueAddSong, { QueueRefused, type AddToQueue } from "./QueueAddSong";
 import ChartJobProgress from "./ChartJobProgress";
 import { InListMark } from "./SongPicker";
 import SongThumb from "./SongThumb";
@@ -30,8 +30,9 @@ export interface QueuePanelProps {
   playerAvatars?: AvatarPaths;
   members?: string[];
   partyId?: string;
-  onRemove?: (index: number) => void;
-  onReorder?: (fromIndex: number, toIndex: number) => void;
+  onRemove?: (index: number, entry: QueueEntry) => void;
+  /** entry: the one moved, as it was when the drag began (the queue may have moved on since) */
+  onReorder?: (fromIndex: number, toIndex: number, entry: QueueEntry) => void;
   /** an entry becomes `username`'s song (their name goes on it), or with '' nobody's: the name comes off */
   onAssign?: (index: number, entry: QueueEntry, username: string) => void;
   /** the host and the co-hosts: anyone may take a song one of them added */
@@ -39,6 +40,8 @@ export interface QueuePanelProps {
   onAdd?: AddToQueue;
   onAddJob?: AddJobToParty;
   onSkip?: () => void;
+  /** the song that is on: a skip asked for one song is not confirmed on the next */
+  currentSongId?: string;
   headerAction?: React.ReactNode;
   /** the party so far, most telling first: what the suggestions under the queue fit (QueueAddSong) */
   suggestFrom?: string[];
@@ -172,11 +175,11 @@ const NO_NAMES: readonly string[] = [];
  * members: who is in the party (usernames), shown as avatars under the title; playerAvatars: their pictures;
  * partyId: goes along when someone reports a picture from there.
  */
-const QueuePanel = ({ queue = [], canManage, currentUserName, playerColors, playerAvatars, members, partyId, onRemove, onReorder, onAssign, hosts = NO_NAMES, onAdd, onAddJob, onSkip, headerAction, suggestFrom, suggestions = true, played = [], box }: QueuePanelProps) => {
+const QueuePanel = ({ queue = [], canManage, currentUserName, playerColors, playerAvatars, members, partyId, onRemove, onReorder, onAssign, hosts = NO_NAMES, onAdd, onAddJob, onSkip, currentSongId, headerAction, suggestFrom, suggestions = true, played = [], box }: QueuePanelProps) => {
   const { t } = useTranslation();
   const namesOf = useSongNames();
   // A skip affects everyone in the party, so a stray tap should not do it
-  const skip = useSecondClick();
+  const skip = useSecondClick(undefined, currentSongId);
 
   // A song dragged in from the search or the songs that fit (logic/songDrag.ts) lands where it is let go, for
   // those who order the queue; the row it became lights up for a moment
@@ -196,7 +199,9 @@ const QueuePanel = ({ queue = [], canManage, currentUserName, playerColors, play
   };
 
   // Reordering by drag (host and co-hosts)
-  const { dragOverClass, itemProps, zoneProps, zoneOver } = useDragReorder(queue.length, onReorder, { onInsert: placing ? insert : undefined });
+  const movingRef = useRef<QueueEntry | null>(null); // the row a drag or swipe took hold of
+  const moveEntry = (from: number, to: number) => { if (movingRef.current) onReorder?.(from, to, movingRef.current); };
+  const { dragOverClass, itemProps, zoneProps, zoneOver } = useDragReorder(queue.length, moveEntry, { onInsert: placing ? insert : undefined });
 
   // "Find in queue" (a boxed queue): the songs that match stay, each with its place and a button that shows it
   // among the others again. (Rows are hidden, not left out: every row keeps its real place for the drags)
@@ -268,6 +273,8 @@ const QueuePanel = ({ queue = [], canManage, currentUserName, playerColors, play
                   dragOverClass(index)
                 } ${isNext ? 'bg-white/[0.05]' : ''} ${pending && !failed ? 'bg-neon-purple/[0.08]' : ''} ${flash === index ? 'bg-[#ff5cd6]/20' : ''}`}
                 {...itemProps(index, canManage)}
+                onDragStartCapture={() => { movingRef.current = item; }}
+                onTouchStartCapture={() => { movingRef.current = item; }}
               >
                 {isNext && <span aria-hidden="true" className="absolute left-0 inset-y-2 w-[3px] rounded-r-full bg-neon-green/80" />}
                 {/* Position, or the drag handle for the host: with the arrows straight to the top (plays next)
@@ -276,7 +283,7 @@ const QueuePanel = ({ queue = [], canManage, currentUserName, playerColors, play
                   <div className="flex flex-col items-center flex-shrink-0 -my-1.5 -ml-1.5">
                     <button
                       type="button"
-                      onClick={() => onReorder?.(index, 0)}
+                      onClick={() => onReorder?.(index, 0, item)}
                       disabled={index === 0}
                       className="btn-icon w-7 h-6 text-white/40 hover:text-white disabled:invisible"
                       title={t('queue.moveTop')}
@@ -287,7 +294,7 @@ const QueuePanel = ({ queue = [], canManage, currentUserName, playerColors, play
                     <DragHandle enabled position={index + 1} />
                     <button
                       type="button"
-                      onClick={() => onReorder?.(index, queue.length - 1)}
+                      onClick={() => onReorder?.(index, queue.length - 1, item)}
                       disabled={index === queue.length - 1}
                       className="btn-icon w-7 h-6 text-white/40 hover:text-white disabled:invisible"
                       title={t('queue.moveBottom')}
@@ -368,7 +375,7 @@ const QueuePanel = ({ queue = [], canManage, currentUserName, playerColors, play
                 )}
                 {canRemove && (
                   <button
-                    onClick={() => onRemove?.(index)}
+                    onClick={() => onRemove?.(index, item)}
                     className="btn-icon w-8 h-8 -mr-1 text-white/45 hover:text-red-300 text-xs"
                     title={t('queue.remove')}
                     aria-label={`${t('queue.remove')}: ${names.title}`}
@@ -439,6 +446,9 @@ const QueuePanel = ({ queue = [], canManage, currentUserName, playerColors, play
       ) : (
         <div ref={el => { listRef.current = el; scrollRef.current = el; }}>{items}</div>
       )}
+
+      {/* (docked, "add a song" is in the top bar, and says it only while its list is open) */}
+      {box && <div className="px-2.5 flex-shrink-0 empty:hidden"><QueueRefused className="py-2" /></div>}
 
       {/* (a search under way keeps its box when the queue gets short: without it the songs it hides would stay hidden) */}
       {box ? (queue.length >= FIND_MIN || held !== null) && (

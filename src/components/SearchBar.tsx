@@ -100,6 +100,7 @@ const SearchBar = forwardRef<SearchBarHandle, SearchBarProps>(({
   const tracked = jobId ? entries.find(e => e.id === jobId) : null;
   const inputRef = useRef<HTMLInputElement>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const askRef = useRef(0); // counts what the box was asked: a chart started for an earlier one shows nothing here
   const timerRef = useRef<number | null>(null);
   const lastPushedRef = useRef(value);
   const [listenState, setListenState] = useState<ListenState | null>(null); // ListenPanel's state
@@ -121,6 +122,7 @@ const SearchBar = forwardRef<SearchBarHandle, SearchBarProps>(({
 
   /** What was typed or pasted last is no longer looked for */
   const cancelPending = () => {
+    askRef.current++;
     clearTimeout(timerRef.current); // (null clears nothing: types/browser.d.ts)
     abortRef.current?.abort();
   };
@@ -144,6 +146,7 @@ const SearchBar = forwardRef<SearchBarHandle, SearchBarProps>(({
     setOffer(null);
     setOfferError(null);
     setLooking(false);
+    setStarting(false);
     setJobId(null);
   };
 
@@ -255,30 +258,42 @@ const SearchBar = forwardRef<SearchBarHandle, SearchBarProps>(({
     setStatus({ kind: 'info', message: t('search.karaoke', { title: videoTitle || query }) });
   };
 
-  // Make a chart for a video: start (or join) the job; the tracker follows it from here on, or the caller takes it
+  // Make a chart for a video: start (or join) the job; the tracker follows it from here on, or the caller takes it.
+  // Once the box is asked for something else the chart is still made (the pill or the caller has it), but the box
+  // stays as it is
   const generateFor = async ({ videoId, videoTitle }: { videoId: string; videoTitle: string }) => {
+    const ask = askRef.current;
+    const here = () => askRef.current === ask;
     setStarting(true);
     setOfferError(null);
     try {
       const started = await startChartJob(videoId);
-      if (started.songId) { found({ videoId, ...started.song, songId: started.songId }, 'youtube-url'); return; }
+      if (started.songId) {
+        const song = { videoId, ...started.song, songId: started.songId };
+        if (here()) found(song, 'youtube-url');
+        else onSong?.(song, 'youtube-url', 0); // (a picker still adds what was asked for; the page does not open it any more)
+        return;
+      }
       if (!started.job) throw new Error('POST /chart-jobs answered neither a song nor a job');
       if (onChartJob) {
         onChartJob(started.job.id, videoTitle);
+        if (!here()) return;
         resetBox();
         if (chartHandedText) setStatus({ kind: 'info', message: chartHandedText });
         return;
       }
       trackChartJob(started.job, { videoTitle });
+      if (!here()) return;
       setJobId(started.job.id);
       setOffer(null);
       setStatus(null);
     } catch (e) {
+      if (!here()) return;
       const original = karaokeOriginal(e);
       if (original) { searchOriginal(original, videoTitle); return; }
       setOfferError(t(`search.generate.${startErrorKey(e)}`));
     } finally {
-      setStarting(false);
+      if (here()) setStarting(false);
     }
   };
 

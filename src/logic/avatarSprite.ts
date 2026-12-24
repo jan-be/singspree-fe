@@ -13,13 +13,16 @@ import { avatarInitial, graphemes } from './avatar';
  *
  * `px` is the sprite's side in device pixels (CSS size × devicePixelRatio,
  * rounded), so it stays sharp. While a picture loads, or when it cannot be
- * loaded, the letter is returned; `onAvatarReady` tells when a picture
- * arrived, for a painter that only redraws on change. `letters` replaces the
+ * loaded (it is tried again a few times), the letter is returned;
+ * `onAvatarReady` tells when a picture arrived, for a painter that only
+ * redraws on change. `letters` replaces the
  * letter for a player who would look like another one on screen (tieLetters
  * in avatar.ts): a sprite of its own, so none ever changes once drawn.
  */
 
 const RING = 0.09; // the ring's width, as a share of the side
+/** A picture that did not load is asked for again after these pauses, then no more */
+const RETRY_MS = [5_000, 20_000, 60_000];
 
 /** A player's picture as drawAvatar takes it: a loaded <img>, or a bitmap. */
 export type AvatarPicture = HTMLImageElement | ImageBitmap;
@@ -129,20 +132,22 @@ export function createAvatarSprites(options?: AvatarSpriteOptions<HTMLCanvasElem
 export function createAvatarSprites<C extends SpriteCanvas>(options: AvatarSpriteOptions<C> & { createCanvas: (px: number) => C }): AvatarSprites<C>;
 export function createAvatarSprites({ createCanvas = domCanvas, loadImage = domImage, maxSprites = 200 }: AvatarSpriteOptions<SpriteCanvas> = {}): AvatarSprites<SpriteCanvas> {
   const sprites = new Map<string, SpriteCanvas>(); // key -> canvas, oldest first
-  type PictureEntry = { state: 'loading' | 'ready' | 'failed'; image: AvatarPicture | null };
-  const pictures = new Map<string, PictureEntry>(); // src -> { state: 'loading' | 'ready' | 'failed', image }
+  const pictures = new Map<string, AvatarPicture | null>(); // src -> the picture; null while it loads, or when it could not be loaded
   const listeners = new Set<(src: string) => void>();
+
+  function load(src: string, tries = 0) {
+    loadImage(src).then(
+      (image) => { pictures.set(src, image); for (const l of listeners) l(src); },
+      () => { if (tries < RETRY_MS.length) setTimeout(() => load(src, tries + 1), RETRY_MS[tries]); },
+    );
+  }
 
   function picture(src: string | null) {
     if (!src) return null;
     const known = pictures.get(src);
-    if (known) return known.state === 'ready' ? known.image : null;
-    const entry: PictureEntry = { state: 'loading', image: null };
-    pictures.set(src, entry);
-    loadImage(src).then(
-      (image) => { entry.state = 'ready'; entry.image = image; for (const l of listeners) l(src); },
-      () => { entry.state = 'failed'; },
-    );
+    if (known !== undefined) return known;
+    pictures.set(src, null);
+    load(src);
     return null; // loading
   }
 

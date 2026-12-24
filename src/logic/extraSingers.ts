@@ -12,6 +12,7 @@
  * microphones are what makes separate scores.
  */
 import { initMicInput, micErrorKind } from './MicrophoneInput';
+import { createAttemptLimit } from './micStream';
 import { createBleedController, FALLBACK_DELAY } from './bleedController';
 import { DEFAULT_DIFFICULTY, isDifficulty, loadDifficulty } from './difficulty';
 import { createSingingGate } from './singingGate';
@@ -21,7 +22,7 @@ import type { SongPitch } from './songPitch';
 import { keepWebSocket, sendPartyJoin, sendPartyLeave, sendPingReply, sendPlayerDifficulty, sendPlayerNote, sendRtcSignal } from './WebsocketHandling';
 import { socketUrl } from './sites';
 import { randomId } from './sessionId';
-import type { MicErrorKind, MicInput, MicStats, ProcessedPitch } from './MicrophoneInput';
+import type { MicErrorKind, MicInput, MicLoss, MicStats, ProcessedPitch } from './MicrophoneInput';
 import type { BleedController } from './bleedController';
 import type { Difficulty } from './difficulty';
 import type { GateLyrics } from './singingGate';
@@ -73,6 +74,13 @@ export interface SingerSocketOptions {
   /** the socket's address at the party's site (sites.ts socketUrl) */
   url?: string;
 }
+
+/**
+ * What became of a microphone that went away mid-song, for a notice: the
+ * default one took its place, it is off, or it is off for want of a pitch
+ * detector (the page's own microphone says the same: PartyPage)
+ */
+export type MicLossNotice = 'default' | 'off' | 'pitch';
 
 /** An extra singer's state for the mic panel */
 export interface ExtraSingerState {
@@ -230,9 +238,13 @@ export function syncBleedSong(bleed: BleedController | null, current: string | n
  *                pitch is taken back by it, to the chart's
  *   onState(s)   { phase: 'off' | 'starting' | 'on', error: null | 'taken' | 'closed' | mic error kind, stats }
  *   voice        its voice on the host's speakers (ExtraVoice), if the page offers it
+ *   defaultFree() no other microphone of this page is the device's default one: only then does the default
+ *                take the place of a microphone that went away (the same voice must not sing as two players)
+ *   onLoss(what) its microphone went away by itself, once per loss
  * initMic / keep: for tests.
  */
 export function createExtraSinger({ slot, partyId, songTime, chart = () => undefined, isSongPlaying, held = () => false, songKey = () => 0, onState = () => {}, gpu = false,
+  defaultFree = async () => false, onLoss = () => {},
   voice, initMic = initMicInput, keep = keepWebSocket }: {
   slot: Pick<ExtraMicSlot, 'name' | 'deviceId' | 'color' | 'guestId' | 'difficulty'>,
   partyId: string,
@@ -245,16 +257,23 @@ export function createExtraSinger({ slot, partyId, songTime, chart = () => undef
   onState?: (state: ExtraSingerState) => void,
   gpu?: boolean,
   voice?: ExtraVoice,
-  initMic?: (options: { deviceId?: string, gpu?: boolean }) => Promise<ExtraMic>,
+  defaultFree?: () => Promise<boolean>,
+  onLoss?: (what: MicLossNotice) => void,
+  initMic?: (options: { deviceId?: string, gpu?: boolean, onLost?: (why: MicLoss) => void }) => Promise<ExtraMic>,
   keep?: (options: SingerSocketOptions) => KeptWebSocket,
 }): ExtraSinger {
   let ws: SingerSocket | null = null;
   let mic: ExtraMic | null = null;
   let bleed: BleedController | null = null;
   let bleedSong: string | null = null;
+  let playing: { songId: string | undefined, stems: BleedStems | null } | null = null; // syncSong's last, for a microphone that opens mid-song
   let opening: Promise<void> | null = null;
   let micWanted = false; // closeMic may come while it is still opening
   let closed = false;
+  // Its microphone went away by itself: tried again at once while a song plays,
+  // and when the song goes on (setActive), a few times a minute at most
+  let lost: { label: string | undefined, told: boolean } | null = null;
+  const mayRetry = createAttemptLimit(3, 60_000);
   let level = slot.difficulty; // (a rejoin keeps it)
   let state: ExtraSingerState = { phase: 'off', error: null, stats: null };
   const set = (patch: Partial<ExtraSingerState>) => { state = { ...state, ...patch }; onState(state); };
@@ -308,51 +327,97 @@ export function createExtraSinger({ slot, partyId, songTime, chart = () => undef
     }
   };
 
+  const letGo = () => {
+    link?.setTrack(null);
+    mic?.stopMicInput();
+    mic = null;
+    giveTrack();
+    bleed?.dispose();
+    bleed = null;
+  };
+  const tellLoss = (what: MicLossNotice) => {
+    if (lost?.told) return;
+    if (lost) lost.told = true;
+    onLoss(what);
+  };
+  const init = (deviceId: string | null) => initMic({ deviceId: deviceId || undefined, gpu, onLost: micLost });
+  // After a loss: its own device if that is still there (only interrupted), else the default if nobody here has it
+  const initAgain = async () => {
+    if (slot.deviceId) {
+      try { return await init(slot.deviceId); } catch (e) { if (micErrorKind(e) === 'denied') throw e; }
+    }
+    if (!micWanted || !(await defaultFree())) throw Object.assign(new Error('its microphone is gone'), { name: 'NotFoundError' });
+    return init(null);
+  };
+  function micLost(why: MicLoss) {
+    if (!mic) return;
+    lost = { label: mic.track?.label, told: false };
+    letGo();
+    set({ phase: 'off', error: why === 'pitch' ? 'failed' : null, stats: null });
+    if (why === 'pitch') { tellLoss('pitch'); lost = null; } else retry();
+  }
+  function retry() {
+    if (!lost || !micWanted || mic || opening || !isSongPlaying()) return;
+    if (mayRetry()) { open(initAgain); return; }
+    set({ phase: 'off', error: 'noDevice', stats: null });
+    tellLoss('off');
+  }
+  function open(start: () => Promise<ExtraMic>): Promise<void> {
+    set({ phase: 'starting', error: state.error === 'taken' || state.error === 'closed' ? state.error : null });
+    opening = start()
+      .then((m) => {
+        opening = null;
+        if (!micWanted) { m.stopMicInput(); return; }
+        mic = m;
+        if (lost && m.track?.label !== lost.label) tellLoss('default');
+        lost = null;
+        bleed = createBleedController();
+        bleedSong = playing && syncBleedSong(bleed, null, playing.songId, playing.stems);
+        m.setOnAudio((samples, pos) => bleed?.pushAudio(samples, pos));
+        m.setOnProcessing(onPitch);
+        m.setActive(isSongPlaying());
+        link?.setTrack(m.track ?? null);
+        link?.setActive(isSongPlaying());
+        giveTrack();
+        set({ phase: 'on', stats: m.stats });
+      })
+      .catch((e: unknown) => {
+        opening = null;
+        set({ phase: 'off', error: micErrorKind(e), stats: null });
+        if (lost) tellLoss('off');
+      });
+    return opening;
+  }
+
   return {
     get state() { return state; },
     openMic() {
       if (closed) return null;
       micWanted = true;
       if (mic || opening) return opening;
-      set({ phase: 'starting', error: state.error === 'taken' || state.error === 'closed' ? state.error : null });
-      opening = initMic({ deviceId: slot.deviceId || undefined, gpu })
-        .then((m) => {
-          opening = null;
-          if (!micWanted) { m.stopMicInput(); return; }
-          mic = m;
-          bleed = createBleedController();
-          bleedSong = null;
-          m.setOnAudio((samples, pos) => bleed?.pushAudio(samples, pos));
-          m.setOnProcessing(onPitch);
-          m.setActive(isSongPlaying());
-          link?.setTrack(m.track ?? null);
-          link?.setActive(isSongPlaying());
-          giveTrack();
-          set({ phase: 'on', stats: m.stats });
-        })
-        .catch((e: unknown) => {
-          opening = null;
-          set({ phase: 'off', error: micErrorKind(e), stats: null });
-        });
-      return opening;
+      lost = null;
+      return open(() => init(slot.deviceId));
     },
     closeMic() {
       micWanted = false;
-      link?.setTrack(null);
-      mic?.stopMicInput();
-      mic = null;
-      giveTrack();
-      bleed?.dispose();
-      bleed = null;
+      lost = null;
+      letGo();
       if (state.phase !== 'off') set({ phase: 'off', stats: null });
     },
-    setActive(on: boolean) { mic?.setActive(on); link?.setActive(on); },
+    setActive(on: boolean) {
+      mic?.setActive(on);
+      link?.setActive(on);
+      if (on) retry();
+    },
     setDifficulty(next: Difficulty) {
       if (next === level) return;
       level = next;
       if (ws) sendPlayerDifficulty(ws, next);
     },
-    syncSong(songId: string | undefined, stems: BleedStems | null) { bleedSong = syncBleedSong(bleed, bleedSong, songId, stems); },
+    syncSong(songId: string | undefined, stems: BleedStems | null) {
+      playing = { songId, stems };
+      bleedSong = syncBleedSong(bleed, bleedSong, songId, stems);
+    },
     setRecording(pitch: SongPitch | null) { recordingVoice = pitch ? createRecordingVoice(pitch) : null; },
     setVoice(on: boolean) {
       if (on === voiceOn) return;

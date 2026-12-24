@@ -41,7 +41,7 @@ const JoinGameBox = ({ autoFocus = false }: { autoFocus?: boolean }) => {
       // Validate party exists
       const resp = await fetch(`${apiUrl}/parties/${partyId}`);
       if (!resp.ok) {
-        setError(t(resp.status === 404 ? 'join.partyNotFound' : 'join.connectionFailed'));
+        setError(t(resp.status === 404 ? 'join.partyNotFound' : resp.status === 429 ? 'auth.errors.rate_limited' : 'join.connectionFailed'));
         setLoading(false);
         return;
       }

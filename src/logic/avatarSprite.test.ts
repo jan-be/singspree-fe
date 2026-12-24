@@ -1,4 +1,4 @@
-import { describe, it, expect, assert } from 'vitest';
+import { describe, it, expect, assert, vi } from 'vitest';
 import { createAvatarSprites, drawAvatar, type AvatarPen, type AvatarPicture } from './avatarSprite';
 import { defaultHue } from './playerColor';
 
@@ -108,6 +108,30 @@ describe('avatarSprite', () => {
     await flush();
     const s = sprites.get({ username: 'Zed', src, hue: 65, px: 40 });
     expect(callTo(s.calls, 'fillText')[1]).toBe('Z');
+  });
+
+  it('a picture that did not load is asked for again, a few times at most', async () => {
+    vi.useFakeTimers();
+    try {
+      let asked = 0;
+      const sprites = createAvatarSprites({ createCanvas: fakeCanvas, loadImage: async (src) => { asked++; if (src === '/gone' || asked < 3) throw new Error('no'); return picture; } });
+      const ready: string[] = [];
+      sprites.onReady(src => ready.push(src));
+      const get = (src: string) => sprites.get({ username: 'Anna', src, hue: 1, px: 48 }).calls.some(c => c[0] === 'drawImage');
+      expect(get('/a')).toBe(false);
+      await vi.advanceTimersByTimeAsync(4_000);
+      expect(asked).toBe(1);
+      expect(get('/a')).toBe(false); // (drawing it does not ask)
+      await vi.advanceTimersByTimeAsync(25_000);
+      expect(asked).toBe(3);
+      expect(ready).toEqual(['/a']);
+      expect(get('/a')).toBe(true);
+
+      asked = 0;
+      get('/gone');
+      await vi.advanceTimersByTimeAsync(3_600_000);
+      expect(asked).toBe(4);
+    } finally { vi.useRealTimers(); }
   });
 
   it('keeps at most maxSprites, dropping the least recently used', () => {

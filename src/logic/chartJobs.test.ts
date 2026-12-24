@@ -1,6 +1,6 @@
 import { afterEach, assert, describe, expect, it, vi } from 'vitest';
 import { ApiError } from './authApi';
-import { chartOffer, etaWords, forgetChartAccess, getChartAccess, newerJob, progressAt, reasonKey, stageKey, waitForChartJob, type ChartJob, type ChartJobStatus } from './chartJobs';
+import { chartOffer, etaWords, forgetChartAccess, getChartAccess, newerJob, progressAt, reasonKey, stageKey, startErrorKey, waitForChartJob, type ChartJob, type ChartJobStatus } from './chartJobs';
 
 /** The next of a fake server's answers (a test that runs out of them fails) */
 function next<T>(list: T[]): T {
@@ -139,5 +139,15 @@ describe('chartOffer: the one switch, as the backend reports it', () => {
     expect(chartOffer({ enabled: false, access: 'everyone' }, admin)).toBe(null);
     expect(chartOffer({ enabled: true, access: 'off' }, admin)).toBe(null);
     expect(chartOffer(null, admin)).toBe(null);
+  });
+});
+
+describe('startErrorKey', () => {
+  const refused = (code: string) => startErrorKey(new ApiError(code, 'English', 400));
+  it('has words for each refusal, the general ones for what it does not know', () => {
+    expect(['rate_limited', 'forbidden', 'download', 'bad_video'].map(refused)).toEqual(['tooMany', 'unavailable', 'notRead', 'badVideo']);
+    expect(refused('limit_user')).toBe('limitUser');
+    expect(refused('something_new')).toBe('failed');
+    expect(startErrorKey(new Error('x'))).toBe('failed');
   });
 });

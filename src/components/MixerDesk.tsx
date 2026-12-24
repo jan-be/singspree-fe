@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import Avatar from './Avatar';
 import { MicIcon, MicOffIcon, NoteIcon, SpeakerIcon } from './Icons';
 import { LATE_MS, type SingerVoicesControl } from './VolumeControl';
-import { faderAt, faderKey, meterFall, meterFill, tapLevel, MUSIC_FULL, type LevelTap } from '../logic/levelMeter';
+import { faderAt, faderKey, meterFall, meterFill, tapLevel, unmuteLevel, MUSIC_FULL, type LevelTap } from '../logic/levelMeter';
 import { playerHue, type PlayerColors } from '../logic/playerColor';
 import { createValueStore, useStoreValue } from '../logic/valueStore';
 import type { AvatarPaths } from '../logic/avatar';
@@ -95,18 +95,27 @@ const SingingLight = ({ name, store, movers }: { name: string; store: LiveStore;
 /**
  * A fader standing up. Not a range input: vertical ones are unreliable on
  * WebKit. The knob is taken where it is touched; a press on the track beside
- * it takes it there. Left to right makes no difference to it.
+ * it takes it there. Left to right makes no difference to it. `onHold` and
+ * `onLetGo` (with where it stands then) tell when a pointer has it.
  */
-const Fader = ({ value, onChange, label, accent }: { value: number; onChange: (value: number) => void; label: string; accent: string }) => {
+const Fader = ({ value, onChange, onHold, onLetGo, label, accent }: {
+  value: number; onChange: (value: number) => void; onHold: () => void; onLetGo: (value: number) => void; label: string; accent: string;
+}) => {
   const trackRef = useRef<HTMLDivElement>(null);
   const grab = useRef<number | null>(null); // how far from the knob's middle it was taken; null: it is not held
+  const heldAt = useRef(value); // where the pointer has it (`value` may be a render behind)
   const to = (e: React.PointerEvent) => {
     const box = trackRef.current?.getBoundingClientRect();
     if (!box) return;
     const next = faderAt(e.clientY - (grab.current ?? 0), box.top, box.bottom);
+    heldAt.current = next;
     if (next !== value) onChange(next);
   };
-  const end = () => { grab.current = null; };
+  const end = () => {
+    if (grab.current === null) return;
+    grab.current = null;
+    onLetGo(heldAt.current);
+  };
   return (
     <div
       role="slider"
@@ -125,6 +134,7 @@ const Fader = ({ value, onChange, label, accent }: { value: number; onChange: (v
         const off = e.clientY - knob;
         grab.current = Math.abs(off) <= 12 ? off : 0;
         e.currentTarget.setPointerCapture(e.pointerId);
+        onHold();
         to(e);
       }}
       onPointerMove={e => { if (grab.current !== null) to(e); }}
@@ -172,15 +182,15 @@ interface StripProps {
 /** A channel: its name, the fader with its meter, the value, and mute (which brings back where it stood) */
 const Strip = ({ name, value, onChange, read, full, movers, accent, icon, label = name, usual = 100, note, warning }: StripProps) => {
   const { t } = useTranslation();
-  const lastRef = useRef(value > 0 ? value : usual);
-  useEffect(() => { if (value > 0) lastRef.current = value; }, [value]);
+  const [last] = useState(() => unmuteLevel(value, usual));
+  useEffect(() => { last.at(value); }, [last, value]);
   const muted = value === 0;
   return (
     <li data-strip={name} className="w-[4.75rem] flex-shrink-0 flex flex-col items-center gap-1.5">
       <span className="h-7 grid place-items-center">{icon}</span>
       <span className="w-full text-center text-xs font-medium text-white/85 truncate" title={name}>{name}</span>
       <div className="h-32 flex items-stretch justify-center gap-1">
-        <Fader value={value} onChange={onChange} label={label} accent={accent} />
+        <Fader value={value} onChange={onChange} onHold={last.hold} onLetGo={last.letGo} label={label} accent={accent} />
         {read && <Meter read={read} full={full} movers={movers} className="my-2.5" />}
       </div>
       <button
@@ -188,7 +198,7 @@ const Strip = ({ name, value, onChange, read, full, movers, accent, icon, label 
         aria-pressed={muted}
         aria-label={t('desk.mute', { name })}
         title={t('desk.mute', { name })}
-        onClick={() => onChange(muted ? lastRef.current : 0)}
+        onClick={() => onChange(muted ? last.level : 0)}
         className={`h-7 min-w-12 px-2 rounded-full text-xs font-semibold tabular-nums cursor-pointer transition-colors ${muted ? 'bg-[#ff465a]/20 text-[#ff8a97] ring-1 ring-inset ring-[#ff465a]/40' : 'bg-white/[0.07] text-white/80 hover:bg-white/[0.14] hover:text-white'}`}
       >
         {muted ? <SpeakerIcon level={0} size={14} className="mx-auto" /> : `${value}%`}

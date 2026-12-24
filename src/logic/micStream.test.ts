@@ -68,6 +68,16 @@ describe('openMicStream', () => {
     }
   });
 
+  it('just after a loss any failure but a refusal falls back: the browser may still list the device', async () => {
+    const getUserMedia = browser({ byId: err('NotReadableError'), byDefault: DEFAULT_MIC });
+    const onDeviceGone = vi.fn();
+    expect(await openMicStream({ deviceId: 'usb', onDeviceGone, afterLoss: true, getUserMedia })).toBe(DEFAULT_MIC);
+    expect(onDeviceGone).toHaveBeenCalledTimes(1);
+    const refused = browser({ byId: err('NotAllowedError'), byDefault: DEFAULT_MIC });
+    await expect(openMicStream({ deviceId: 'usb', onDeviceGone, afterLoss: true, getUserMedia: refused })).rejects.toMatchObject({ name: 'NotAllowedError' });
+    expect(refused).toHaveBeenCalledTimes(1);
+  });
+
   it('no microphone at all and none chosen: asked once', async () => {
     const getUserMedia = browser({ byDefault: err('NotFoundError') });
     await expect(openMicStream({ onDeviceGone: vi.fn(), getUserMedia })).rejects.toMatchObject({ name: 'NotFoundError' });

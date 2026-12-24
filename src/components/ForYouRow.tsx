@@ -66,7 +66,8 @@ export default function ForYouRow() {
     try { return localStorage.getItem(HIDE_KEY) === 'hidden'; } catch { return false; }
   });
   const [justHidden, setJustHidden] = useState(false);
-  const [songs, setSongs] = useState<ForYouSong[] | null>(null);
+  const owner = user?.id ?? null;
+  const [row, setRow] = useState<{ owner: number | null; songs: ForYouSong[] } | null>(null); // whose, too: signed out or in, it is not theirs
 
   useEffect(() => {
     if (hidden || loading) return undefined;
@@ -80,10 +81,10 @@ export default function ForYouRow() {
       body: JSON.stringify({ songs: local, ...(guestId ? { guestId } : {}), limit: 12 }),
     })
       .then(r => r.json())
-      .then(j => { if (!gone) setSongs(j.data ?? []); })
+      .then(j => { if (!gone) setRow({ owner, songs: j.data ?? [] }); })
       .catch(() => {});
     return () => { gone = true; };
-  }, [hidden, loading, user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [hidden, loading, owner]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const hide = (on: boolean) => {
     try { if (on) localStorage.setItem(HIDE_KEY, 'hidden'); else localStorage.removeItem(HIDE_KEY); } catch { /* this view only */ }
@@ -102,7 +103,8 @@ export default function ForYouRow() {
       </div>
     );
   }
-  if (!songs || songs.length < MIN_SONGS) return null;
+  const songs = row?.owner === owner ? row.songs : [];
+  if (songs.length < MIN_SONGS) return null;
 
   return (
     <SongRow

@@ -65,7 +65,7 @@ const JoinPage = () => {
       try {
         const resp = await fetch(`${apiUrl}/parties/${partyId}`);
         if (!resp.ok) {
-          setError(t(resp.status === 404 ? 'join.partyNotFound' : 'join.connectionFailed'));
+          setError(t(resp.status === 404 ? 'join.partyNotFound' : resp.status === 429 ? 'auth.errors.rate_limited' : 'join.connectionFailed'));
           return;
         }
         const data: { data?: PartyStateData } & PartyStateData = await resp.json();
@@ -105,7 +105,7 @@ const JoinPage = () => {
           <div className="mx-auto mb-6 w-20 h-20 rounded-full bg-panel border border-white/10 grid place-items-center text-3xl font-semibold text-white/60" aria-hidden="true">:(</div>
           <h2 className="text-2xl sm:text-3xl font-semibold tracking-[-0.02em] text-white mb-3 text-balance">{error}</h2>
           <p className="text-white/55 leading-relaxed mb-8 text-pretty">
-            {t('join.partyNotFoundDesc', { partyId }).split('<1>').map((part, i) => {
+            {error === t('join.partyNotFound') && t('join.partyNotFoundDesc', { partyId }).split('<1>').map((part, i) => {
               if (i === 0) return part;
               const [code, rest] = part.split('</1>');
               return <React.Fragment key={i}><span className="text-neon-cyan font-mono font-semibold tracking-[0.12em]">{code}</span>{rest}</React.Fragment>;

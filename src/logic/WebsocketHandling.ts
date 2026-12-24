@@ -420,10 +420,18 @@ export const sendQueueClear = (ws: ObjSocket) => {
   ws.sendObj({ type: "queue:clear", data: {} });
 };
 
-export const sendQueueRemove = (ws: ObjSocket, { index }: { index: number }) => {
+/** A queue entry as a message names it: songId, or jobId while it is being charted */
+export interface QueueEntryId {
+  songId?: string | null;
+  jobId?: number;
+}
+const entryId = ({ songId, jobId }: QueueEntryId) => (songId ? { songId } : jobId != null ? { jobId } : {});
+
+/** The entry (songId, jobId) goes along with its index: the queue may have moved on the server since it was shown */
+export const sendQueueRemove = (ws: ObjSocket, { index, ...entry }: { index: number } & QueueEntryId) => {
   ws.sendObj({
     type: "queue:remove",
-    data: { index },
+    data: { index, ...entryId(entry) },
   });
 };
 
@@ -443,10 +451,11 @@ export const sendQueueAssign = (ws: ObjSocket, { index, username, songId, jobId 
 
 // The server reads fromIndex / toIndex; with { from, to } it moved nothing
 // and sent the unchanged queue back, so no reorder ever took.
-export const sendQueueReorder = (ws: ObjSocket, { from, to }: { from: number; to: number }) => {
+// (the entry moved goes along, as in sendQueueRemove)
+export const sendQueueReorder = (ws: ObjSocket, { from, to, ...entry }: { from: number; to: number } & QueueEntryId) => {
   ws.sendObj({
     type: "queue:reorder",
-    data: { fromIndex: from, toIndex: to },
+    data: { fromIndex: from, toIndex: to, ...entryId(entry) },
   });
 };
 
@@ -536,9 +545,9 @@ export const sendSongLyrics = (ws: ObjSocket, { lyrics, gap }: { lyrics: string;
   });
 };
 
-/** Host: the timing (gap, ms) changed — server scoring and joiners follow. */
-export const sendSongGap = (ws: ObjSocket, { gap }: { gap: number }) => {
-  ws.sendObj({ type: "song:gap", data: { gap } });
+/** Host: the timing (gap, ms) of the song songId changed — server scoring and joiners follow. */
+export const sendSongGap = (ws: ObjSocket, { gap, songId }: { gap: number; songId?: string | null }) => {
+  ws.sendObj({ type: "song:gap", data: { gap, ...(songId ? { songId } : {}) } });
 };
 
 // Throttled video time sender (max 3/sec)

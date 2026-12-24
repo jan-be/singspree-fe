@@ -190,6 +190,8 @@ const PlaylistEditor = ({ list, party, onBack, onStart, onDeleted, startOptions 
       setTimeout(() => setCopied(false), 2000);
     } catch { /* no clipboard: nothing to say */ }
   };
+  const [noRoom, setNoRoom] = useState(false);
+  const duplicate = () => setNoRoom(!duplicatePlaylist(list.id, t('playlists.copyName', { name: list.name })));
   const full = songs.length >= MAX_PLAYLIST_SONGS;
   return (
     <div className="flex flex-col gap-3.5 min-h-0">
@@ -209,7 +211,7 @@ const PlaylistEditor = ({ list, party, onBack, onStart, onDeleted, startOptions 
         <StartButtons list={list} hosting={!!party} onStart={onStart} />
         <button type="button" disabled={songs.length < 2} onClick={() => setPlaylistSongs(list.id, shuffled(songs))} className={`${smallButton} disabled:opacity-40`}>{t('playlists.shuffle')}</button>
         <button type="button" disabled={!songs.length} onClick={share} className={`${smallButton} disabled:opacity-40`}>{copied ? t('playlists.linkCopied') : t('playlists.share')}</button>
-        <button type="button" onClick={() => duplicatePlaylist(list.id, t('playlists.copyName', { name: list.name }))} className={smallButton}>{t('playlists.duplicate')}</button>
+        <button type="button" onClick={duplicate} className={smallButton}>{t('playlists.duplicate')}</button>
         <button
           type="button"
           onClick={() => { const gone = deletePlaylist(list.id); if (gone) onDeleted(gone); }}
@@ -218,6 +220,7 @@ const PlaylistEditor = ({ list, party, onBack, onStart, onDeleted, startOptions 
           {t('playlists.delete')}
         </button>
       </div>
+      {noRoom && <div role="status" className="text-white/45 text-xs">{t('playlists.tooMany')}</div>}
       {party && songs.length > 0 && <HostPartyNote party={party} />}
       {(party ? songs.length > 0 : songs.length > 1) && startOptions}
 

@@ -15,6 +15,45 @@ export const isDeviceGone = (e: unknown): boolean => {
   return name === 'OverconstrainedError' || name === 'NotFoundError' || name === 'DevicesNotFoundError';
 };
 
+/** Access refused, in every spelling browsers use */
+export const isDenied = (e: unknown): boolean => {
+  const name = typeof e === 'object' && e !== null && 'name' in e ? e.name : undefined;
+  return name === 'NotAllowedError' || name === 'SecurityError' || name === 'PermissionDeniedError';
+};
+
+/**
+ * `max` tries within `windowMs`: true while one more is allowed (and counts
+ * it). For what would otherwise start again and again: a microphone that comes
+ * and goes, a pitch worker that crashes each time.
+ */
+export function createAttemptLimit(max: number, windowMs: number, now: () => number = () => performance.now()): () => boolean {
+  let tries: number[] = [];
+  return () => {
+    const t = now();
+    tries = tries.filter(at => t - at < windowMs);
+    if (tries.length >= max) return false;
+    tries.push(t);
+    return true;
+  };
+}
+
+/**
+ * Calls `fn` once when the track ends by itself: unplugged, Bluetooth gone,
+ * access withdrawn, a phone's system taking the microphone. Our own stop()
+ * fires no 'ended', and an interruption that only mutes the track (an iPhone's
+ * call, mostly) is none either: that one comes back. Returns a function that
+ * stops listening.
+ */
+export function whenTrackEnds(track: Pick<MediaStreamTrack, 'readyState' | 'addEventListener' | 'removeEventListener'>, fn: () => void): () => void {
+  if (track.readyState === 'ended') { // (while the pitch detector was still loading)
+    const id = setTimeout(fn);
+    return () => clearTimeout(id);
+  }
+  const ended = () => fn();
+  track.addEventListener('ended', ended, { once: true });
+  return () => track.removeEventListener('ended', ended);
+}
+
 /**
  * The microphone's stream: the device asked for, the browser's default without one.
  *   onDeviceGone: with it, a device that is gone (unplugged, the id of another
@@ -23,18 +62,21 @@ export const isDeviceGone = (e: unknown): boolean => {
  *     forget the id. A second failure is the one thrown. Without it there is
  *     no second try (an extra microphone must not turn into a copy of the
  *     default one).
+ *   afterLoss: the microphone just went away: whatever fails with the device
+ *     then, access withheld aside, counts as gone (the browser may still list it)
  *   getUserMedia: for tests.
  */
-export async function openMicStream({ deviceId, onDeviceGone, getUserMedia = constraints => navigator.mediaDevices.getUserMedia(constraints) }: {
+export async function openMicStream({ deviceId, onDeviceGone, afterLoss = false, getUserMedia = constraints => navigator.mediaDevices.getUserMedia(constraints) }: {
   deviceId?: string,
   onDeviceGone?: () => void,
+  afterLoss?: boolean,
   getUserMedia?: (constraints: MediaStreamConstraints) => Promise<MediaStream>,
 } = {}): Promise<MediaStream> {
   if (!deviceId) return getUserMedia({ audio: RAW_AUDIO });
   try {
     return await getUserMedia({ audio: { ...RAW_AUDIO, deviceId: { exact: deviceId } } });
   } catch (e) {
-    if (!onDeviceGone || !isDeviceGone(e)) throw e;
+    if (!onDeviceGone || !(isDeviceGone(e) || (afterLoss && !isDenied(e)))) throw e;
   }
   const stream = await getUserMedia({ audio: RAW_AUDIO });
   onDeviceGone();

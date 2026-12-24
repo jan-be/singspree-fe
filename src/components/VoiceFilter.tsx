@@ -56,24 +56,43 @@ const VoiceFilter = ({ value, onChange, chipClass }: { value: VoiceWindow | null
     setEnds(endsOf(value));
   }, [value?.min, value?.max]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // the songs follow once the thumbs rest
+  // the songs follow once the thumbs rest, or at once as the panel closes (`commit`: what is still to be said)
+  const commit = useRef<(() => void) | null>(null);
   useEffect(() => {
     const next = windowOf(lo, hi);
     if (sameWindow(next, committed.current)) return undefined;
-    const timer = setTimeout(() => { committed.current = next; onChangeRef.current(next); }, COMMIT_MS);
-    return () => clearTimeout(timer);
+    const say = () => { clearTimeout(timer); commit.current = null; committed.current = next; onChangeRef.current(next); };
+    const timer = setTimeout(say, COMMIT_MS);
+    commit.current = say;
+    return () => { clearTimeout(timer); commit.current = null; };
   }, [lo, hi]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const doc = ref.current?.ownerDocument;
-    if (!open || !doc) return undefined;
+    const view = doc?.defaultView;
+    if (!open || !doc || !view) return undefined;
     let gone = false;
     loadHistogram().then(c => { if (!gone) setCounts(c); });
     const onDown = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node | null)) setOpen(false); };
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); setOpen(false); } };
+    // (on the window, on the way down: before the panel around this one closes on the same press and takes it along)
+    const onPress = (e: PointerEvent) => { if (!ref.current?.contains(e.target as Node | null)) commit.current?.(); };
+    // (...and before that panel hears an Escape: it closes this one only)
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.stopPropagation();
+      commit.current?.();
+      setOpen(false);
+      ref.current?.querySelector('button')?.focus();
+    };
     doc.addEventListener('mousedown', onDown);
-    doc.addEventListener('keydown', onKey);
-    return () => { gone = true; doc.removeEventListener('mousedown', onDown); doc.removeEventListener('keydown', onKey); };
+    view.addEventListener('pointerdown', onPress, true);
+    view.addEventListener('keydown', onKey, true);
+    return () => {
+      gone = true;
+      doc.removeEventListener('mousedown', onDown);
+      view.removeEventListener('pointerdown', onPress, true);
+      view.removeEventListener('keydown', onKey, true);
+    };
   }, [open]);
 
   // the panel stays inside what it can be seen in: the screen, or the scrolling panel it opens in (the queue's

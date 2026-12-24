@@ -27,6 +27,7 @@ import { startAtFromSearch, searchWithoutStartAt, startPoint, resumeTime } from 
 import Wordmark from "../components/Wordmark";
 import { initMicInput, micErrorKind } from "../logic/MicrophoneInput";
 import { micAction, micPermission } from "../logic/micStandby";
+import { createAttemptLimit } from "../logic/micStream";
 import { keepScreenAwake } from "../logic/screenAwake";
 import { createBleedController, FALLBACK_DELAY } from "../logic/bleedController";
 import { createSingingGate } from "../logic/singingGate";
@@ -35,7 +36,7 @@ import { fetchSongPitch, type SongPitch } from "../logic/songPitch";
 import { confirmProvisional } from "../logic/provisionalPitch";
 import { isEarlyContextEnabled, isFastPitchEnabled } from "../logic/fastPitchFlag";
 import { isPitchGpuEnabled } from "../logic/pitchGpuFlag";
-import { createExtraSinger, loadExtraMics, saveExtraMics } from "../logic/extraSingers";
+import { createExtraSinger, freeDevices, loadExtraMics, saveExtraMics } from "../logic/extraSingers";
 import { usePartyVoices } from "../logic/usePartyVoices";
 import { getGapOverride, setGapOverride, clearGapOverride } from "../logic/gapOverrides";
 import { carryGap } from "../logic/gapFrame";
@@ -73,7 +74,7 @@ import QueuePanel, { pendingChartCount } from "../components/QueuePanel";
 import SecondScreen, { PopOutButton } from "../components/SecondScreen";
 import { StageMessage } from "../components/StageMessage";
 import SavePlaylistButton from "../components/SavePlaylistButton";
-import { handlePartyMessage, usePartyChartJobs, firstPlayable } from "../logic/partyChartJobs";
+import { handlePartyMessage, usePartyChartJobs, firstPlayable, pickBesideQueue } from "../logic/partyChartJobs";
 import { NO_SETTINGS, readSettings, renameInSettings, cardPeople } from "../logic/partyRoles";
 import { canPopOut, usePopout } from "../logic/popoutWindow";
 import { defaultHue, playerHue } from "../logic/playerColor";
@@ -89,7 +90,7 @@ import StarRating from "../components/StarRating";
 import { ScoreReveal, revealMs } from "../components/StarMeter";
 import { useAuth } from "../logic/AuthContext";
 import { probeYouTube } from "../logic/youtubeReachable";
-import { getSongScores, getSuggestions, requestFriend, thrownField } from "../logic/authApi";
+import { getSongScores, getSuggestions, requestFriend, friendRequestErrorKey, thrownField } from "../logic/authApi";
 import { MAX_SCORE, STAR_THRESHOLDS } from "../logic/scoreScale";
 import { achievementInfo, creditLine, mergeEndAchievements, scoreCardChips } from "../logic/achievements";
 import { DuetIcon, LockIcon, SpeakerIcon } from "../components/Icons";
@@ -149,9 +150,9 @@ import type { PlayerColors } from "../logic/playerColor";
 import type { PartySocket } from "../logic/WebsocketHandling";
 import type { BleedController } from "../logic/bleedController";
 import type { FriendSuggestion, SongScores } from "../logic/authApi";
-import type { ExtraMicSlot, ExtraSinger } from "../logic/extraSingers";
+import type { ExtraMicSlot, ExtraSinger, MicLossNotice } from "../logic/extraSingers";
 import type { PartyVoices } from "../logic/usePartyVoices";
-import type { MicErrorKind, MicInput, MicPhase, MicStats } from "../logic/MicrophoneInput";
+import type { MicErrorKind, MicInput, MicLoss, MicPhase, MicStats } from "../logic/MicrophoneInput";
 import type { DialogShare } from "../components/ShareDialog";
 import type { QueueEntry } from "../components/QueuePanel";
 import type { QueueSong } from "../components/QueueAddSong";
@@ -170,6 +171,9 @@ interface PartyRouteState {
 
 /** The recorder of the microphone this page sings into (MicrophoneInput.ts) */
 type MicRecorder = MicInput['recorder'];
+/** What the notice of a microphone that went away says */
+const MIC_LOSS_TEXT = { default: 'mic.lostDefault', off: 'mic.lostOff', pitch: 'mic.lostPitch' } as const satisfies Record<MicLossNotice, string>;
+const MIC_NOTICE_MS = 7000;
 /** What a take's upload answers ({ recordingId, token }), null without one */
 type TakeUpload = Awaited<ReturnType<MicRecorder['stopAndUpload']>>;
 
@@ -656,6 +660,7 @@ const PartyPage = () => {
   }, []);
 
   const [queue, setQueue] = useState<QueueEntry[]>([]);
+  const queueNowRef = useRef<QueueEntry[]>([]); // the same, as the last message had it (before it is rendered)
   const [serverScores, setServerScores] = useState<Record<string, ScoreTotals> | null>(null);
   // Colours the server has told us about (own colour seeded so it is known
   // before the join round-trip); anyone else gets the shared default
@@ -708,8 +713,9 @@ const PartyPage = () => {
   // the song has ended, i.e. after the server saved this round
   const [songScores, setSongScores] = useState<SongScores | null>(null);
   const [mateSuggestions, setMateSuggestions] = useState<FriendSuggestion[]>([]); // people you sang with, not friends yet
+  const [mateNotAsked, setMateNotAsked] = useState<{ username: string; why: string } | null>(null); // the last request that did not go out, and why (an i18n key)
   useEffect(() => {
-    if (!songEnded || !activeSongId || activeSongId === 'none') { setSongScores(null); setMateSuggestions([]); return; }
+    if (!songEnded || !activeSongId || activeSongId === 'none') { setSongScores(null); setMateSuggestions([]); setMateNotAsked(null); return; }
     let active = true;
     getSongScores(activeSongId).then(d => { if (active) setSongScores(d); }).catch(() => {});
     if (authUser) {
@@ -1421,9 +1427,10 @@ const PartyPage = () => {
   const syncGapToParty = useCallback((gap: number) => {
     if (!canControlRef.current) return;
     clearTimeout(gapSyncTimerRef.current);
+    const songId = activeSongIdRef.current;
     gapSyncTimerRef.current = setTimeout(() => {
       const w = wssRef.current;
-      if (w) sendSongGap(w, { gap });
+      if (w && songId === activeSongIdRef.current) sendSongGap(w, { gap, songId }); // (not for the next song)
     }, 250);
   }, []);
 
@@ -2800,6 +2807,8 @@ const PartyPage = () => {
   // the slots (remembered), and the running singer of each by slot id
   const [extraMics, setExtraMicsState] = useState(() => loadExtraMics());
   const setExtraMics = useCallback((next: ExtraMicSlot[]) => { setExtraMicsState(next); saveExtraMics(next); }, []);
+  const extraMicsRef = useRef(extraMics);
+  extraMicsRef.current = extraMics;
   const [extraStates, setExtraStates] = useState<Record<string, ExtraMicState>>({});
   // Whether the song is running right now: the host asks its own player,
   // joiners follow the host's clock (their own player may be muted, hidden,
@@ -2817,11 +2826,28 @@ const PartyPage = () => {
   const goneRef = useRef(false); // the page was left
   const micErrorRef = useRef<MicErrorKind | null>(null); // micError, for a song report
   const micOpenedAtRef = useRef(0); // performance.now() when the microphone last opened
+  const askedDeviceRef = useRef<string | null>(null); // the device wanted while one opens: another may be chosen meanwhile
+  // The microphone went away by itself mid-song (its track ended: unplugged, Bluetooth gone, a phone's
+  // system took it): it is closed, and the check below opens it again as for any song, on the
+  // default microphone if its device is gone. Set until one is open again; a device that comes and
+  // goes gets a few tries a minute, then the microphone is off.
+  const lostMicRef = useRef<{ label: string } | null>(null);
+  const mayReopenMic = useLazyRef(() => createAttemptLimit(3, 60_000)).current;
+  const micLostRef = useRef<(why: MicLoss, track: MediaStreamTrack | undefined) => void>(() => {});
+  const [micNotice, setMicNotice] = useState<{ what: MicLossNotice; name?: string } | null>(null);
+  useEffect(() => {
+    if (!micNotice) return;
+    const id = setTimeout(() => setMicNotice(null), MIC_NOTICE_MS);
+    return () => clearTimeout(id);
+  }, [micNotice]);
   const joinSingingWith = useCallback(async (deviceId: string | null) => {
     if (stopMicRef.current || joiningRef.current) return; // already singing, or on the way (a second click would open a second microphone)
     joiningRef.current = true;
+    askedDeviceRef.current = deviceId;
+    const stillWanted = () => askedDeviceRef.current === deviceId;
     setMicError(null);
     micErrorRef.current = null;
+    let track: MediaStreamTrack | undefined;
     let phase: MicPhase | null = null; // how far the start got, for the note of a failure
     try {
       const result = await initMicInput({
@@ -2830,13 +2856,19 @@ const PartyPage = () => {
         // opened in its place (micStream.ts), and the choice goes back to "default" with it
         onDeviceGone: () => {
           debugLog('mic', 'the chosen microphone is gone: singing into the default one');
-          if (micDeviceIdRef.current !== deviceId) return; // (another was chosen meanwhile)
+          if (!stillWanted()) return; // (another was chosen meanwhile)
           setMicDeviceId(null);
           store('singspree_mic_device', null);
         },
+        afterLoss: !!lostMicRef.current, stillWanted, onLost: why => micLostRef.current(why, track),
       });
+      track = result.track;
+      if (!stillWanted()) { result.stopMicInput(); return; } // the other one opens instead (below)
       if (goneRef.current) { result.stopMicInput(); return; } // the page was left meanwhile: nobody else would close it
       micOpenedAtRef.current = performance.now();
+      // (the same microphone again after an interruption is no news)
+      if (lostMicRef.current && lostMicRef.current.label !== result.track.label) setMicNotice({ what: 'default' });
+      lostMicRef.current = null;
       stopMicRef.current = result.stopMicInput;
       micStatsRef.current = result.stats;
       micRecorderRef.current = result.recorder;
@@ -2864,7 +2896,14 @@ const PartyPage = () => {
       for (const { singer } of extraSingersRef.current.values()) singer.openMic();
       startRecordingIfActive(activeSongIdRef.current, songInfoRef.current, lyricDataRef.current, result.recorder);
     } catch (e) {
+      if (!stillWanted()) return; // (the other one opens instead, below)
       console.warn("Microphone access denied or unavailable:", thrownField(e, 'message'));
+      if (lostMicRef.current) {
+        // just gone, and the system may still be changing over: the check below tries again in a second
+        if (micErrorKind(e) !== 'denied' && mayReopenMic()) return;
+        lostMicRef.current = null;
+        setMicNotice({ what: 'off' });
+      }
       setMicError(micErrorKind(e));
       micErrorRef.current = micErrorKind(e);
       // What failed, for the admin page: nothing else tells a microphone that never started from one nobody
@@ -2877,8 +2916,9 @@ const PartyPage = () => {
     } finally {
       joiningRef.current = false;
       setMicPhase(null);
+      if (!stillWanted() && !goneRef.current) joinSingingWith(askedDeviceRef.current);
     }
-  }, [startRecordingIfActive, isSongPlaying, syncBleedSong]);
+  }, [startRecordingIfActive, isSongPlaying, syncBleedSong, mayReopenMic]);
   const handleJoinSinging = useCallback(() => joinSingingWith(micDeviceId), [joinSingingWith, micDeviceId]);
 
   // Lets go of the microphone and everything reading it (the recording so far
@@ -2897,8 +2937,27 @@ const PartyPage = () => {
     for (const { singer } of extraSingersRef.current.values()) singer.closeMic();
   }, [stopAndUploadRecording]);
 
+  // The microphone open now cannot go on (initMicInput onLost)
+  micLostRef.current = (why, track) => {
+    if (!stopMicRef.current) return;
+    debugLog('mic', why === 'device' ? 'the microphone went away' : 'the pitch detection crashed too often');
+    closeMic();
+    if (why === 'device' && mayReopenMic()) {
+      lostMicRef.current = { label: track?.label ?? '' };
+      checkMicRef.current?.(); // at once while a song plays here, else with the next one
+      return;
+    }
+    const kind = why === 'device' ? 'noDevice' : 'failed';
+    setMicError(kind);
+    micErrorRef.current = kind;
+    setMicNotice({ what: why === 'device' ? 'off' : 'pitch' });
+    micActiveRef.current = false;
+    setMicActive(false);
+  };
+
   // Leave singing — stop microphone
   const handleLeaveSinging = useCallback(() => {
+    lostMicRef.current = null;
     setMicError(null);
     store('singspree_mic_on', '0');
     closeMic();
@@ -2906,11 +2965,14 @@ const PartyPage = () => {
     setMicActive(false);
   }, [closeMic]);
 
-  // Switching the input device while singing restarts the microphone on the new one
+  // Switching the input device while singing restarts the microphone on the new one; while one is
+  // still opening, that one is let go of and the new one opens (joinSingingWith)
   const handleMicDeviceChange = useCallback((deviceId: string | null) => {
     setMicDeviceId(deviceId);
     store('singspree_mic_device', deviceId || null);
-    if (stopMicRef.current) {
+    lostMicRef.current = null;
+    if (joiningRef.current) askedDeviceRef.current = deviceId;
+    else if (stopMicRef.current) {
       handleLeaveSinging();
       joinSingingWith(deviceId);
     }
@@ -3112,6 +3174,11 @@ const PartyPage = () => {
         gpu: isPitchGpuEnabled(),
         voice: voicesRef.current?.extraVoice(slot.name.trim()),
         onState: st => setExtraStates(prev => ({ ...prev, [id]: st })),
+        defaultFree: async () => {
+          const inputs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput');
+          return freeDevices(inputs, [micDeviceIdRef.current, ...extraMicsRef.current.filter(m => m.id !== id).map(m => m.deviceId)]).defaultFree;
+        },
+        onLoss: what => setMicNotice({ what, name: slot.name.trim() }),
       });
       singer.setVoice(!!voicesRef.current?.extraWanted);
       running.set(id, { singer, key: keyOf(slot) });
@@ -3365,7 +3432,8 @@ const PartyPage = () => {
       }
 
       if (jsonObj.type === "party:queue_updated") {
-        setQueue(jsonObj.data.queue ?? []);
+        queueNowRef.current = jsonObj.data.queue ?? [];
+        setQueue(queueNowRef.current);
         if (isHost) notePartyQueue(partyId, jsonObj.data.queue); // what never got sung (the entry page's Sing again)
       }
 
@@ -3381,7 +3449,7 @@ const PartyPage = () => {
         setInParty(true); // this device's other microphones may join now
         partyAccess.open(); // and the songs' charts and stems load
         try { sessionStorage.removeItem(STALE_RETRY_KEY); } catch { /* */ } // in a party: a later stale link may retry again
-        if (state.queue) setQueue(state.queue);
+        if (state.queue) setQueue(queueNowRef.current = state.queue);
         // This browser's record of the party (logic/partyHistory.ts): Sing again and For you on the entry page
         const recordId = state.partyId ?? partyId;
         if (state.currentSong) notePartySong(recordId, state.currentSong, { host: isHost, me: currentUserNameRef.current });
@@ -3603,7 +3671,7 @@ const PartyPage = () => {
         if (isHost || scores.some(p => p.username === currentUserNameRef.current)) noteSongFinished(partyId);
         learnPlayerAvatars(scores);
         setEndScores(scores.sort((a, b) => totalOf(b) - totalOf(a)));
-        setNextSongInfo(jsonObj.data?.nextSong ?? null);
+        setNextSongInfo(pickBesideQueue(jsonObj.data?.nextSong, queueNowRef.current));
         setSongEnded(true);
         countdownStartRef.current = performance.now();
         setCountdownCancelled(false);
@@ -3789,12 +3857,12 @@ const PartyPage = () => {
   // A song whose chart is being made joins the queue at once (QueueAddSong, the chart pill)
   const handleQueueAddJob = usePartyChartJobs(wss);
 
-  const handleQueueRemove = useCallback((index: number) => {
-    if (wss) sendQueueRemove(wss, { index });
+  const handleQueueRemove = useCallback((index: number, entry: QueueEntry) => {
+    if (wss) sendQueueRemove(wss, { index, songId: entry.songId, jobId: entry.job?.id });
   }, [wss]);
 
-  const handleQueueReorder = useCallback((from: number, to: number) => {
-    if (wss) sendQueueReorder(wss, { from, to });
+  const handleQueueReorder = useCallback((from: number, to: number, entry: QueueEntry) => {
+    if (wss) sendQueueReorder(wss, { from, to, songId: entry.songId, jobId: entry.job?.id });
   }, [wss]);
 
   // Whose song an entry is (QueuePanel): a guest takes one from the host's list, or gives it back
@@ -3845,6 +3913,11 @@ const PartyPage = () => {
   const COUNTDOWN_DURATION = 6000; // ms
   const [countdownCancelled, setCountdownCancelled] = useState(false);
   const countdownCancelledRef = useRef(false);
+  // Whether a song comes after this one: the queue's next, or the similar one the server picked.
+  // Without one the host's score screen stays, with Play again and a way to pick a song
+  const goesOn = Boolean(firstPlayable(queue) ?? nextSongInfo);
+  const goesOnRef = useRef(goesOn);
+  goesOnRef.current = goesOn;
   useEffect(() => {
     if (!songEnded || !countdownStartRef.current) return;
     setCountdownCancelled(false);
@@ -3855,6 +3928,7 @@ const PartyPage = () => {
       // (the ring draws its own progress, CountdownRing: no page render per frame)
       if (performance.now() - countdownStartRef.current < COUNTDOWN_DURATION) return true;
       if (isHost) {
+        if (!goesOnRef.current) { cancelCountdown(); return false; } // (joiners read that they wait for the host)
         // Host: auto-advance to next song
         setSongEnded(false);
         advanceSong();
@@ -4065,12 +4139,19 @@ const PartyPage = () => {
     setSongEnded(false);
     advanceSong();
   };
+  // Nothing comes next: the host picks a song on the entry page, as when the party has none yet
+  // (the party stays); a co-host, who would leave the party there, adds one to the queue
+  const pickNext = () => {
+    if (isHost) { handleGoToMenu(); navigate('/'); return; }
+    setSongEnded(false);
+    setQueueOpen(true);
+  };
 
   // The party's queue, in the drawer, docked beside the player or on the second screen
   const queueProps = {
     queue, canManage: canControl, currentUserName, playerColors, playerAvatars, members, partyId,
     onAdd: handleQueueAdd, onAddJob: handleQueueAddJob, onRemove: handleQueueRemove, onReorder: handleQueueReorder, onAssign: handleQueueAssign,
-    hosts: queueHosts, onSkip: canControl && wss ? handleSkipSong : undefined, suggestFrom: partySuggestFrom, played: playedSongs,
+    hosts: queueHosts, onSkip: canControl && wss ? handleSkipSong : undefined, currentSongId: activeSongId, suggestFrom: partySuggestFrom, played: playedSongs,
   };
   // The singers' voices on this page's speakers (the host's): the volume menu's sliders and the mixer's
   const singerVoices = isHost && partySettings.voices && voices.singers ? {
@@ -4094,7 +4175,7 @@ const PartyPage = () => {
         onTogglePlay: canControl ? togglePlayback : undefined,
         ended: songEnded,
         onAgain: canControl ? singAgain : undefined,
-        onNext: canControl ? goOn : undefined,
+        onNext: canControl && goesOn ? goOn : undefined,
         speed: songRate, onSpeedChange: canControl ? changeSpeed : undefined, speedNote: stemsSatOut,
         songKey, onKeyChange: canControl ? changeKey : undefined, keyState,
       }}
@@ -4467,6 +4548,15 @@ const PartyPage = () => {
       {hotkeyNote && (
         <div className="absolute inset-x-0 top-16 z-30 flex justify-center pointer-events-none px-3">
           <div role="status" data-hotkey-note="" className="capsule px-4 py-2 text-white text-sm font-semibold tabular-nums">{hotkeyNote}</div>
+        </div>
+      )}
+
+      {/* A microphone of this device went away mid-song */}
+      {micNotice && (
+        <div className="absolute inset-x-0 top-16 z-30 flex justify-center pointer-events-none px-3">
+          <div role="alert" data-mic-notice={micNotice.what} className="pop max-w-sm px-4 py-2 text-white text-center text-sm animate-slide-up">
+            {micNotice.name ? `${micNotice.name}: ` : ''}{t(MIC_LOSS_TEXT[micNotice.what])}
+          </div>
         </div>
       )}
 
@@ -4891,18 +4981,23 @@ const PartyPage = () => {
                       <div className="pop-label mb-1">{t('profile.suggestions')}</div>
                       <ul className="space-y-1">
                         {mateSuggestions.slice(0, 4).map(s => (
-                          <li key={s.username} className="flex items-center justify-between gap-3 text-sm text-white/80">
-                            <span className="flex items-center gap-2 min-w-0">
+                          <li key={s.username} className="flex flex-wrap items-center justify-between gap-x-3 text-sm text-white/80">
+                            <span className="flex flex-1 items-center gap-2 min-w-0">
                               <Avatar username={s.username} src={s.avatar} size={20} />
                               <span className="truncate">{s.username}</span>
                             </span>
                             <button
                               type="button"
-                              onClick={() => requestFriend(s.username).then(() => setMateSuggestions(m => m.filter(x => x.username !== s.username))).catch(() => {})}
+                              onClick={() => {
+                                setMateNotAsked(null);
+                                requestFriend(s.username).then(() => setMateSuggestions(m => m.filter(x => x.username !== s.username)))
+                                  .catch(e => setMateNotAsked({ username: s.username, why: friendRequestErrorKey(e) }));
+                              }}
                               className="btn btn-sm btn-ghost h-7 px-3 text-xs flex-shrink-0"
                             >
                               + {t('friends.add')}
                             </button>
+                            {mateNotAsked?.username === s.username && <span role="status" className="basis-full mt-1 text-right text-xs text-red-300">{t(mateNotAsked.why, { name: s.username })}</span>}
                           </li>
                         ))}
                       </ul>
@@ -4986,8 +5081,13 @@ const PartyPage = () => {
                       {t('party.playAgain')}
                     </button>
   
+                    {!goesOn && (
+                      <button onClick={pickNext} className="btn btn-primary" data-pick-next="">
+                        {t(isHost ? 'party.browseSongs' : 'queue.addSong')}
+                      </button>
+                    )}
                     {/* Next Song — the host's appears when the countdown is cancelled, a co-host's at once */}
-                    {(countdownCancelled || !isHost) && (
+                    {goesOn && (countdownCancelled || !isHost) && (
                       <button
                         onClick={goOn}
                         className="btn btn-primary"
@@ -5004,7 +5104,7 @@ const PartyPage = () => {
                 )}
   
                 {/* Countdown circle — visible while countdown is running */}
-                {!countdownCancelled && <CountdownRing startRef={countdownStartRef} duration={COUNTDOWN_DURATION} />}
+                {!countdownCancelled && goesOn && <CountdownRing startRef={countdownStartRef} duration={COUNTDOWN_DURATION} />}
               </div>
             </div>
           </div>

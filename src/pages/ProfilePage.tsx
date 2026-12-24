@@ -20,7 +20,7 @@ import { completionText, starsFor } from '../logic/scoreScale';
 import { creditLine, fraction, profileList, progressText } from '../logic/achievements';
 import { profileView, sungTime } from '../logic/profileStats';
 import {
-  getProfile, getFriends, getSuggestions, searchUsers, requestFriend, acceptFriend, removeFriend, getMyScores,
+  getProfile, getFriends, getSuggestions, searchUsers, requestFriend, friendRequestErrorKey, acceptFriend, removeFriend, getMyScores,
 } from '../logic/authApi';
 import { appDomain } from '../GlobalConsts';
 import { deleteTake, makeShareVideo, scoreMelody, takeAudioBlob, takeAudioUrl } from '../logic/takes';
@@ -378,6 +378,7 @@ const FriendButton = ({ username, relation, onChange, compact = false }: { usern
   const { t } = useTranslation();
   const { user } = useAuth();
   const [busy, setBusy] = useState(false);
+  const [notSent, setNotSent] = useState<string | null>(null); // why the request did not go out (an i18n key)
   // In a list row the buttons are the small size; on the profile header the regular one
   const b = compact ? { primary: sm(btn.primary), quiet: sm(btn.quiet), danger: sm(btn.danger) } : btn;
   if (!user) {
@@ -386,7 +387,12 @@ const FriendButton = ({ username, relation, onChange, compact = false }: { usern
   }
   const act = (fn: (username: string) => Promise<Relation>) => async () => {
     setBusy(true);
-    try { onChange(await fn(username)); } catch { /* transient; the page state stays */ } finally { setBusy(false); }
+    setNotSent(null);
+    try {
+      onChange(await fn(username));
+    } catch (e) { // (the page state stays; answering or taking back a request says nothing: transient)
+      if (fn === requestFriend) setNotSent(friendRequestErrorKey(e));
+    } finally { setBusy(false); }
   };
   switch (relation) {
     case 'friends':
@@ -406,7 +412,12 @@ const FriendButton = ({ username, relation, onChange, compact = false }: { usern
         </span>
       );
     default:
-      return <button type="button" disabled={busy} onClick={act(requestFriend)} className={b.primary}>{t('friends.add')}</button>;
+      return (
+        <span className="inline-flex flex-col items-end gap-1">
+          <button type="button" disabled={busy} onClick={act(requestFriend)} className={b.primary}>{t('friends.add')}</button>
+          {notSent && <span role="status" className="max-w-48 text-right text-xs text-red-300">{t(notSent, { name: username })}</span>}
+        </span>
+      );
   }
 };
 

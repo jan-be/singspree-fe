@@ -1184,6 +1184,15 @@ export const getProfile = (username: string) => get<{ data: Profile }>(`/users/$
 export const searchUsers = (q: string) => get<{ data: UserSearchResult[] }>(`/users/search?q=${encodeURIComponent(q)}`).then(j => j.data);
 export const getFriends = () => get<{ data: FriendsData }>('/friends').then(j => j.data);
 export const getSuggestions = () => get<{ data: FriendSuggestion[] }>('/friends/suggestions').then(j => j.data);
+/**
+ * Why a friend request did not go out, as its i18n key (block.done takes the `name`). `blocked`: you blocked them
+ * yourself. That they blocked you is never said: `not_sent`, and whatever is not known here, reads neutrally.
+ */
+export const friendRequestErrorKey = (e: unknown): string => {
+  const code = e instanceof ApiError ? e.code : 'network';
+  if (code === 'blocked') return 'block.done';
+  return ['network', 'rate_limited', 'unauthorized'].includes(code) ? `auth.errors.${code}` : 'friends.notSent';
+};
 export const requestFriend = (username: string) => post<{ relation: Relation }>('/friends/request', { username }).then(j => j.relation);
 export const acceptFriend = (username: string) => post<{ relation: Relation }>('/friends/accept', { username }).then(j => j.relation);
 export const removeFriend = (username: string) => call<{ relation: Relation }>('DELETE', `/friends/${encodeURIComponent(username)}`).then(j => j.relation);

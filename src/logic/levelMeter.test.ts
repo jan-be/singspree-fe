@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { faderAt, faderKey, meterFall, meterFill, MUSIC_FULL } from './levelMeter';
+import { faderAt, faderKey, meterFall, meterFill, MUSIC_FULL, unmuteLevel } from './levelMeter';
 
 describe('a meter', () => {
   it('fills with the level, and never past its end', () => {
@@ -33,5 +33,33 @@ describe('a fader', () => {
     expect(faderKey('Home', 40)).toBe(0);
     expect(faderKey('End', 40)).toBe(100);
     expect(faderKey('a', 40)).toBeNull();
+  });
+});
+
+describe('what unmute brings back', () => {
+  it('the level it stood at, the usual one when it never stood above 0', () => {
+    expect(unmuteLevel(60, 80).level).toBe(60);
+    const last = unmuteLevel(0, 80);
+    expect(last.level).toBe(80);
+    last.at(45);
+    last.at(0);
+    expect(last.level).toBe(45);
+  });
+  it('not the low levels a fader dragged to 0 passes', () => {
+    const last = unmuteLevel(60, 100);
+    last.hold();
+    for (const v of [40, 12, 2, 0]) last.at(v);
+    last.letGo(0);
+    last.at(0);
+    expect(last.level).toBe(60);
+  });
+  it('the level a drag ends at', () => {
+    const last = unmuteLevel(60, 100);
+    last.hold();
+    last.at(20);
+    last.letGo(25);
+    last.at(25);
+    last.at(0);
+    expect(last.level).toBe(25);
   });
 });

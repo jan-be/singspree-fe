@@ -16,6 +16,8 @@ import { deleteBlock, getBlocks, putBlock, type BlockedPerson } from './authApi'
 const KEY = 'singspree_blocked';
 /** As many as an account may hold (backend BLOCKS_MAX) */
 const MAX = 500;
+/** An account's list that did not load is asked for again after these pauses, then not until the next page */
+const RETRY_MS = [5_000, 20_000, 60_000];
 
 /** Names are compared as the backend does (auth.ts usernameKey) */
 export const blockKey = (username: string) => username.toLocaleLowerCase('en');
@@ -49,6 +51,28 @@ function writeLocal(list: BlockedPerson[]) {
   } catch { /* private mode: the list lasts as long as the page */ }
 }
 
+/**
+ * The account's list on its way, and who was blocked (or unblocked: null) here meanwhile, by blockKey: the answer
+ * may be from before that. null once it is in, or for this browser's own list.
+ */
+let onItsWay: Map<string, BlockedPerson | null> | null = null;
+
+function load(owner: string, changes: Map<string, BlockedPerson | null>, tries = 0) {
+  if (onItsWay !== changes) return; // signed in or out meanwhile
+  getBlocks().then(list => {
+    if (onItsWay !== changes) return;
+    onItsWay = null;
+    const made = [...changes.values()].filter(p => p !== null).reverse();
+    publish({ owner, list: [...made, ...list.filter(p => !changes.has(blockKey(p.username)))] });
+  }).catch(() => { if (tries < RETRY_MS.length) setTimeout(() => load(owner, changes, tries + 1), RETRY_MS[tries]); });
+}
+
+/** Notes a change made while the list loads, the latest last */
+function noteChange(username: string, person: BlockedPerson | null) {
+  onItsWay?.delete(blockKey(username));
+  onItsWay?.set(blockKey(username), person);
+}
+
 /** The list as it is right now */
 export const blocksNow = () => state;
 
@@ -58,9 +82,10 @@ export const blocksNow = () => state;
  */
 export function readBlocks(owner: string | null) {
   if (state.owner === owner) return;
+  onItsWay = null;
   if (owner === null) { publish({ owner, list: readLocal() }); return; }
   publish({ owner, list: [] });
-  getBlocks().then(list => { if (state.owner === owner) publish({ owner, list }); }).catch(() => { /* nothing hidden until the next page */ });
+  load(owner, onItsWay = new Map());
 }
 
 const without = (list: BlockedPerson[], username: string) => list.filter(p => blockKey(p.username) !== blockKey(username));
@@ -70,7 +95,9 @@ export async function blockPerson(person: BlockedPerson) {
   const owner = state.owner ?? null;
   if (owner !== null) await putBlock(person.username);
   if ((state.owner ?? null) !== owner) return; // signed in or out meanwhile: that list is read anew
-  const list = [{ username: person.username, avatar: person.avatar }, ...without(state.list, person.username)];
+  const blocked = { username: person.username, avatar: person.avatar };
+  noteChange(person.username, blocked);
+  const list = [blocked, ...without(state.list, person.username)];
   if (owner === null) writeLocal(list);
   publish({ owner, list });
 }
@@ -80,6 +107,7 @@ export async function unblockPerson(username: string) {
   const owner = state.owner ?? null;
   if (owner !== null) await deleteBlock(username);
   if ((state.owner ?? null) !== owner) return;
+  noteChange(username, null);
   const list = without(state.list, username);
   if (owner === null) writeLocal(list);
   publish({ owner, list });

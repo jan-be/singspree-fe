@@ -10,7 +10,8 @@ import { createInferenceScheduler } from "./inferenceScheduler";
 import { createLevelCalibration } from "./levelCalibration";
 import { createFrameAgeMeter, createLagWatch, createMicCapture } from "./micChunker";
 import { PROVISIONAL, createProvisionalTracker } from "./provisionalPitch";
-import { openMicStream } from "./micStream";
+import { isDenied, isDeviceGone, openMicStream, whenTrackEnds } from "./micStream";
+import { createPitchWorkerKeeper } from "./pitchWorkerKeeper";
 import type { CaptureOutput, DisplayChunk, FrameAge, MicCapture, MicCaptureMessage, MicCaptureRequest, MicCaptureWorkerOptions, MicChunk, MicLevel, PitchWorkletOptions, PitchWorkletRequest } from "./micChunker";
 import type { PitchDetectRequest, PitchWorkerRequest, PitchWorkerResponse } from "./pitchModel";
 
@@ -49,6 +50,9 @@ export type MicAudioCallback = (samples: Float32Array<ArrayBuffer>, pos: number)
 
 /** Why joining failed, for the mic panel (micErrorKind) */
 export type MicErrorKind = 'denied' | 'noDevice' | 'failed';
+
+/** Why a running microphone cannot go on (initMicInput onLost): its device is gone, or its pitch detector */
+export type MicLoss = 'device' | 'pitch';
 
 /** What initMicInput is doing: opening the microphone, or loading the pitch detector */
 export type MicPhase = 'starting' | 'loading';
@@ -326,9 +330,8 @@ export const openMicCapture = (stream: MediaStream): Promise<MicCaptureHandle> =
  * a page and its model have to match (the worker feeds the network its own
  * window length and the runtime holds only its operators), and a page that
  * was open before an update keeps its worker's code for hours. So a new
- * network gets a new file name, and the one before stays where the pages
- * still open ask for it: public/model.ort is the first network, kept for
- * pages opened before 17 November 2026 (to go once those are gone).
+ * network gets a new file name, and the one before stays for some weeks,
+ * where the pages still open ask for it.
  */
 const PITCH_MODEL_URL = '/model-2.ort';
 
@@ -350,11 +353,8 @@ const startPitchWorker = (WorkerCtor: new () => Worker, modelPath: string) => ne
  * default was not tried in its place: micStream.ts) or 'failed'.
  */
 export const micErrorKind = (e: unknown): MicErrorKind => {
-  switch (typeof e === 'object' && e !== null && 'name' in e ? e.name : undefined) {
-    case 'NotAllowedError': case 'SecurityError': case 'PermissionDeniedError': return 'denied';
-    case 'NotFoundError': case 'OverconstrainedError': case 'DevicesNotFoundError': return 'noDevice';
-    default: return 'failed';
-  }
+  if (isDenied(e)) return 'denied';
+  return isDeviceGone(e) ? 'noDevice' : 'failed';
 };
 
 /**
@@ -362,6 +362,12 @@ export const micErrorKind = (e: unknown): MicErrorKind => {
  *   deviceId: a specific input device (from enumerateDevices), default otherwise
  *   onDeviceGone: that device is gone and the default microphone opened in its
  *     place (micStream.ts); without it a device that is gone is a failure
+ *   afterLoss: the microphone just went away by itself (micStream.ts)
+ *   stillWanted: false once another microphone was chosen meanwhile: this one
+ *     is let go of as it opens, and the call fails
+ *   onLost: the running microphone cannot go on: its track ended by itself, or
+ *     its pitch worker crashed and could not be started again. Once at most,
+ *     never after stopMicInput(); the caller still has to call that.
  *   gpu: try the WebGPU pitch worker first (opt-in, see pitchGpuFlag.ts); WASM if it cannot start
  *   provisional: the highway's earlier pitch (opt-in, see fastPitchFlag.ts)
  *   earlyContext: start the AudioWorklet path's AudioContext before the microphone (opt-in, see fastPitchFlag.ts)
@@ -369,21 +375,29 @@ export const micErrorKind = (e: unknown): MicErrorKind => {
  *     for permission), 'loading' while the pitch detector loads, which the
  *     first time means downloading ~1 MB (runtime and model, compressed)
  */
-export const initMicInput = async ({ deviceId, onDeviceGone, gpu = false, provisional = false, earlyContext = false, onPhase }: { deviceId?: string, onDeviceGone?: () => void, gpu?: boolean, provisional?: boolean, earlyContext?: boolean, onPhase?: (phase: MicPhase) => void } = {}): Promise<MicInput> => {
+export const initMicInput = async ({ deviceId, onDeviceGone, afterLoss, stillWanted = () => true, onLost, gpu = false, provisional = false, earlyContext = false, onPhase }: { deviceId?: string, onDeviceGone?: () => void, afterLoss?: boolean, stillWanted?: () => boolean, onLost?: (why: MicLoss) => void, gpu?: boolean, provisional?: boolean, earlyContext?: boolean, onPhase?: (phase: MicPhase) => void } = {}): Promise<MicInput> => {
   onPhase?.('starting');
   const earlyAudioContext = earlyContext && !hasTrackProcessor ? await startContextEarly() : null;
-  const stream = await openMicStream({ deviceId, onDeviceGone }).catch((e: unknown) => {
+  const stream = await openMicStream({ deviceId, onDeviceGone, afterLoss }).catch((e: unknown) => {
     earlyAudioContext?.close();
     throw e;
   });
+  if (!stillWanted()) {
+    stream.getTracks().forEach(t => t.stop());
+    earlyAudioContext?.close();
+    throw new Error('another microphone was chosen');
+  }
 
   // --- ONNX Worker setup ---
   onPhase?.('loading');
   let onnxWorker: Worker | null = null;
   let provider = 'wasm-min';
+  let startWorker = () => startPitchWorker(PitchWorkerMinimalUrl, PITCH_MODEL_URL);
   if (gpu) {
+    const startGpu = () => startPitchWorker(PitchWorkerGpuUrl, '/model-gpu.onnx');
     try {
-      ({ worker: onnxWorker, provider } = await startPitchWorker(PitchWorkerGpuUrl, '/model-gpu.onnx'));
+      ({ worker: onnxWorker, provider } = await startGpu());
+      startWorker = startGpu;
     } catch (e) {
       console.warn('[pitch] WebGPU worker unavailable, using WASM:', (e as Error).message);
     }
@@ -392,7 +406,7 @@ export const initMicInput = async ({ deviceId, onDeviceGone, gpu = false, provis
     try {
       // Our minimal ONNX Runtime (tools/ort-minimal): single-threaded, so it
       // starts on old Safari too, where the stock runtimes needed a fallback
-      ({ worker: onnxWorker, provider } = await startPitchWorker(PitchWorkerMinimalUrl, PITCH_MODEL_URL));
+      ({ worker: onnxWorker, provider } = await startWorker());
     } catch (e) {
       stream.getTracks().forEach(t => t.stop()); // no detector: let go of the microphone
       earlyAudioContext?.close();
@@ -430,7 +444,7 @@ export const initMicInput = async ({ deviceId, onDeviceGone, gpu = false, provis
   // One inference at a time, the newest window next: a device slower than
   // real time skips windows instead of falling ever further behind
   const scheduler = createInferenceScheduler(({ audio, volume, t, fric, pos }: PitchJob) => {
-    onnxWorker.postMessage({ type: 'detect', audio, volume, t, fric, pos } satisfies PitchWorkerRequest, [audio.buffer]);
+    keeper.post({ type: 'detect', audio, volume, t, fric, pos }, [audio.buffer]);
   });
 
   // A quiet mic's voice is boosted toward a common level before the model
@@ -451,9 +465,22 @@ export const initMicInput = async ({ deviceId, onDeviceGone, gpu = false, provis
     if (data.rawHz !== undefined && data.rawConf !== undefined && data.pos !== undefined) tellProvisional(data.rawHz, data.rawConf, data.pos);
   };
 
-  // Handle ONNX worker results
-  onnxWorker.onmessage = ({ data }: MessageEvent<PitchWorkerResponse>) => {
-    if (data.type === 'detect') {
+  // The microphone cannot go on: told once, and not once it was let go of
+  let over = false;
+  const lost = (why: MicLoss) => {
+    if (over) return;
+    over = true;
+    onLost?.(why);
+  };
+
+  // Handle ONNX worker results (a worker that crashes is started again: one of
+  // the same kind, since everything here is set up for its network)
+  const keeper = createPitchWorkerKeeper({
+    worker: onnxWorker,
+    start: async () => (await startWorker()).worker,
+    onRestart: () => scheduler.done(),
+    onGiveUp: () => lost('pitch'),
+    onAnswer: (data) => {
       scheduler.done();
       stats.droppedChunks = scheduler.dropped;
       // A scored window is a provisional one too, at no cost: the model has
@@ -477,8 +504,8 @@ export const initMicInput = async ({ deviceId, onDeviceGone, gpu = false, provis
       }
       if (data.error) stats.inferErrors++;
       processingCallback?.({ data: { freq, volume: data.volume, fric: data.fric ? 1 : 0, pos: data.pos, hzFirst: data.firstHz ?? 0, hzLast: data.rawHz ?? 0 } });
-    }
-  };
+    },
+  });
 
   // --- Audio capture ---
   // Use MediaStreamTrackProcessor on mobile to avoid AudioContext call-mode.
@@ -491,7 +518,7 @@ export const initMicInput = async ({ deviceId, onDeviceGone, gpu = false, provis
       : await initViaAudioWorklet(stream, display, earlyAudioContext);
   } catch (e) {
     stream.getTracks().forEach(t => t.stop()); // no capture: let go of the microphone and the workers
-    onnxWorker.terminate();
+    keeper.stop();
     displayWorker?.terminate();
     throw e;
   }
@@ -504,6 +531,7 @@ export const initMicInput = async ({ deviceId, onDeviceGone, gpu = false, provis
     lastPosAt === null || !active ? lastPos : lastPos + (performance.now() - lastPosAt) / 1000;
 
   const track = stream.getAudioTracks()[0];
+  const unwatchTrack = whenTrackEnds(track, () => lost('device'));
   const captureFacts: RecordingCapture = {
     path: capture.kind,                          // how the samples are read (MicrophoneInput.ts)
     pitch: provider,                             // which pitch worker ran: 'wasm-min' | 'webgpu' (older recordings: 'wasm', 'wasm-1.18')
@@ -616,6 +644,8 @@ export const initMicInput = async ({ deviceId, onDeviceGone, gpu = false, provis
     track,
     delayLead: secondNetwork ? MODEL_DELAY_LEAD : 0,
     stopMicInput: () => {
+      over = true;
+      unwatchTrack();
       processingCallback = null;
       provisionalCallback = null;
       audioCallback = null;
@@ -623,7 +653,7 @@ export const initMicInput = async ({ deviceId, onDeviceGone, gpu = false, provis
       clearInterval(ageInterval);
       captureAge();
       capture.stop();
-      onnxWorker.terminate();
+      keeper.stop();
       displayWorker?.terminate();
       recorder.stopAndUpload();
     },

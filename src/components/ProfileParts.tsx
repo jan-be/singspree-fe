@@ -79,14 +79,16 @@ export const Section = ({ id, title, children, aside }: { id?: string; title: Re
 /**
  * A button that deletes asks for a second click within 3 seconds (as the
  * queue's skip does), instead of the browser's confirm box: `armed` while it
- * waits; press(fn) arms it, or runs fn when armed.
+ * waits; press(fn) arms it, or runs fn when armed. `of`: what the click is
+ * about (the song on, for the skip); once that is another, it asks anew.
  */
-export const useSecondClick = (ms = 3000) => {
-  const [armed, setArmed] = useState(false);
+export const useSecondClick = (ms = 3000, of?: unknown) => {
+  const [armedFor, setArmedFor] = useState<{ of: unknown } | null>(null);
   useEffect(() => {
-    if (!armed) return;
-    const id = setTimeout(() => setArmed(false), ms);
+    if (!armedFor) return;
+    const id = setTimeout(() => setArmedFor(null), ms);
     return () => clearTimeout(id);
-  }, [armed, ms]);
-  return { armed, press: (fn: () => void) => { if (armed) { setArmed(false); fn(); } else setArmed(true); } };
+  }, [armedFor, ms]);
+  const armed = armedFor !== null && armedFor.of === of;
+  return { armed, press: (fn: () => void) => { if (armed) { setArmedFor(null); fn(); } else setArmedFor({ of }); } };
 };
