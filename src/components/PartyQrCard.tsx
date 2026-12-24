@@ -163,13 +163,13 @@ const PartyQrCard = ({ qrUrl, joinUrl, linkUrl, joiningOpen = true, controls = f
   if (!controls) {
     if (!showCode) {
       return (
-        <div className="pop absolute top-full right-0 mt-2.5 p-2 z-50 w-[17.5rem]" data-tour-pop="">
+        <div className="pop absolute top-full right-0 rtl:right-auto rtl:left-0 mt-2.5 p-2 z-50 w-[17.5rem]" data-tour-pop="">
           {joiningOpen ? link : <div className="p-2">{closed}</div>}
         </div>
       );
     }
     return (
-      <div className="absolute top-full right-0 mt-2.5 bg-white rounded-2xl p-5 shadow-[0_24px_60px_-16px_rgba(0,0,0,0.85)] flex flex-col items-center gap-3 z-50" style={{ minWidth: 220 }} data-tour-pop="">
+      <div className="absolute top-full right-0 rtl:right-auto rtl:left-0 mt-2.5 bg-white rounded-2xl p-5 shadow-[0_24px_60px_-16px_rgba(0,0,0,0.85)] flex flex-col items-center gap-3 z-50" style={{ minWidth: 220 }} data-tour-pop="">
         {code}
       </div>
     );
@@ -179,7 +179,7 @@ const PartyQrCard = ({ qrUrl, joinUrl, linkUrl, joiningOpen = true, controls = f
     // A popover with the white code on top (or the link alone, the code being in sight); scrolls when a
     // phone held sideways has no room for it all
     <div
-      className={`pop p-2 ${inline ? '' : 'absolute top-full right-0 mt-2.5 z-50 w-[17.5rem] max-h-[calc(100dvh-5rem)] overflow-y-auto overscroll-contain'}`}
+      className={`pop p-2 ${inline ? '' : 'absolute top-full right-0 rtl:right-auto rtl:left-0 mt-2.5 z-50 w-[17.5rem] max-h-[calc(100dvh-5rem)] overflow-y-auto overscroll-contain'}`}
       style={tourOpen ? TOUR_CAP(5) : undefined}
       data-party-door=""
       data-tour-pop=""
@@ -230,7 +230,7 @@ const PartyQrCard = ({ qrUrl, joinUrl, linkUrl, joiningOpen = true, controls = f
                 {p.away && <span className="text-white/40"> · {t('party.away')}</span>}
               </span>
               {p.host ? (
-                <span className="text-xs font-semibold text-white/55 pr-0.5">{t('party.hostRole')}</span>
+                <span className="text-xs font-semibold text-white/55 pe-0.5">{t('party.hostRole')}</span>
               ) : (<>
                 {!p.me && onKick && <KickButton name={p.name} onKick={onKick} />}
                 <button

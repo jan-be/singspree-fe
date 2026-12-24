@@ -40,7 +40,7 @@ const SoundBoard = ({ onPlay, silent }: SoundBoardProps) => {
             data-playing={until[name] ? '' : undefined}
             disabled={silent}
             onClick={() => play(name)}
-            className="flex items-center gap-2 h-10 px-3 rounded-xl text-left text-xs font-medium text-white/85 bg-white/[0.07] ring-1 ring-inset ring-white/[0.1] hover:bg-white/[0.14] hover:text-white active:scale-[0.97] transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed data-playing:bg-[#ff5cd6]/25 data-playing:ring-[#ff5cd6]/60"
+            className="flex items-center gap-2 h-10 px-3 rounded-xl text-start text-xs font-medium text-white/85 bg-white/[0.07] ring-1 ring-inset ring-white/[0.1] hover:bg-white/[0.14] hover:text-white active:scale-[0.97] transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed data-playing:bg-[#ff5cd6]/25 data-playing:ring-[#ff5cd6]/60"
           >
             <span aria-hidden="true" className="text-base leading-none">{FACES[name]}</span>
             <span className="truncate">{t(`desk.sound.${name}`)}</span>

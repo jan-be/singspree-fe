@@ -141,7 +141,7 @@ export const ChartHint = ({ query, offerKind, onMake, onSong, songLabel, compact
               {/* phones: the button under the name; wider screens: beside it */}
               <div className="flex-1 min-w-0 sm:flex sm:items-center sm:gap-3">
                 <div className="min-w-0 sm:flex-1">
-                  <div className="text-sm text-white font-medium leading-snug line-clamp-2 break-words">{r.title}</div>
+                  <div dir="auto" className="own-dir text-sm text-white font-medium leading-snug line-clamp-2 break-words">{r.title}</div>
                   <div className="mt-0.5 text-xs text-white/50 truncate">{[r.channel, r.duration ? formatTime(r.duration) : null].filter(Boolean).join(' · ')}</div>
                 </div>
                 <div className="mt-1.5 sm:mt-0 flex-shrink-0">
@@ -255,11 +255,11 @@ export const ChartMaking = ({ tracked, job, onSingNow, onDismiss, doneLabel }: C
           <div className={`pop-label ${done ? 'text-neon-green' : failed ? 'text-red-300' : 'text-[#d9a8ff]'}`}>
             {done ? t('search.generate.done') : failed ? t(`chartJob.reason.${reasonKey(job)}`) : t('search.generate.making')}
           </div>
-          <div className="mt-1 text-white text-sm font-semibold leading-snug tracking-[-0.01em] line-clamp-2 break-words">{title}</div>
-          {job?.artist && <div className="text-xs text-white/55 truncate">{job.artist}</div>}
+          <div dir="auto" className="own-dir mt-1 text-white text-sm font-semibold leading-snug tracking-[-0.01em] line-clamp-2 break-words">{title}</div>
+          {job?.artist && <div dir="auto" className="own-dir text-xs text-white/55 truncate">{job.artist}</div>}
         </div>
         {!making && (
-          <button type="button" onClick={onDismiss} title={t('chartJob.pill.dismiss')} aria-label={t('chartJob.pill.dismiss')} className="btn-icon w-8 h-8 -mt-1 -mr-1 self-start text-white/50">
+          <button type="button" onClick={onDismiss} title={t('chartJob.pill.dismiss')} aria-label={t('chartJob.pill.dismiss')} className="btn-icon w-8 h-8 -mt-1 -me-1 self-start text-white/50">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
           </button>
         )}

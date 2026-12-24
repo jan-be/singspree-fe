@@ -3,7 +3,7 @@ import { TextPage } from "../WrapperPage";
 import PrivacyPolicyContent from "./content/PrivacyPolicyContent";
 
 const PrivacyPolicyPage = () => (
-  <TextPage>
+  <TextPage dir="ltr">
     <PrivacyPolicyContent />
   </TextPage>
 );

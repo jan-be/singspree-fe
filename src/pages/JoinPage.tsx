@@ -102,7 +102,7 @@ const JoinPage = () => {
     return (
       <WrapperPage>
         <div className="text-center py-12 sm:py-20 max-w-md mx-auto">
-          <div className="mx-auto mb-6 w-20 h-20 rounded-full bg-panel border border-white/10 grid place-items-center text-3xl font-semibold text-white/60" aria-hidden="true">:(</div>
+          <div className="mx-auto mb-6 w-20 h-20 rounded-full bg-panel border border-white/10 grid place-items-center text-3xl font-semibold text-white/60" dir="ltr" aria-hidden="true">:(</div>
           <h2 className="text-2xl sm:text-3xl font-semibold tracking-[-0.02em] text-white mb-3 text-balance">{error}</h2>
           <p className="text-white/55 leading-relaxed mb-8 text-pretty">
             {error === t('join.partyNotFound') && t('join.partyNotFoundDesc', { partyId }).split('<1>').map((part, i) => {
@@ -128,7 +128,7 @@ const JoinPage = () => {
       <div className="max-w-md mx-auto sm:py-6">
         <div className="rounded-3xl bg-panel border border-white/10 shadow-[0_24px_60px_-20px_rgba(0,0,0,0.8)] p-6 sm:p-8">
           <h1 className="text-2xl sm:text-3xl font-semibold tracking-[-0.02em] text-white text-center mb-2">{t('join.title')}</h1>
-          <p className="text-center text-neon-cyan font-mono text-2xl font-semibold tracking-[0.35em] pl-[0.35em] mb-6">{partyId}</p>
+          <p className="text-center text-neon-cyan font-mono text-2xl font-semibold tracking-[0.35em] ps-[0.35em] mb-6">{partyId}</p>
 
           {party && (
             <div className="rounded-2xl bg-white/[0.05] border border-white/[0.08] px-4 py-3.5 mb-6 space-y-2.5 text-sm">

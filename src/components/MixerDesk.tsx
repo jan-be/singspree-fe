@@ -333,14 +333,14 @@ const MixerDesk = ({ volume, onVolumeChange, stems, nodes, voices, onAllowVoices
           <h3 className="pop-label text-[10px]">{t('desk.notOnSpeakers')}</h3>
           <ul className="mt-2 flex flex-wrap gap-1.5">
             {own.map(m => (
-              <li key={m.name} data-own-mic={m.name} className="inline-flex items-center gap-2 max-w-full h-9 pl-1 pr-2.5 rounded-full bg-white/[0.07] ring-1 ring-inset ring-white/[0.1]">
+              <li key={m.name} data-own-mic={m.name} className="inline-flex items-center gap-2 max-w-full h-9 ps-1 pe-2.5 rounded-full bg-white/[0.07] ring-1 ring-inset ring-white/[0.1]">
                 {face(m.name)}
                 <span className="truncate text-xs text-white/85">{m.name}</span>
                 <Meter read={m.level} movers={movers} className="h-6" />
               </li>
             ))}
             {off.slice(0, MAX_OFF).map(name => (
-              <li key={name} data-off={name} className="inline-flex items-center gap-2 max-w-full h-9 pl-1 pr-3 rounded-full bg-white/[0.04] ring-1 ring-inset ring-white/[0.08]">
+              <li key={name} data-off={name} className="inline-flex items-center gap-2 max-w-full h-9 ps-1 pe-3 rounded-full bg-white/[0.04] ring-1 ring-inset ring-white/[0.08]">
                 {face(name)}
                 <span className="truncate text-xs text-white/70">{name}</span>
                 <SingingLight name={name} store={store} movers={movers} />

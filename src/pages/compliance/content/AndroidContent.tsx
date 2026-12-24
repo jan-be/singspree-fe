@@ -29,7 +29,7 @@ const AndroidContent = ({ text, signUp }: { text: AndroidText; signUp?: React.Re
       <p>{text('intro')}</p>
     </header>
 
-    <ol className="list-decimal pl-5 space-y-2 marker:text-white/40">
+    <ol className="list-decimal ps-5 space-y-2 marker:text-white/40">
       <li>{text('step1')}</li>
       <li>{text('step2')}</li>
       <li>{text('step3')}</li>

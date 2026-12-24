@@ -168,7 +168,7 @@ const Composer = ({ songId, limits, onPosted, parent, initialText = '', onCancel
       <Avatar username={user.username} src={user.avatar} size={parent ? 28 : 36} className="mt-0.5" />
       <div className="flex-1 min-w-0">
         {recording ? (
-          <div className="flex items-center gap-3 h-11 rounded-2xl bg-white/[0.07] ring-1 ring-inset ring-[#ff5cd6]/50 pl-4 pr-1.5" role="status">
+          <div className="flex items-center gap-3 h-11 rounded-2xl bg-white/[0.07] ring-1 ring-inset ring-[#ff5cd6]/50 ps-4 pe-1.5" role="status">
             <span className="w-2.5 h-2.5 rounded-full bg-red-500 animate-pulse flex-shrink-0" aria-hidden="true" />
             <span className="text-sm text-white/85 tabular-nums whitespace-nowrap">
               <span className="sr-only">{t('watch.recording')} </span>
@@ -341,7 +341,7 @@ const Comment = ({ comment, mine, admin, small = false, onDeleted, onBlock, onRe
           </a>
           <time dateTime={comment.createdAt} className="text-xs text-white/45 whitespace-nowrap">{timeAgo(comment.createdAt, { lang: i18n.language })}</time>
         </div>
-        {comment.text && <p className="mt-0.5 text-[15px] leading-snug text-white/90 whitespace-pre-wrap break-words">{comment.text}</p>}
+        {comment.text && <p dir="auto" className="own-dir mt-0.5 text-[15px] leading-snug text-white/90 whitespace-pre-wrap break-words">{comment.text}</p>}
         {comment.voice && (
           <VoicePlayer src={`${apiUrl}${comment.voice.url}`} seconds={comment.voice.seconds} peaks={comment.voice.peaks} className="mt-1.5" />
         )}
@@ -351,7 +351,7 @@ const Comment = ({ comment, mine, admin, small = false, onDeleted, onBlock, onRe
           </p>
         )}
         {blockFailed && <p role="alert" className="mt-1.5 text-xs text-[#ff8a97]">{t(blockFailed)}</p>}
-        <div className="mt-1 -ml-1.5 flex flex-wrap items-center gap-x-0.5" data-comment-under="">
+        <div className="mt-1 -ms-1.5 flex flex-wrap items-center gap-x-0.5" data-comment-under="">
           <button type="button" onClick={() => cast('up')} aria-pressed={vote === 'up'} aria-label={t('watch.like')} title={t('watch.like')} data-comment-vote="up" className={`${UNDER} px-1.5`}>
             <ThumbIcon size={14} filled={vote === 'up'} />
             {likes > 0 && <span className="tabular-nums" data-comment-likes="">{compactNumber(likes, i18n.language)}</span>}
@@ -396,7 +396,7 @@ const Comment = ({ comment, mine, admin, small = false, onDeleted, onBlock, onRe
             <MoreIcon size={16} />
           </button>
           {menu && (
-            <div role="menu" className="pop absolute right-0 top-full mt-1 z-30 w-max min-w-44 max-w-[min(18rem,80vw)] p-1.5" data-comment-menu="">
+            <div role="menu" className="pop absolute right-0 rtl:right-auto rtl:left-0 top-full mt-1 z-30 w-max min-w-44 max-w-[min(18rem,80vw)] p-1.5" data-comment-menu="">
               {!reportSettled && (
                 <button type="button" role="menuitem" onClick={report} className="menu-item" data-comment-action="report">
                   <FlagIcon size={14} className="flex-shrink-0" />
@@ -528,7 +528,7 @@ const Thread = ({ comment, songId, limits, admin, focus = false, blockedKeys, is
       <Comment comment={comment} mine={comment.mine} admin={admin} onDeleted={id => onDeleted(id, 1 + count)} onBlock={onBlock} onReply={() => reply(comment.id, '')} />
       {(replying || counted > 0) && (
         // (under the comment's words: its picture's width and the gap to them)
-        <div className="mt-2 pl-12 space-y-3">
+        <div className="mt-2 ps-12 space-y-3">
           {replying && (
             <Composer key={replying.n} songId={songId} limits={limits} parent={replying.to} initialText={replying.text} onPosted={posted} onCancel={() => setReplying(null)} />
           )}
@@ -538,7 +538,7 @@ const Thread = ({ comment, songId, limits, admin, focus = false, blockedKeys, is
               onClick={toggle}
               aria-expanded={open}
               data-replies-toggle=""
-              className="-ml-2.5 h-8 px-2.5 rounded-full inline-flex items-center gap-1.5 text-[13px] font-semibold text-white/80 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+              className="-ms-2.5 h-8 px-2.5 rounded-full inline-flex items-center gap-1.5 text-[13px] font-semibold text-white/80 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
             >
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" className={`transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true"><path d="M5 9l7 7 7-7" /></svg>
               {t('watch.replies', { count: counted })}
@@ -708,7 +708,7 @@ const SongComments = ({ songId, total, onTotalChange, limits, onBlocksChange, fo
             <p role="status" data-just-blocked="" className="mt-6 -mb-1 text-sm text-white/60">
               {t('block.done', { name: undoable.username })}{' '}
               <button type="button" onClick={undoBlock} className="underline underline-offset-2 text-white/85 hover:text-white cursor-pointer">{t('block.undo')}</button>
-              {undoFailed && <span role="alert" className="ml-2 text-[#ff8a97]">{t('block.failed')}</span>}
+              {undoFailed && <span role="alert" className="ms-2 text-[#ff8a97]">{t('block.failed')}</span>}
             </p>
           )}
           {shown.length === 0 ? (
@@ -741,7 +741,7 @@ const SongComments = ({ songId, total, onTotalChange, limits, onBlocksChange, fo
       )}
       {blockedCount > 0 && (
         <div className="mt-6 text-xs text-white/40" data-blocked-note="">
-          <button type="button" onClick={() => setShowBlocked(s => !s)} aria-expanded={showBlocked} className="hover:text-white/80 underline underline-offset-2 decoration-white/20 cursor-pointer text-left">
+          <button type="button" onClick={() => setShowBlocked(s => !s)} aria-expanded={showBlocked} className="hover:text-white/80 underline underline-offset-2 decoration-white/20 cursor-pointer text-start">
             {t('block.hidden', { count: blockedCount })}
           </button>
           {showBlocked && <BlockedList className="mt-2 max-w-sm" />}

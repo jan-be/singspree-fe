@@ -282,6 +282,7 @@ const ShareCardImage = React.forwardRef<HTMLDivElement, ShareCardImageProps>(fun
   return (
     <div
       ref={ref}
+      dir="ltr"
       aria-hidden="true"
       style={{
         position: "fixed", left: 0, top: 0, transform: "translateX(-10000px)", pointerEvents: "none",

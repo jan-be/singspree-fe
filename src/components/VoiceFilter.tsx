@@ -113,7 +113,8 @@ const VoiceFilter = ({ value, onChange, chipClass }: { value: VoiceWindow | null
     }
     const r = el.getBoundingClientRect();
     const width = Math.min(PANEL_WIDTH, hi - lo - 2 * EDGE);
-    const left = Math.min(Math.max(lo + EDGE, r.left), hi - EDGE - width);
+    const from = view.getComputedStyle(el).direction === 'rtl' ? r.right - width : r.left;
+    const left = Math.min(Math.max(lo + EDGE, from), hi - EDGE - width);
     setPlace({ left: left - r.left, width });
   }, [open]);
 
@@ -146,7 +147,7 @@ const VoiceFilter = ({ value, onChange, chipClass }: { value: VoiceWindow | null
       >
         <MicIcon size={14} />
         {label(value)}
-        <DropdownChevron open={open} className="-mr-0.5" />
+        <DropdownChevron open={open} className="-me-0.5" />
       </button>
 
       {open && (
@@ -162,7 +163,7 @@ const VoiceFilter = ({ value, onChange, chipClass }: { value: VoiceWindow | null
           </div>
 
           {/* the songs at each pitch, the window's lit */}
-          <div className="relative h-14 flex items-end gap-px px-[9px]" aria-hidden="true">
+          <div dir="ltr" className="relative h-14 flex items-end gap-px px-[9px]" aria-hidden="true">
             {bars.map(b => (
               <div
                 key={b.p}
@@ -172,7 +173,7 @@ const VoiceFilter = ({ value, onChange, chipClass }: { value: VoiceWindow | null
             ))}
           </div>
 
-          <div className="range-dual mt-1">
+          <div dir="ltr" className="range-dual mt-1">
             <div className="absolute left-[9px] right-[9px] top-1/2 -translate-y-1/2 h-1 rounded-full bg-white/20">
               <div className="absolute h-full rounded-full bg-hot" style={{ left: pct(lo), right: `calc(100% - ${pct(hi)})` }} />
             </div>
@@ -202,7 +203,7 @@ const VoiceFilter = ({ value, onChange, chipClass }: { value: VoiceWindow | null
               <span key={p} className="absolute -translate-x-1/2" style={{ left: pct(p) }}>{noteName(p, lang)}</span>
             ))}
           </div>
-          <div className="flex justify-between text-[11px] text-white/30" aria-hidden="true">
+          <div dir="ltr" className="flex justify-between text-[11px] text-white/30" aria-hidden="true">
             <span>← {t('sections.voiceLower')}</span>
             {counts && shown && <span className="text-white/50 tabular-nums">{t('again.songs', { count: inWindow })}</span>}
             <span>{t('sections.voiceHigher')} →</span>

@@ -51,7 +51,7 @@ const GoogleLogo = () => (
 
 const inputClass = 'field h-12 px-4';
 // The six digits: big and spaced; the extra left padding makes up for the spacing after the last digit
-const codeInputClass = 'field h-14 pl-[calc(1rem+0.4em)] pr-4 text-center font-mono text-2xl font-semibold tracking-[0.4em]';
+const codeInputClass = 'field h-14 ps-[calc(1rem+0.4em)] pe-4 text-center font-mono text-2xl font-semibold tracking-[0.4em]';
 const labelClass = 'block text-xs font-medium text-white/55 mb-1.5';
 const hintClass = 'text-xs text-white/45 mt-1.5';
 const primaryClass = 'btn btn-primary btn-lg w-full';
@@ -303,7 +303,7 @@ const AuthPage = () => {
                     <button type="button" onClick={editor.choose} disabled={busy || editor.busy} className="relative flex rounded-full flex-shrink-0 group"
                       aria-label={picture ? t('avatar.change') : t('avatar.add')} title={picture ? t('avatar.change') : t('avatar.add')}>
                       <Avatar username={username.trim()} preview={picture?.url} size={48} className="text-xl transition-opacity group-hover:opacity-85" />
-                      <span aria-hidden="true" className="absolute -right-1 -bottom-1 w-5 h-5 rounded-full fill-hot grid place-items-center ring-2 ring-panel">
+                      <span aria-hidden="true" className="absolute -right-1 rtl:right-auto rtl:-left-1 -bottom-1 w-5 h-5 rounded-full fill-hot grid place-items-center ring-2 ring-panel">
                         <CameraIcon />
                       </span>
                     </button>

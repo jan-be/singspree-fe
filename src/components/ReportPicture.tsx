@@ -61,7 +61,7 @@ const ReportPicture = ({ path, where, className = '' }: ReportPictureProps) => {
         aria-label={t('avatar.report')}
         title={t('avatar.report')}
         data-report-picture=""
-        className={`w-6 h-6 -ml-1.5 rounded-full grid place-items-center text-white/30 hover:text-white hover:bg-white/10 transition-colors cursor-pointer ${className}`}
+        className={`w-6 h-6 -ms-1.5 rounded-full grid place-items-center text-white/30 hover:text-white hover:bg-white/10 transition-colors cursor-pointer ${className}`}
       >
         <FlagIcon size={13} />
       </button>

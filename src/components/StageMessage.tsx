@@ -32,7 +32,7 @@ export const StageMessageForm = ({ shown, onShow, suggestion }: StageMessageForm
           className="field w-full h-10 px-3 text-sm"
         />
         {offer && offer !== text && (
-          <button type="button" onClick={() => setText(offer)} className="mt-2 block max-w-full truncate text-left text-xs text-white/60 hover:text-white cursor-pointer" data-message-suggestion="">
+          <button type="button" onClick={() => setText(offer)} className="mt-2 block max-w-full truncate text-start text-xs text-white/60 hover:text-white cursor-pointer" data-message-suggestion="">
             + {offer}
           </button>
         )}

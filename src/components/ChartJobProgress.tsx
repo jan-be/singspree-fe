@@ -64,7 +64,7 @@ const ChartJobProgress = ({ job, className = '' }: ChartJobProgressProps) => {
         className="mt-1 h-1.5 rounded-full bg-white/10 overflow-hidden"
       >
         <div
-          className={`h-full w-full origin-left rounded-full transition-transform duration-1000 ease-linear ${
+          className={`h-full w-full origin-left rtl:origin-right rounded-full transition-transform duration-1000 ease-linear ${
             done ? 'bg-neon-green' : job.status === 'queued' ? 'bg-white/25 animate-pulse' : 'bg-gradient-to-r from-[#ff5cd6] to-[#c04bff]'
           }`}
           style={{ transform: `scaleX(${job.status === 'queued' ? 0.04 : Math.max(0.03, fraction)})` }}

@@ -86,7 +86,7 @@ const VoicePlayer = ({ src, seconds, peaks, className = '' }: VoicePlayerProps) 
   const bars = peaks.length ? peaks : Array.from({ length: 48 }, () => 12);
 
   return (
-    <div className={`inline-flex items-center gap-3 max-w-full rounded-full bg-white/[0.07] ring-1 ring-inset ring-white/[0.1] pl-1.5 pr-4 py-1.5 ${className}`} data-voice-player="">
+    <div dir="ltr" className={`inline-flex items-center gap-3 max-w-full rounded-full bg-white/[0.07] ring-1 ring-inset ring-white/[0.1] pl-1.5 pr-4 py-1.5 ${className}`} data-voice-player="">
       <button
         type="button"
         onClick={toggle}

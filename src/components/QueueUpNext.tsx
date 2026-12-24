@@ -52,11 +52,11 @@ const QueueUpNext = ({ store, endAt, song }: QueueUpNextProps) => {
             className="hidden sm:block h-7 aspect-video object-cover rounded-md flex-shrink-0"
           />
         )}
-        <span className="flex flex-col items-start min-w-0 max-w-56 leading-tight text-left">
+        <span className="flex flex-col items-start min-w-0 max-w-56 leading-tight text-start">
           <span className="text-[9px] uppercase tracking-wider text-neon-green font-bold">{t('queue.upNext')}</span>
-          <span className="max-w-full truncate text-xs" lang={names.lang}>
+          <span dir="auto" className="own-dir max-w-full truncate text-xs" lang={names.lang}>
             {names.title}
-            {names.artist && <span className="font-normal text-white/55"> · {names.artist}</span>}
+            {names.artist && <span className="font-normal text-white/55"> · <bdi>{names.artist}</bdi></span>}
           </span>
         </span>
       </span>

@@ -149,7 +149,7 @@ const NotificationBell = ({ username }: { username: string }) => {
         {unseen > 0 && (
           <span
             aria-hidden="true"
-            className="fill-hot absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full text-[11px] font-bold leading-[18px] text-center tabular-nums ring-2 ring-[#1c1640]"
+            className="fill-hot absolute -top-0.5 -right-0.5 rtl:right-auto rtl:-left-0.5 min-w-[18px] h-[18px] px-1 rounded-full text-[11px] font-bold leading-[18px] text-center tabular-nums ring-2 ring-[#1c1640]"
           >
             {unseen > BADGE_MAX ? `${BADGE_MAX}+` : unseen}
           </span>
@@ -160,7 +160,7 @@ const NotificationBell = ({ username }: { username: string }) => {
         <div
           role="dialog"
           aria-label={t('notifications.title')}
-          className="pop absolute right-0 top-full mt-2 w-80 max-w-[calc(100vw-2rem)] z-50 overflow-hidden"
+          className="pop absolute right-0 rtl:right-auto rtl:left-0 top-full mt-2 w-80 max-w-[calc(100vw-2rem)] z-50 overflow-hidden"
         >
           <div className="px-4 pt-3.5 pb-3 border-b border-white/[0.07] text-sm font-semibold tracking-[-0.01em] text-white">{t('notifications.title')}</div>
           {items.length === 0 ? (

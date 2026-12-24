@@ -12,7 +12,7 @@ const NotFoundPage = () => {
   return (
     <WrapperPage>
       <div className="text-center py-12 sm:py-20 max-w-md mx-auto">
-        <div className="mx-auto mb-6 w-20 h-20 rounded-full bg-panel border border-white/10 grid place-items-center text-3xl font-semibold text-white/60" aria-hidden="true">:(</div>
+        <div className="mx-auto mb-6 w-20 h-20 rounded-full bg-panel border border-white/10 grid place-items-center text-3xl font-semibold text-white/60" dir="ltr" aria-hidden="true">:(</div>
         <h1 className="text-2xl sm:text-3xl font-semibold tracking-[-0.02em] text-white mb-3 text-balance">{t('notFound.title')}</h1>
         <p className="text-white/55 leading-relaxed mb-8 text-pretty">{t('notFound.description')}</p>
         <button

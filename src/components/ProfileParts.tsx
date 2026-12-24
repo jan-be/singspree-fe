@@ -59,10 +59,10 @@ export const PageHeader = ({ picture, title, children, action }: { picture: Reac
   <header className={`${panelBox} flex flex-wrap items-center gap-4 sm:gap-5 min-h-50 sm:min-h-32`}>
     {picture}
     <div className="flex-1 min-w-0">
-      <h1 className="text-2xl font-bold tracking-[-0.02em] text-white truncate">{title}</h1>
+      <h1 dir="auto" className="own-dir text-2xl font-bold tracking-[-0.02em] text-white truncate">{title}</h1>
       {children}
     </div>
-    <div className="w-full pl-[88px] sm:w-auto sm:pl-0 sm:flex-shrink-0">{action}</div>
+    <div className="w-full ps-[88px] sm:w-auto sm:ps-0 sm:flex-shrink-0">{action}</div>
   </header>
 );
 

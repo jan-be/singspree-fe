@@ -86,7 +86,7 @@ const SongInfo = ({ songId, song, social, onSocial, onArtist }: {
   return (
     <div className="mt-4 flex flex-wrap items-start justify-between gap-x-6 gap-y-3" data-song-info="">
       <div className="min-w-0" lang={names.lang} title={names.roman}>
-        <h1 className="m-0 text-xl sm:text-[1.4rem] font-semibold tracking-[-0.015em] leading-tight text-white text-balance">
+        <h1 dir="auto" className="own-dir m-0 text-xl sm:text-[1.4rem] font-semibold tracking-[-0.015em] leading-tight text-white text-balance">
           {names.title}
         </h1>
         <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-white/60">
@@ -95,12 +95,12 @@ const SongInfo = ({ songId, song, social, onSocial, onArtist }: {
               type="button"
               onClick={() => onArtist(song.artist!)}
               data-song-artist=""
-              className="p-0 bg-transparent border-0 text-white/85 font-medium cursor-pointer hover:text-white hover:underline underline-offset-2 text-left"
+              className="p-0 bg-transparent border-0 text-white/85 font-medium cursor-pointer hover:text-white hover:underline underline-offset-2 text-start"
             >
-              {names.artist}
+              <bdi>{names.artist}</bdi>
             </button>
           ) : (
-            <span className="text-white/85 font-medium">{names.artist}</span>
+            <span className="text-white/85 font-medium"><bdi>{names.artist}</bdi></span>
           )}
           {social && (
             <>
@@ -133,7 +133,7 @@ const SongInfo = ({ songId, song, social, onSocial, onArtist }: {
             aria-label={t('watch.like')}
             title={t('watch.like')}
             data-like=""
-            className="h-full pl-4 pr-3 inline-flex items-center gap-2 cursor-pointer text-white/85 hover:text-white hover:bg-white/[0.09] aria-pressed:text-white transition-colors"
+            className="h-full ps-4 pe-3 inline-flex items-center gap-2 cursor-pointer text-white/85 hover:text-white hover:bg-white/[0.09] aria-pressed:text-white transition-colors"
           >
             <ThumbIcon size={18} filled={social?.vote === 'up'} />
             <span className="tabular-nums">{social ? compactNumber(social.likes, i18n.language) : '–'}</span>
@@ -146,7 +146,7 @@ const SongInfo = ({ songId, song, social, onSocial, onArtist }: {
             aria-label={t('watch.dislike')}
             title={t('watch.dislike')}
             data-dislike=""
-            className="h-full pl-3 pr-4 inline-flex items-center cursor-pointer text-white/85 hover:text-white hover:bg-white/[0.09] aria-pressed:text-white transition-colors"
+            className="h-full ps-3 pe-4 inline-flex items-center cursor-pointer text-white/85 hover:text-white hover:bg-white/[0.09] aria-pressed:text-white transition-colors"
           >
             <ThumbIcon size={18} down filled={social?.vote === 'down'} />
           </button>
@@ -159,7 +159,7 @@ const SongInfo = ({ songId, song, social, onSocial, onArtist }: {
         </button>
         {askSignIn && (
           // (under the buttons, towards the side they have room on: a phone has them at the page's left)
-          <div className="pop absolute left-0 lg:left-auto lg:right-0 top-full mt-2 z-30 w-60 p-3 text-sm text-white/85">
+          <div className="pop absolute left-0 lg:left-auto lg:right-0 rtl:left-auto rtl:right-0 lg:rtl:right-auto lg:rtl:left-0 top-full mt-2 z-30 w-60 p-3 text-sm text-white/85">
             <p className="m-0">{t('watch.signInToLike')}</p>
             <a href={`/login?next=${encodeURIComponent(location.pathname)}`} target="_blank" rel="noopener" className="btn btn-sm btn-primary no-underline mt-2">
               {t('auth.signIn')}
@@ -228,19 +228,19 @@ const Recommendations = ({ suggestFrom, queuedIds, onAdd, row = false, canPlace 
                   disabled={!onAdd || queued}
                   onClick={() => add(song)}
                   title={queued ? t('queue.inQueue') : t('watch.addToQueue')}
-                  className="group block w-full text-left enabled:cursor-pointer"
+                  className="group block w-full text-start enabled:cursor-pointer"
                 >
                   <span className="relative block overflow-hidden rounded-xl bg-white/[0.05]">
                     <img src={`https://i.ytimg.com/vi/${song.videoId}/mqdefault.jpg`} alt="" loading="lazy" className="block w-full aspect-video object-cover" />
                     {song.generated && <AiBadge look="pill" beta={song.beta} />}
-                    <span className="absolute right-1.5 bottom-1.5">
+                    <span className="absolute right-1.5 rtl:right-auto rtl:left-1.5 bottom-1.5">
                       {queued ? <span className="w-7 h-7 rounded-full bg-black/60 grid place-items-center"><InListMark label={t('queue.inQueue')} /></span>
                         : onAdd && <span aria-hidden="true" className="w-7 h-7 rounded-full bg-black/60 text-white grid place-items-center text-base leading-none">+</span>}
                     </span>
                   </span>
                   <span className="block mt-1.5" lang={names.lang}>
-                    <span className="block text-[13px] font-semibold leading-snug text-white line-clamp-2">{names.title}</span>
-                    <span className="block mt-0.5 text-xs text-white/55 truncate">{names.artist}</span>
+                    <span dir="auto" className="own-dir block text-[13px] font-semibold leading-snug text-white line-clamp-2">{names.title}</span>
+                    <span dir="auto" className="own-dir block mt-0.5 text-xs text-white/55 truncate">{names.artist}</span>
                   </span>
                 </button>
               </li>
@@ -289,15 +289,15 @@ const Recommendations = ({ suggestFrom, queuedIds, onAdd, row = false, canPlace 
                   disabled={!onAdd || queued}
                   onClick={() => add(song)}
                   title={queued ? t('queue.inQueue') : t('watch.addToQueue')}
-                  className="group w-full flex items-start gap-3 rounded-xl p-1.5 -mx-1.5 text-left transition-colors enabled:cursor-pointer enabled:hover:bg-white/[0.07]"
+                  className="group w-full flex items-start gap-3 rounded-xl p-1.5 -mx-1.5 text-start transition-colors enabled:cursor-pointer enabled:hover:bg-white/[0.07]"
                 >
                   <span className="relative block w-40 flex-shrink-0 overflow-hidden rounded-xl bg-white/[0.05]">
                     <img src={`https://i.ytimg.com/vi/${song.videoId}/mqdefault.jpg`} alt="" loading="lazy" className="block w-full aspect-video object-cover" />
                     {song.generated && <AiBadge look="pill" beta={song.beta} />}
                   </span>
                   <span className="flex-1 min-w-0 pt-0.5" lang={names.lang}>
-                    <span className="block text-sm font-semibold leading-snug text-white line-clamp-2">{names.title}</span>
-                    <span className="block mt-0.5 text-[13px] text-white/55 truncate">{names.artist}</span>
+                    <span dir="auto" className="own-dir block text-sm font-semibold leading-snug text-white line-clamp-2">{names.title}</span>
+                    <span dir="auto" className="own-dir block mt-0.5 text-[13px] text-white/55 truncate">{names.artist}</span>
                     {n ? <span className="block text-xs text-white/40 tabular-nums">{playsText(t, n, i18n.language)}</span> : null}
                   </span>
                   <span className="self-center flex-shrink-0">

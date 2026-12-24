@@ -32,7 +32,7 @@ export const BlockedList = ({ empty = null, className = '' }: { empty?: React.Re
         {list.map(p => (
           <li key={p.username} className="flex items-center gap-3 py-2">
             <Avatar username={p.username} src={p.avatar} size={28} />
-            <span className="flex-1 min-w-0 truncate text-sm text-white/85">{p.username}</span>
+            <span dir="auto" className="own-dir flex-1 min-w-0 truncate text-sm text-white/85">{p.username}</span>
             <button type="button" onClick={() => free(p.username)} disabled={busy === p.username} className="btn btn-sm btn-ghost text-xs" data-unblock={p.username}>
               {t('block.unblock')}
             </button>
@@ -78,7 +78,7 @@ export const BlockPerson = ({ person, onBlocked, className = '' }: { person: Blo
         <button type="button" onClick={() => act(() => unblock(name))} disabled={state === 'busy'} className="underline underline-offset-2 text-white/80 hover:text-white cursor-pointer">
           {t('block.unblock')}
         </button>
-        {(state === 'block.failed' || state === 'block.limit') && <span role="alert" className="ml-2 text-[#ff8a97]">{t(state)}</span>}
+        {(state === 'block.failed' || state === 'block.limit') && <span role="alert" className="ms-2 text-[#ff8a97]">{t(state)}</span>}
       </p>
     );
   }

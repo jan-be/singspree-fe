@@ -41,7 +41,7 @@ const quietActionClass = "flex-shrink-0 h-8 px-3 rounded-full font-medium text-w
 
 /** One quiet line: what is left, one action (or two), its ✕. As wide as its words, at the start of the songs' column */
 const QuietBar = ({ text, action, onAction, onClose, closeLabel, secondary }: QuietBarProps) => (
-  <div data-sing-again className="relative mb-5 w-fit max-w-full flex items-center gap-1 rounded-2xl border border-white/[0.08] bg-white/[0.03] pl-4 pr-1 py-1 text-[13px] text-white/60 text-start">
+  <div data-sing-again className="relative mb-5 w-fit max-w-full flex items-center gap-1 rounded-2xl border border-white/[0.08] bg-white/[0.03] ps-4 pe-1 py-1 text-[13px] text-white/60 text-start">
     <span className="flex-1 min-w-0 text-pretty py-1">{text}</span>
     {secondary && (
       <button type="button" onClick={secondary.onClick} disabled={secondary.disabled} className={quietActionClass}>

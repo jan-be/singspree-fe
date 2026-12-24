@@ -62,7 +62,7 @@ const FireTvContent = ({ text, store }: { text: FireTvText; store: AmazonStore }
       className="block w-full h-auto"
     />
 
-    <ol className="list-decimal pl-5 space-y-1 leading-normal marker:text-white/40">
+    <ol className="list-decimal ps-5 space-y-1 leading-normal marker:text-white/40">
       <li>{text('step1')}</li>
       <li>{text('step2')}</li>
       <li>{text('step3')}</li>

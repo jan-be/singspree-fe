@@ -76,8 +76,8 @@ const ResultRow = ({ result, onOpen }: { result: ListenResult; onOpen: ListenPan
           : <span className="block w-full aspect-video rounded-xl bg-white/[0.06]" />}
       </div>
       <div className="min-w-0 flex-1">
-        <div className="text-white font-semibold leading-snug truncate">{names.title}</div>
-        <div className="text-sm text-white/60 truncate">{names.artist}</div>
+        <div dir="auto" className="own-dir text-white font-semibold leading-snug truncate">{names.title}</div>
+        <div dir="auto" className="own-dir text-sm text-white/60 truncate">{names.artist}</div>
         <div className="mt-2.5 flex flex-wrap gap-2">
           <button type="button" className="btn btn-sm btn-primary" onClick={() => onOpen(result, true)}>
             {t('listen.singFrom', { time: formatTime(result.offset) })}
@@ -128,7 +128,7 @@ const ListenPanel = ({ state, meter, onStop, onRetry, onClose, onOpen }: ListenP
       <div className={CARD}>
         <div className="flex items-start justify-between gap-3 mb-3">
           <div className="text-white font-semibold">{t('listen.found', { count: state.results.length })}</div>
-          <button type="button" onClick={onClose} title={t('listen.close')} aria-label={t('listen.close')} className="btn-icon w-8 h-8 -mt-1 -mr-1 text-white/50">
+          <button type="button" onClick={onClose} title={t('listen.close')} aria-label={t('listen.close')} className="btn-icon w-8 h-8 -mt-1 -me-1 text-white/50">
             <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
           </button>
         </div>

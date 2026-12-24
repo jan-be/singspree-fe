@@ -3,7 +3,7 @@ import { TextPage } from "../WrapperPage";
 import ContactContent from "./content/ContactContent";
 
 const ContactPage = () => (
-  <TextPage>
+  <TextPage dir="ltr">
     <ContactContent />
   </TextPage>
 );

@@ -311,7 +311,7 @@ export function PreviewStage({ children }: { children: ReactNode }) {
           {/* the picture's own edge, as on the cards */}
           <div className="absolute inset-0 rounded-[inherit] ring-1 ring-inset ring-white/10" />
           {silent && (
-            <span className="absolute bottom-2 right-2 h-6 w-6 rounded-full bg-black/70 text-white flex items-center justify-center">
+            <span className="absolute bottom-2 right-2 rtl:right-auto rtl:left-2 h-6 w-6 rounded-full bg-black/70 text-white flex items-center justify-center">
               <SpeakerIcon level={0} size={13} />
             </span>
           )}

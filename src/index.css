@@ -3,6 +3,19 @@
 /* Phones in landscape: little height, so overlays and stacks go compact */
 @custom-variant short (@media (max-height: 500px));
 
+/* A page read from the right (Arabic). Margins, padding, borders and alignment follow by themselves (ms-, pe-,
+   border-s, text-start); a place, a corner or a movement says both: `left-0 rtl:left-auto rtl:right-0`. Not
+   start-0 or rounded-s: for old browsers (vite.config.ts) the build ties those to the text's language instead
+   of the page's direction. (Tailwind's own rtl: needs :where(), which those browsers do not know.) */
+@custom-variant rtl ([dir="rtl"] &);
+
+/* A name or a title, with dir="auto": read in its own direction ("Wham!" stays that, a long one is cut at its
+   end), on the side of the page everything else starts from */
+@utility own-dir {
+  text-align: left;
+  [dir="rtl"] & { text-align: right; }
+}
+
 @theme {
   --color-neon-cyan: #00e5ff;
   --color-neon-magenta: #ff00e5;
@@ -253,6 +266,8 @@
     background-image: linear-gradient(135deg, var(--hot-from) 0%, var(--hot-to) 100%);
   }
   .switch[aria-checked="true"]::after { transform: translateX(1rem); }
+  [dir="rtl"] .switch::after { left: auto; right: 0.125rem; }
+  [dir="rtl"] .switch[aria-checked="true"]::after { transform: translateX(-1rem); }
   .switch:disabled { opacity: 0.5; cursor: not-allowed; }
   .switch:focus-visible { outline: 2px solid rgba(255, 255, 255, 0.7); outline-offset: 2px; }
 
@@ -317,7 +332,9 @@
   .menu-item:hover { background: rgba(255, 255, 255, 0.11); color: #fff; }
 
   /* Slider with a filled track: set --v (0%..100%) and --accent on the input */
+  /* (left to right in every language, as the fill of its track is) */
   .range {
+    direction: ltr;
     -webkit-appearance: none;
     appearance: none;
     width: 100%;
@@ -575,6 +592,7 @@
   transform-origin: left;
   animation: grow-x var(--reveal-ms, 1s) cubic-bezier(0.5, 1, 0.89, 1) var(--reveal-delay, 0ms) backwards;
 }
+[dir="rtl"] .animate-grow-x { transform-origin: right; }
 @keyframes grow-x {
   from { transform: scaleX(0); }
 }
@@ -759,7 +777,7 @@ html[data-keynav] label:has(> input:focus-visible) {
   display: grid;
   grid-template-columns: 1fr;
   min-width: 0;
-  transition: grid-template-columns 300ms cubic-bezier(0.2, 0, 0, 1), opacity 300ms cubic-bezier(0.2, 0, 0, 1), margin-left 300ms cubic-bezier(0.2, 0, 0, 1);
+  transition: grid-template-columns 300ms cubic-bezier(0.2, 0, 0, 1), opacity 300ms cubic-bezier(0.2, 0, 0, 1), margin-inline-start 300ms cubic-bezier(0.2, 0, 0, 1);
 }
 .ui-queue-label > *,
 .up-next > * {
@@ -770,7 +788,7 @@ html[data-keynav] label:has(> input:focus-visible) {
 .ui-queue:has(.up-next[data-shown]) .ui-queue-label {
   grid-template-columns: 0fr;
   opacity: 0;
-  margin-left: -0.375rem;
+  margin-inline-start: -0.375rem;
 }
 [data-ui="idle"] .ui-queue-label {
   transition-duration: 500ms;
@@ -783,9 +801,9 @@ html[data-keynav] label:has(> input:focus-visible) {
 .up-next:not([data-shown]) {
   grid-template-columns: 0fr;
   opacity: 0;
-  margin-left: -0.375rem;
+  margin-inline-start: -0.375rem;
   visibility: hidden;
-  transition: grid-template-columns 400ms cubic-bezier(0.2, 0, 0, 1), opacity 400ms cubic-bezier(0.2, 0, 0, 1), margin-left 400ms cubic-bezier(0.2, 0, 0, 1), visibility 0s linear 400ms;
+  transition: grid-template-columns 400ms cubic-bezier(0.2, 0, 0, 1), opacity 400ms cubic-bezier(0.2, 0, 0, 1), margin-inline-start 400ms cubic-bezier(0.2, 0, 0, 1), visibility 0s linear 400ms;
 }
 .up-next[data-shown] {
   transition-duration: 500ms;

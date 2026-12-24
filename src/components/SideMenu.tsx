@@ -68,7 +68,7 @@ const SideMenu = () => {
         aria-haspopup="dialog"
         aria-label={t('footer.menu')}
         title={t('footer.menu')}
-        className="btn-icon sm:hidden -ml-1.5"
+        className="btn-icon sm:hidden -ms-1.5"
       >
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
           <path d="M4 6h16M4 12h16M4 18h16" />
@@ -87,11 +87,11 @@ const SideMenu = () => {
             aria-modal={open || undefined} /* closed, it is still in the page: logic/spatialNav.ts would keep the arrow keys inside it */
             aria-label={t('footer.menu')}
             inert={!open}
-            className={`fixed inset-y-0 left-0 z-[61] w-72 max-w-[85vw] flex flex-col bg-stage border-r border-white/[0.08] shadow-2xl transition-[translate,visibility] duration-200 ease-out motion-reduce:transition-none ${open ? 'translate-x-0 visible' : '-translate-x-full invisible'}`}
+            className={`fixed inset-y-0 left-0 rtl:left-auto rtl:right-0 z-[61] w-72 max-w-[85vw] flex flex-col bg-stage border-e border-white/[0.08] shadow-2xl transition-[translate,visibility] duration-200 ease-out motion-reduce:transition-none ${open ? 'translate-x-0 visible' : '-translate-x-full rtl:translate-x-full invisible'}`}
           >
             <div className="flex items-center justify-between gap-2 px-4 py-2.5 border-b border-white/[0.06]">
               <Wordmark height={32} className="-my-1" />
-              <button ref={closeRef} type="button" onClick={close} aria-label={t('footer.closeMenu')} title={t('footer.closeMenu')} className="btn-icon -mr-1.5">
+              <button ref={closeRef} type="button" onClick={close} aria-label={t('footer.closeMenu')} title={t('footer.closeMenu')} className="btn-icon -me-1.5">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
                   <path d="M6 6l12 12M18 6L6 18" />
                 </svg>

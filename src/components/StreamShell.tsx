@@ -181,7 +181,7 @@ const StreamShell = ({ search, actions, filters, onChange, children }: StreamShe
       <div className="flex-1 flex min-w-0">
         {/* Beside the page, from lg on */}
         {!closed && (
-          <aside className="hidden lg:flex flex-col w-60 flex-shrink-0 sticky top-14 h-[calc(100vh-3.5rem)] overflow-y-auto overscroll-contain border-r border-white/[0.06]">
+          <aside className="hidden lg:flex flex-col w-60 flex-shrink-0 sticky top-14 h-[calc(100vh-3.5rem)] overflow-y-auto overscroll-contain border-e border-white/[0.06]">
             {nav}
           </aside>
         )}
@@ -202,11 +202,11 @@ const StreamShell = ({ search, actions, filters, onChange, children }: StreamShe
           aria-modal="true"
           aria-label={t('footer.menu')}
           inert={!drawer}
-          className={`fixed inset-y-0 left-0 z-[61] w-72 max-w-[85vw] flex flex-col bg-stage border-r border-white/[0.08] shadow-2xl overflow-y-auto overscroll-contain transition-[translate,visibility] duration-200 ease-out motion-reduce:transition-none ${drawer ? 'translate-x-0 visible' : '-translate-x-full invisible'}`}
+          className={`fixed inset-y-0 left-0 rtl:left-auto rtl:right-0 z-[61] w-72 max-w-[85vw] flex flex-col bg-stage border-e border-white/[0.08] shadow-2xl overflow-y-auto overscroll-contain transition-[translate,visibility] duration-200 ease-out motion-reduce:transition-none ${drawer ? 'translate-x-0 visible' : '-translate-x-full rtl:translate-x-full invisible'}`}
         >
           <div className="flex items-center justify-between gap-2 px-4 py-2.5 border-b border-white/[0.06]">
             <Wordmark height={32} className="-my-1" />
-            <button ref={closeRef} type="button" onClick={() => setDrawer(false)} aria-label={t('footer.closeMenu')} title={t('footer.closeMenu')} className="btn-icon -mr-1.5">
+            <button ref={closeRef} type="button" onClick={() => setDrawer(false)} aria-label={t('footer.closeMenu')} title={t('footer.closeMenu')} className="btn-icon -me-1.5">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
                 <path d="M6 6l12 12M18 6L6 18" />
               </svg>

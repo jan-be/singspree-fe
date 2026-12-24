@@ -67,7 +67,8 @@ const StageControls = ({ playing, onTogglePlay, wide = false, onToggleWide, lyri
       // drag along the bar that started on a selection dragged the selection instead)
       className="absolute inset-x-0 bottom-0 z-20 pb-[env(safe-area-inset-bottom)] select-none pointer-events-none"
     >
-      <div className="relative mx-4 h-[3.25rem]">
+      {/* (left to right in every language, as a player's controls are) */}
+      <div dir="ltr" className="relative mx-4 h-[3.25rem]">
         {/* The progress bar: across the page above the buttons, or, the controls away, slim at the very bottom.
             A compositor layer of its own: the cursor moves every few frames */}
         <div data-ui-keep="" className="ui-bar absolute inset-x-0 bottom-10 will-change-transform pointer-events-auto">
@@ -89,7 +90,7 @@ const StageControls = ({ playing, onTogglePlay, wide = false, onToggleWide, lyri
             </button>
           )}
           {/* "1:05 / 3:20", written by the timeline as the song moves (or a drag) */}
-          <span ref={timeRef} className={`${onTogglePlay ? 'pl-1' : 'pl-1.5'} text-[13px] font-medium tabular-nums text-white/85 whitespace-nowrap`} />
+          <span ref={timeRef} className={`${onTogglePlay ? 'ps-1' : 'ps-1.5'} text-[13px] font-medium tabular-nums text-white/85 whitespace-nowrap`} />
           <span className="flex-1" />
           {lyricsLanguage && (
             <span className="contents" data-translation={translation}>

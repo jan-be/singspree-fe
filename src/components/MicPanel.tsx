@@ -91,7 +91,7 @@ export interface MicPanelProps {
 const Latency = ({ store }: { store: LatencyStore }) => {
   const latencyMs = useStoreValue(store);
   if (latencyMs == null) return null;
-  return <span className="flex items-center gap-1"><PingIndicator latencyMs={latencyMs} size={10} />{Math.round(latencyMs)} ms</span>;
+  return <span dir="ltr" className="flex items-center gap-1"><PingIndicator latencyMs={latencyMs} size={10} />{Math.round(latencyMs)} ms</span>;
 };
 /** level 0..~0.3 → bar width % (the same curve as the main meter) */
 const levelPct = (level: number | undefined) => Math.min(100, Math.round(Math.sqrt(Math.min(1, (level ?? 0) / 0.25)) * 100));
@@ -333,14 +333,14 @@ const MicPanel = ({
         }`}
       >
         {starting ? <Spinner className="w-4 h-4" /> : micActive ? <MicIcon size={18} strokeWidth={1.8} /> : <MicOffIcon size={18} strokeWidth={1.8} />}
-        {micError && !starting && <span aria-hidden="true" className="absolute top-1 right-1 w-2 h-2 rounded-full bg-red-500 ring-2 ring-[#1e183e]" />}
+        {micError && !starting && <span aria-hidden="true" className="absolute top-1 right-1 rtl:right-auto rtl:left-1 w-2 h-2 rounded-full bg-red-500 ring-2 ring-[#1e183e]" />}
       </button>
 
       {open && (
         // On phones the button sits near the middle of a narrow screen, so the
         // panel spans the width under the capsule instead of hanging off its edge
         <div
-          className="pop fixed inset-x-3 top-[4.25rem] sm:absolute sm:inset-x-auto sm:top-full sm:right-0 sm:mt-2.5 sm:w-[19rem] max-h-[calc(100dvh-5.5rem)] overflow-y-auto p-4 z-50 space-y-4 text-sm"
+          className="pop fixed inset-x-3 top-[4.25rem] sm:absolute sm:inset-x-auto sm:top-full sm:right-0 sm:rtl:right-auto sm:rtl:left-0 sm:mt-2.5 sm:w-[19rem] max-h-[calc(100dvh-5.5rem)] overflow-y-auto p-4 z-50 space-y-4 text-sm"
           style={tourOpen ? TOUR_CAP(5.5) : undefined}
           data-tour-pop=""
         >
@@ -440,7 +440,7 @@ const MicPanel = ({
                 aria-expanded={moreOpen}
                 className="w-full flex items-center justify-between text-sm font-medium text-white cursor-pointer"
               >
-                <span>{t('mic.more')}{multiMic.slots.length > 0 && <span className="ml-1.5 text-white/45">({multiMic.slots.length})</span>}</span>
+                <span>{t('mic.more')}{multiMic.slots.length > 0 && <span className="ms-1.5 text-white/45">({multiMic.slots.length})</span>}</span>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"
                   className={`transition-transform ${moreOpen ? 'rotate-180' : ''}`}><path d="m6 9 6 6 6-6" /></svg>
               </button>

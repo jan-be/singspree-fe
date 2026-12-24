@@ -346,7 +346,7 @@ const SearchBar = forwardRef<SearchBarHandle, SearchBarProps>(({
   return (
     <div>
       <div className="relative">
-        <div className="absolute left-3 top-1/2 -translate-y-1/2 text-white/40 pointer-events-none">
+        <div className="absolute left-3 rtl:left-auto rtl:right-3 top-1/2 -translate-y-1/2 text-white/40 pointer-events-none">
           <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <circle cx="11" cy="11" r="8" />
             <line x1="21" y1="21" x2="16.65" y2="16.65" />
@@ -361,13 +361,13 @@ const SearchBar = forwardRef<SearchBarHandle, SearchBarProps>(({
           onChange={handleChange}
           onKeyDown={handleKeyDown}
           autoComplete="off"
-          className={`field h-10 rounded-xl pl-9 text-sm ${canListen ? (text ? 'pr-[5.5rem]' : 'pr-14') : (text ? 'pr-12' : 'pr-4')} [&::-webkit-search-cancel-button]:hidden`}
+          className={`field h-10 rounded-xl ps-9 text-sm ${canListen ? (text ? 'pe-[5.5rem]' : 'pe-14') : (text ? 'pe-12' : 'pe-4')} [&::-webkit-search-cancel-button]:hidden`}
         />
         {text && (
           <button
             type="button"
             onClick={clearSearch}
-            className={`btn-icon absolute ${canListen ? 'right-12' : 'right-1'} top-1/2 -translate-y-1/2 w-8 h-8 text-white/50`}
+            className={`btn-icon absolute ${canListen ? 'right-12 rtl:right-auto rtl:left-12' : 'right-1 rtl:right-auto rtl:left-1'} top-1/2 -translate-y-1/2 w-8 h-8 text-white/50`}
             title={t('search.clear')}
             aria-label={t('search.clear')}
           >
@@ -380,7 +380,7 @@ const SearchBar = forwardRef<SearchBarHandle, SearchBarProps>(({
         {canListen && <button
           type="button"
           onClick={listening ? stopListening : startListening}
-          className={`btn-icon absolute right-2 top-1/2 -translate-y-1/2 w-10 h-10 ${listening ? 'text-white bg-gradient-to-br from-[#ff4fd8] to-[#8b5cf6]' : 'text-white/70'}`}
+          className={`btn-icon absolute right-2 rtl:right-auto rtl:left-2 top-1/2 -translate-y-1/2 w-10 h-10 ${listening ? 'text-white bg-gradient-to-br from-[#ff4fd8] to-[#8b5cf6]' : 'text-white/70'}`}
           title={listening ? t('listen.stop') : t('listen.button')}
           aria-label={listening ? t('listen.stop') : t('listen.button')}
           aria-pressed={Boolean(listening)}

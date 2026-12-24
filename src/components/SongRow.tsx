@@ -48,12 +48,12 @@ export const RowSongCard = ({ song, onPick, className, glow = false, children }:
           loading="lazy"
         />
         {song.isDuet && (
-          <span className="absolute top-1.5 right-1.5 h-5 px-1 rounded-full bg-black/65 text-white flex items-center"><DuetIcon size={11} strokeWidth={2.2} /></span>
+          <span className="absolute top-1.5 right-1.5 rtl:right-auto rtl:left-1.5 h-5 px-1 rounded-full bg-black/65 text-white flex items-center"><DuetIcon size={11} strokeWidth={2.2} /></span>
         )}
       </div>
       <div className="pt-2 px-0.5" lang={names.lang} title={names.roman}>
-        <div className="text-white font-semibold text-[14px] leading-snug truncate">{names.title}</div>
-        <div className="text-white/50 text-[12.5px] leading-snug truncate">{names.artist}</div>
+        <div dir="auto" className="own-dir text-white font-semibold text-[14px] leading-snug truncate">{names.title}</div>
+        <div dir="auto" className="own-dir text-white/50 text-[12.5px] leading-snug truncate">{names.artist}</div>
         {children}
       </div>
     </Link>

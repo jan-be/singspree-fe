@@ -134,6 +134,8 @@ const AdminConsole = ({ myId, tab }: { myId: number; tab: Tab }) => {
 
   return (
     <WrapperPage>
+      {/* (its texts are English or German) */}
+      <div dir="ltr">
       <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
         <div className="min-w-0">
           <h1 className="text-3xl sm:text-4xl font-semibold tracking-[-0.025em] text-white">{t('admin.title')}</h1>
@@ -158,6 +160,7 @@ const AdminConsole = ({ myId, tab }: { myId: number; tab: Tab }) => {
         {tab === 'charts' && <AdminChartJobs active={overview?.chartJobsActive} actions={actions} />}
         {tab === 'accounts' && <AdminAccounts myId={myId} overview={overview} actions={actions} />}
         {tab === 'sites' && <AdminSites onError={fail} />}
+      </div>
       </div>
     </WrapperPage>
   );

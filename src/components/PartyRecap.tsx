@@ -122,8 +122,8 @@ const PartyRecap = ({ recap, onClose }: PartyRecapProps) => {
   return (
     <section data-party-recap="" aria-labelledby="party-recap-title"
       className="relative mb-6 max-w-md text-start rounded-3xl bg-panel border border-white/10 shadow-[0_24px_60px_-20px_rgba(0,0,0,0.8)] p-5 sm:p-6">
-      <button type="button" onClick={onClose} className="btn-icon w-8 h-8 text-white/50 absolute right-3 top-3" aria-label={t('share.close')}>✕</button>
-      <h2 id="party-recap-title" className="text-2xl font-semibold tracking-[-0.02em] text-white pr-8">{t('party.recap.title')}</h2>
+      <button type="button" onClick={onClose} className="btn-icon w-8 h-8 text-white/50 absolute right-3 rtl:right-auto rtl:left-3 top-3" aria-label={t('share.close')}>✕</button>
+      <h2 id="party-recap-title" className="text-2xl font-semibold tracking-[-0.02em] text-white pe-8">{t('party.recap.title')}</h2>
       <p className="mt-1 text-sm text-white/60 text-pretty">{notice}</p>
 
       {loading ? (
@@ -167,7 +167,7 @@ const PartyRecap = ({ recap, onClose }: PartyRecapProps) => {
                     <div className="text-sm text-white truncate" lang={names.lang}>{names.title}</div>
                     <div className="text-xs text-white/50 truncate" lang={names.lang}>{names.artist}</div>
                   </div>
-                  <div className="text-right flex-shrink-0">
+                  <div className="text-end flex-shrink-0">
                     <div className="text-sm font-semibold text-white tabular-nums">{fmt(s.score)}</div>
                     {s.partial
                       ? <div className="text-[11px] text-white/45">{t('profile.stoppedAt', { percent: completionText(s.completion ?? 0, i18n.language) })}</div>
@@ -191,7 +191,7 @@ const PartyRecap = ({ recap, onClose }: PartyRecapProps) => {
               </h3>
               <ul className="flex flex-wrap gap-2">
                 {achievements.map(a => (
-                  <li key={a.key} className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.06] border border-white/[0.08] pl-2 pr-3 py-1 text-sm text-white">
+                  <li key={a.key} className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.06] border border-white/[0.08] ps-2 pe-3 py-1 text-sm text-white">
                     <span aria-hidden="true">{a.icon}</span>{a.name}
                   </li>
                 ))}

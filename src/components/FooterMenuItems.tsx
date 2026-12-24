@@ -55,7 +55,7 @@ const FooterMenuItems = ({ onNavigate, out }: { onNavigate: () => void; out?: st
         </span>
       </button>
       {languages && (
-        <div className="ml-4 pl-1 border-l border-white/10">
+        <div className="ms-4 ps-1 border-s border-white/10">
           {supportedLanguages.map(lang => (
             <button
               key={lang}

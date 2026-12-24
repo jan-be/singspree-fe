@@ -139,7 +139,7 @@ const FeedbackPrompt = ({ where, between = false, getContext }: FeedbackPromptPr
           onClick={close}
           title={t('feedback.close')}
           aria-label={t('feedback.close')}
-          className="btn-icon w-7 h-7 -mr-1.5 -mt-1 text-white/50 text-xs flex-shrink-0"
+          className="btn-icon w-7 h-7 -me-1.5 -mt-1 text-white/50 text-xs flex-shrink-0"
         >
           &#10005;
         </button>

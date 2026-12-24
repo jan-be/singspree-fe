@@ -3,7 +3,7 @@ import { TextPage } from "../WrapperPage";
 import TermsOfServiceContent from "./content/TermsOfServiceContent";
 
 const TermsOfServicePage = () => (
-  <TextPage>
+  <TextPage dir="ltr">
     <TermsOfServiceContent />
   </TextPage>
 );

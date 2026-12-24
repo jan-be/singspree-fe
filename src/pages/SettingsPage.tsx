@@ -586,7 +586,7 @@ const SettingsPage = () => {
         title={t('settings.title')}
         action={<Link to={`/u/${encodeURIComponent(user.username)}`} className={btn.quiet}>{t('settings.viewProfile')}</Link>}
       >
-        <div className="text-sm text-white/60 mt-0.5 truncate">{user.username}</div>
+        <div dir="auto" className="own-dir text-sm text-white/60 mt-0.5 truncate">{user.username}</div>
       </PageHeader>
 
       <PrivacySection />

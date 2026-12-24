@@ -41,7 +41,7 @@ const ChartJobPill = () => {
     <div
       className={`fixed flex flex-col gap-2 pointer-events-none ${
         // party page: under the bar, below its popovers and the queue drawer; elsewhere above the home page's footer bar
-        inParty ? 'z-30 top-14 left-3 w-72 max-w-[calc(100%-1.5rem)]' : 'z-50 bottom-12 left-4 right-4 sm:right-auto sm:w-80'
+        inParty ? 'z-30 top-14 left-3 rtl:left-auto rtl:right-3 w-72 max-w-[calc(100%-1.5rem)]' : 'z-50 bottom-12 left-4 right-4 sm:right-auto sm:rtl:right-4 sm:rtl:left-auto sm:w-80'
       }`}
       aria-label={t('chartJob.pill.title')}
     >
@@ -66,14 +66,14 @@ const ChartJobPill = () => {
                   {done ? t('chartJob.pill.ready') : t('chartJob.pill.making')}
                 </div>
                 <div className="mt-0.5 text-sm text-white font-semibold tracking-[-0.01em] truncate" title={title}>{title}</div>
-                {job?.artist && <div className="text-xs text-white/55 truncate">{job.artist}</div>}
+                {job?.artist && <div dir="auto" className="own-dir text-xs text-white/55 truncate">{job.artist}</div>}
               </div>
               <button
                 type="button"
                 onClick={() => forget(e.id)}
                 title={t('chartJob.pill.dismiss')}
                 aria-label={t('chartJob.pill.dismiss')}
-                className="btn-icon w-7 h-7 -mr-1 -mt-1 text-white/50 text-xs"
+                className="btn-icon w-7 h-7 -me-1 -mt-1 text-white/50 text-xs"
               >
                 &#10005;
               </button>

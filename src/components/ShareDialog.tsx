@@ -68,7 +68,7 @@ const ShareDialog = ({ share, onClose }: ShareDialogProps) => {
         <video src={share.url} controls autoPlay playsInline className="max-h-[70vh] max-w-full rounded-2xl shadow-2xl bg-black" onClick={e => e.stopPropagation()} />
       ) : kind === "audio" ? (
         <div className="pop w-full max-w-sm p-4 flex flex-col gap-3" onClick={e => e.stopPropagation()}>
-          <div className="text-sm font-medium text-white truncate">{share.data?.title}</div>
+          <div dir="auto" className="own-dir text-sm font-medium text-white truncate">{share.data?.title}</div>
           <audio src={share.url} controls autoPlay className="w-full" />
         </div>
       ) : (

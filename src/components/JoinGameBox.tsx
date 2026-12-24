@@ -66,7 +66,7 @@ const JoinGameBox = ({ autoFocus = false }: { autoFocus?: boolean }) => {
   return (
     <form onSubmit={handleSubmit}>
       <div className="rounded-3xl bg-panel border border-white/10 shadow-[0_24px_60px_-20px_rgba(0,0,0,0.8)]">
-        <div className="p-6 space-y-4 text-left">
+        <div className="p-6 space-y-4 text-start">
           <div>
             <label htmlFor="join-party-id" className="block text-xs font-medium text-white/55 mb-1.5">{t('join.partyCode')}</label>
             <input

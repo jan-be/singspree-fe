@@ -48,7 +48,7 @@ const PartyPeople = ({ members = [], playerAvatars, playerColors, currentUserNam
             );
             const canOpen = name !== currentUserName && Boolean(playerAvatars?.[name]);
             return (
-              <li key={name} title={title} className={`rounded-full ring-2 ring-[#251e48] ${i ? '-ml-1.5' : ''}`} style={{ zIndex: SHOWN - i }}>
+              <li key={name} title={title} className={`rounded-full ring-2 ring-[#251e48] ${i ? '-ms-1.5' : ''}`} style={{ zIndex: SHOWN - i }}>
                 {canOpen ? (
                   <button type="button" onClick={() => setOpen(o => (o === name ? null : name))} aria-expanded={open === name} className="block rounded-full">
                     {face}
@@ -58,7 +58,7 @@ const PartyPeople = ({ members = [], playerAvatars, playerColors, currentUserNam
             );
           })}
           {more > 0 && (
-            <li className="-ml-1.5 rounded-full ring-2 ring-[#251e48] bg-white/[0.12] text-white/80 text-[11px] font-semibold tabular-nums grid place-items-center" style={{ width: SIZE, height: SIZE }} title={ordered.slice(SHOWN).join(', ')}>
+            <li className="-ms-1.5 rounded-full ring-2 ring-[#251e48] bg-white/[0.12] text-white/80 text-[11px] font-semibold tabular-nums grid place-items-center" style={{ width: SIZE, height: SIZE }} title={ordered.slice(SHOWN).join(', ')}>
               +{more}
             </li>
           )}

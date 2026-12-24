@@ -1109,6 +1109,7 @@ const MusicBars = ({ store, isHost, playerColors, playerParts, playerDifficultie
     // stops meanwhile, see draw), and a click there still pauses and resumes
     <div
       ref={measureRef}
+      dir="ltr" // (time runs to the right in every language)
       className="w-full mx-auto relative overflow-hidden"
       style={visible ? undefined : { opacity: 0 }}
       aria-hidden={visible ? undefined : true}

@@ -25,6 +25,7 @@ const PingIndicator = ({ latencyMs, size }: { latencyMs: number; size: number })
 
   return (
     <span
+      dir="ltr"
       className="relative inline-flex items-end cursor-default select-none"
       style={{ width: totalWidth, height: size }}
       onMouseEnter={() => setHovered(true)}

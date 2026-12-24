@@ -4,9 +4,9 @@ import { SparklesIcon } from "./Icons";
 // corner: sticks out of a small thumbnail's top-left corner (queue, search rows);
 // pill: sits inside a big card next to its other pills (the song grid, the score screen)
 const LOOKS = {
-  sm: { box: 'absolute -top-1 -left-1 h-[15px] px-[3px] gap-0.5 rounded-[5px] text-[9px] font-black', icon: 10 },
-  md: { box: 'absolute -top-1.5 -left-1.5 h-[18px] px-1 gap-0.5 rounded-md text-[10px] font-bold', icon: 12 },
-  pill: { box: 'absolute top-2 left-2 h-6 px-1.5 gap-1 rounded-full text-[11px] font-bold', icon: 14 },
+  sm: { box: 'absolute -top-1 -left-1 rtl:left-auto rtl:-right-1 h-[15px] px-[3px] gap-0.5 rounded-[5px] text-[9px] font-black', icon: 10 },
+  md: { box: 'absolute -top-1.5 -left-1.5 rtl:left-auto rtl:-right-1.5 h-[18px] px-1 gap-0.5 rounded-md text-[10px] font-bold', icon: 12 },
+  pill: { box: 'absolute top-2 left-2 rtl:left-auto rtl:right-2 h-6 px-1.5 gap-1 rounded-full text-[11px] font-bold', icon: 14 },
 };
 
 export interface AiBadgeProps {

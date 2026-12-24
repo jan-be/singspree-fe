@@ -51,7 +51,7 @@ const AppMenu = () => {
         </svg>
       </button>
       {open && (
-        <div className="pop absolute right-0 top-full mt-2 w-60 max-h-[calc(100vh-5rem)] overflow-y-auto overscroll-contain p-1.5 z-50">
+        <div className="pop absolute right-0 rtl:right-auto rtl:left-0 top-full mt-2 w-60 max-h-[calc(100vh-5rem)] overflow-y-auto overscroll-contain p-1.5 z-50">
           <FooterMenuItems onNavigate={() => setOpen(false)} out={tv ? undefined : 'app-menu'} />
         </div>
       )}

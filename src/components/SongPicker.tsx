@@ -261,12 +261,12 @@ const SongPicker = ({ onPick, picked, pickedLabel, addLabel, full = false, sugge
                   type="button"
                   onClick={() => pick(song, source)}
                   disabled={inList || full}
-                  className="group flex-1 min-w-0 flex items-center gap-2.5 text-left px-2 py-1.5 rounded-xl hover:bg-white/[0.07] disabled:hover:bg-transparent disabled:cursor-default transition-colors cursor-pointer"
+                  className="group flex-1 min-w-0 flex items-center gap-2.5 text-start px-2 py-1.5 rounded-xl hover:bg-white/[0.07] disabled:hover:bg-transparent disabled:cursor-default transition-colors cursor-pointer"
                 >
                   <SongThumb videoId={song.videoId} generated={song.generated} beta={song.beta} />
                   <span className="flex-1 min-w-0">
-                    <span className="block text-sm text-white truncate" lang={names.lang}>{names.title}</span>
-                    <span className="block text-xs text-white/50 truncate" lang={names.lang}>{names.artist}</span>
+                    <span dir="auto" className="own-dir block text-sm text-white truncate" lang={names.lang}>{names.title}</span>
+                    <span dir="auto" className="own-dir block text-xs text-white/50 truncate" lang={names.lang}>{names.artist}</span>
                   </span>
                   {inList ? <InListMark label={pickedLabel} /> : (
                     <span aria-hidden="true" title={addLabel} className="w-7 h-7 rounded-full bg-white/[0.08] text-white flex items-center justify-center text-base leading-none group-hover:bg-[#ff5cd6] group-disabled:opacity-40 transition-colors flex-shrink-0">+</span>

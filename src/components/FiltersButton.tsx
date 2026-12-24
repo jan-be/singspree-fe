@@ -78,12 +78,12 @@ const FiltersButton = ({ filters, onChange }: { filters: SongFilters; onChange: 
         <SlidersIcon />
         <span className="max-sm:hidden">{t('sections.filters')}</span>
         {count > 0 && (
-          <span className="fill-hot min-w-5 h-5 px-1 rounded-full grid place-items-center text-[11px] font-bold tabular-nums max-sm:absolute max-sm:-top-1.5 max-sm:-right-1.5">{count}</span>
+          <span className="fill-hot min-w-5 h-5 px-1 rounded-full grid place-items-center text-[11px] font-bold tabular-nums max-sm:absolute max-sm:-top-1.5 max-sm:-right-1.5 max-sm:rtl:right-auto max-sm:rtl:-left-1.5">{count}</span>
         )}
       </button>
 
       {open && (
-        <div role="dialog" aria-label={t('sections.filters')} className="pop absolute right-0 top-full mt-2 z-50 w-[21rem] max-w-[calc(100vw-2rem)] p-4 space-y-4 text-left">
+        <div role="dialog" aria-label={t('sections.filters')} className="pop absolute right-0 rtl:right-auto rtl:left-0 top-full mt-2 z-50 w-[21rem] max-w-[calc(100vw-2rem)] p-4 space-y-4 text-start">
           <Row label={t('sections.sortBy')}>
             {sorts.map(o => (
               <button
@@ -116,7 +116,7 @@ const FiltersButton = ({ filters, onChange }: { filters: SongFilters; onChange: 
             <VoiceFilter value={filters.voice} onChange={voice => onChange({ voice })} chipClass="chip h-8 px-3 text-[13px]" />
           </Row>
           {count > 0 && (
-            <div className="pt-3 border-t border-white/10 text-right">
+            <div className="pt-3 border-t border-white/10 text-end">
               <button
                 type="button"
                 onClick={() => onChange({ duet: false, language: null, voice: null, sort: 'recommended' })}

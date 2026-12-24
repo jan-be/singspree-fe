@@ -102,7 +102,8 @@ export default function Dropdown<T extends string>({
     const top = down ? b.bottom + GAP : b.top - GAP - height;
     list.style.top = `${Math.min(Math.max(top, MARGIN), vh - MARGIN - height)}px`;
     const width = list.offsetWidth;
-    const left = align === 'end' ? b.right - width : b.left;
+    const rtl = getComputedStyle(button).direction === 'rtl';
+    const left = (align === 'end') !== rtl ? b.right - width : b.left;
     list.style.left = `${Math.min(Math.max(left, MARGIN), vw - MARGIN - width)}px`;
   }, [align, matchWidth]);
 
@@ -214,7 +215,7 @@ export default function Dropdown<T extends string>({
           // and would pause the song
           onPointerDown={e => e.stopPropagation()}
           onClick={e => e.stopPropagation()}
-          className="pop fixed top-0 left-0 z-[70] p-1.5 overflow-y-auto overscroll-contain outline-none"
+          className="pop fixed top-0 left-0 rtl:left-auto rtl:right-0 z-[70] p-1.5 overflow-y-auto overscroll-contain outline-none"
         >
           {options.map((o, i) => (
             <div

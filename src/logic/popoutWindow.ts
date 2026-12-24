@@ -181,6 +181,7 @@ function preparePopoutDocument(win: Window, title: string, rootId: string) {
   doc.head.textContent = '';
   doc.body.textContent = '';
   doc.documentElement.lang = document.documentElement.lang || 'en';
+  doc.documentElement.dir = document.documentElement.dir;
   const viewport = doc.createElement('meta');
   viewport.name = 'viewport';
   viewport.content = 'width=device-width, initial-scale=1';

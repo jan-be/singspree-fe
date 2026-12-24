@@ -176,7 +176,8 @@ const SecondScreen = ({
     if (!doc) return;
     doc.title = title;
     doc.documentElement.lang = i18n.language;
-  }, [title, i18n.language]);
+    doc.documentElement.dir = i18n.dir();
+  }, [title, i18n, i18n.language]);
 
   const { lang: lyricsLang, ...lyricsProps } = lyrics;
   const side = !!(message || party);
@@ -198,7 +199,7 @@ const SecondScreen = ({
             <Wordmark height={28} className="-my-1.5" />
           </span>
           {partyId && (
-            <span className="ml-auto flex items-baseline gap-2 min-w-0">
+            <span className="ms-auto flex items-baseline gap-2 min-w-0">
               <span className="hidden min-[400px]:inline text-white/45 text-[9.5px] font-semibold uppercase tracking-[0.14em] truncate">{t('bottom.partyCode')}</span>
               <span className="text-neon-cyan font-mono font-semibold tracking-[0.2em]">{partyId}</span>
             </span>

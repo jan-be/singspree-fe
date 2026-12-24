@@ -44,11 +44,11 @@ const LanguageDropdown = ({ languages, active, onSelect }: {
         className={`${CHIP} ${isLangActive ? 'is-on' : ''}`}
       >
         {isLangActive ? active : t('sections.moreLanguages')}
-        <DropdownChevron open={open} className="-mr-0.5" />
+        <DropdownChevron open={open} className="-me-0.5" />
       </button>
 
       {open && (
-        <div className="pop absolute top-full mt-2 left-0 z-50 p-1.5 max-h-72 overflow-y-auto min-w-52">
+        <div className="pop absolute top-full mt-2 left-0 rtl:left-auto rtl:right-0 z-50 p-1.5 max-h-72 overflow-y-auto min-w-52">
           <button
             type="button"
             onClick={() => { onSelect(null); setOpen(false); }}
@@ -109,7 +109,7 @@ const SongFilterBar = ({ filters, onChange }: { filters: SongFilters; onChange: 
         <button
           type="button"
           onClick={() => onChange({ duet: false, language: null, voice: null })}
-          className="ml-1 text-xs text-white/45 hover:text-white underline decoration-white/20 underline-offset-4 transition-colors cursor-pointer"
+          className="ms-1 text-xs text-white/45 hover:text-white underline decoration-white/20 underline-offset-4 transition-colors cursor-pointer"
         >
           {t('sections.clearFilters')}
         </button>

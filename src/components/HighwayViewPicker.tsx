@@ -157,7 +157,7 @@ export const HighwayViewRow = ({ onOpen }: { onOpen: () => void }) => {
     <button type="button" onClick={onOpen} aria-haspopup="true" data-highway-view={view} className="menu-item">
       <ViewIcon />
       <span>{t("bottom.highwayView")}</span>
-      <span className="flex-1 w-0 min-w-0 truncate text-right text-xs text-white/50">{t(`bottom.highwayViews.${view}`)}</span>
+      <span className="flex-1 w-0 min-w-0 truncate text-end text-xs text-white/50">{t(`bottom.highwayViews.${view}`)}</span>
       <Chevron />
     </button>
   );

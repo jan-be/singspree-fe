@@ -71,20 +71,20 @@ const SongCard = ({ song, position, context }: { song: BrowseSong; position: num
         <div className="absolute inset-0 rounded-2xl ring-1 ring-inset ring-white/10 pointer-events-none" />
         {song.generated && <AiBadge look="pill" beta={song.beta} />}
         {song.isDuet && (
-          <span className="absolute top-2 right-2 h-6 px-1.5 rounded-full bg-black/65 text-white flex items-center" title="Duet">
+          <span className="absolute top-2 right-2 rtl:right-auto rtl:left-2 h-6 px-1.5 rounded-full bg-black/65 text-white flex items-center" title="Duet">
             <DuetIcon size={12} strokeWidth={2.2} />
           </span>
         )}
         {mine && (
-          <div className="absolute bottom-2 left-2 h-6 px-2 rounded-full bg-black/70 flex items-center gap-1.5" title={mine.score.toLocaleString()}>
+          <div className="absolute bottom-2 left-2 rtl:left-auto rtl:right-2 h-6 px-2 rounded-full bg-black/70 flex items-center gap-1.5" title={mine.score.toLocaleString()}>
             <StarRating stars={mine.stars} size={11} />
             <span className="text-[11px] font-mono font-medium text-white/90 tabular-nums">{mine.score.toLocaleString()}</span>
           </div>
         )}
       </div>
       <div className="pt-2.5 px-0.5" lang={names.lang} title={names.roman}>
-        <div className="text-white font-semibold text-[15px] leading-snug tracking-[-0.01em] truncate">{names.title}</div>
-        <div className="text-white/50 text-[13px] leading-snug truncate">{names.artist}</div>
+        <div dir="auto" className="own-dir text-white font-semibold text-[15px] leading-snug tracking-[-0.01em] truncate">{names.title}</div>
+        <div dir="auto" className="own-dir text-white/50 text-[13px] leading-snug truncate">{names.artist}</div>
       </div>
     </Link>
   );
@@ -245,7 +245,7 @@ const EntryPage = () => {
         {/* The host's party is still on while they pick the next song — worth
             mentioning only while somebody is actually in it */}
         {hostParty && (hostParty.connected ?? 0) >= 1 && ( // (not counted yet: none)
-          <div className="relative mb-4 w-fit max-w-md rounded-2xl bg-panel border border-white/10 pl-4 pr-2.5 py-3 flex items-center justify-between gap-4">
+          <div className="relative mb-4 w-fit max-w-md rounded-2xl bg-panel border border-white/10 ps-4 pe-2.5 py-3 flex items-center justify-between gap-4">
             <div className="text-start min-w-0">
               <div className="text-white text-sm font-semibold flex items-center gap-2">
                 <span className="w-2 h-2 rounded-full bg-neon-green flex-shrink-0" aria-hidden="true" />
@@ -268,7 +268,7 @@ const EntryPage = () => {
         {partyRecap ? (
           <PartyRecap recap={partyRecap} onClose={() => { setPartyRecap(null); setPartyNotice(null); }} />
         ) : partyNotice && (
-          <div className="relative mb-4 w-fit max-w-md rounded-2xl bg-panel border border-white/10 pl-4 pr-2 py-2.5 flex items-center justify-between gap-4 text-sm text-white/80">
+          <div className="relative mb-4 w-fit max-w-md rounded-2xl bg-panel border border-white/10 ps-4 pe-2 py-2.5 flex items-center justify-between gap-4 text-sm text-white/80">
             <span className="text-start">{partyNotice === 'account_deleted' ? t('profile.deletionScheduled') : partyNotice === 'ended' ? t('party.endedNotice') : partyNotice === 'removed' ? t('party.removedNotice') : t('party.hostLeftNotice')}</span>
             <button type="button" onClick={() => setPartyNotice(null)} className="btn-icon w-8 h-8 text-white/50" aria-label="close">✕</button>
           </div>

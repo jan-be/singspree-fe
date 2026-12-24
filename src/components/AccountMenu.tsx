@@ -62,13 +62,13 @@ const AccountMenu = () => {
           type="button"
           onClick={() => setOpen(p => !p)}
           aria-expanded={open}
-          className="flex items-center gap-2 rounded-full pl-0.5 pr-2 py-0.5 hover:bg-white/5 transition-colors cursor-pointer max-w-[12rem]"
+          className="flex items-center gap-2 rounded-full ps-0.5 pe-2 py-0.5 hover:bg-white/5 transition-colors cursor-pointer max-w-[12rem]"
         >
           <Avatar username={user.username} src={user.avatar} />
-          <span className="text-sm text-white/85 truncate hidden sm:inline">{user.username}</span>
+          <span dir="auto" className="own-dir text-sm text-white/85 truncate hidden sm:inline">{user.username}</span>
         </button>
         {open && (
-          <div className="pop absolute right-0 top-full mt-2 w-52 p-1.5 z-50">
+          <div className="pop absolute right-0 rtl:right-auto rtl:left-0 top-full mt-2 w-52 p-1.5 z-50">
             {GROUPS.map((items, g) => (
               <div key={g} className={g > 0 ? 'mt-1 pt-1 border-t border-white/10' : undefined} data-menu-group={g}>
                 {items.map(({ path, hash, label }) => {

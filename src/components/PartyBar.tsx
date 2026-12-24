@@ -215,12 +215,12 @@ const PartyBar = ({ partyId, songId, gapData, onGoToMenu, onEndParty, onLeavePar
         {names && (
           <div
             data-now-playing=""
-            className={`${FADE} grid grid-cols-[minmax(0,1fr)] absolute left-0 top-full mt-2 pl-1 w-max max-w-[calc(100vw-1.25rem)] sm:max-w-[min(36rem,calc(100vw-13rem))]
-              short:static short:mt-0 short:pl-0 short:w-auto short:min-w-28 short:max-w-none leading-tight select-none [text-shadow:0_1px_3px_rgba(0,0,0,0.85),0_0_14px_rgba(0,0,0,0.55)]`}
+            className={`${FADE} grid grid-cols-[minmax(0,1fr)] absolute left-0 rtl:left-auto rtl:right-0 top-full mt-2 ps-1 w-max max-w-[calc(100vw-1.25rem)] sm:max-w-[min(36rem,calc(100vw-13rem))]
+              short:static short:mt-0 short:ps-0 short:w-auto short:min-w-28 short:max-w-none leading-tight select-none [text-shadow:0_1px_3px_rgba(0,0,0,0.85),0_0_14px_rgba(0,0,0,0.55)]`}
             lang={names.lang}
           >
-            <div className="text-base sm:text-lg short:text-sm font-semibold text-white truncate">{names.title}</div>
-            {names.artist && <div className="text-xs sm:text-sm short:text-xs text-white/70 truncate">{names.artist}</div>}
+            <div dir="auto" className="own-dir text-base sm:text-lg short:text-sm font-semibold text-white truncate">{names.title}</div>
+            {names.artist && <div dir="auto" className="own-dir text-xs sm:text-sm short:text-xs text-white/70 truncate">{names.artist}</div>}
           </div>
         )}
         </div>
@@ -295,9 +295,9 @@ const PartyBar = ({ partyId, songId, gapData, onGoToMenu, onEndParty, onLeavePar
               {videoHint && showVideo && !micPanelOpen && !cameraPanelOpen && (
                 <div
                   role="note"
-                  className="pop fixed inset-x-3 top-[4.25rem] sm:absolute sm:inset-x-auto sm:top-full sm:right-0 sm:mt-2.5 sm:w-72 p-4 z-50 text-sm"
+                  className="pop fixed inset-x-3 top-[4.25rem] sm:absolute sm:inset-x-auto sm:top-full sm:right-0 sm:rtl:right-auto sm:rtl:left-0 sm:mt-2.5 sm:w-72 p-4 z-50 text-sm"
                 >
-                  <div className="hidden sm:block absolute -top-1.5 right-3.5 w-3 h-3 rotate-45 bg-[#251e48] border-l border-t border-white/[0.14]" aria-hidden="true" />
+                  <div className="hidden sm:block absolute -top-1.5 right-3.5 rtl:right-auto rtl:left-3.5 w-3 h-3 rotate-45 bg-[#251e48] border-l border-t border-white/[0.14]" aria-hidden="true" />
                   <p className="text-white/85 leading-snug">{t('party.videoHint')}</p>
                   <div className="mt-3 flex justify-end">
                     <button type="button" onClick={onDismissVideoHint} className="btn btn-sm btn-primary">
@@ -323,25 +323,25 @@ const PartyBar = ({ partyId, songId, gapData, onGoToMenu, onEndParty, onLeavePar
               </svg>
               {/* Another speed than normal stays in sight, so the next song does not surprise anyone */}
               {onSpeedChange && speed !== 1 && (
-                <span data-speed-badge="" className="absolute -bottom-1 -right-1.5 px-1 rounded-full bg-neon-cyan text-ink text-[10px] font-bold leading-[1.05rem] tabular-nums pointer-events-none">
+                <span data-speed-badge="" className="absolute -bottom-1 -right-1.5 rtl:right-auto rtl:-left-1.5 px-1 rounded-full bg-neon-cyan text-ink text-[10px] font-bold leading-[1.05rem] tabular-nums pointer-events-none">
                   {speedLabel(speed)}
                 </span>
               )}
             </button>
             {/* How this screen shows the notes: line by line or moving, with or without the words on them (anyone, for their own screen) */}
             {menuOpen && menuViews !== null && (
-              <div className="pop absolute top-full right-0 mt-2.5 p-1.5 z-50 max-h-[calc(100vh-4.5rem)] overflow-y-auto" style={{ width: menuViews }}>
+              <div className="pop absolute top-full right-0 rtl:right-auto rtl:left-0 mt-2.5 p-1.5 z-50 max-h-[calc(100vh-4.5rem)] overflow-y-auto" style={{ width: menuViews }}>
                 <HighwayViewPicker onBack={() => setMenuViews(null)} />
               </div>
             )}
             {menuOpen && menuHotkeys && hotkeyActions && (
-              <div className="pop absolute top-full right-0 mt-2.5 p-1.5 z-50 w-[22rem] max-h-[calc(100vh-4.5rem)] overflow-y-auto">
+              <div className="pop absolute top-full right-0 rtl:right-auto rtl:left-0 mt-2.5 p-1.5 z-50 w-[22rem] max-h-[calc(100vh-4.5rem)] overflow-y-auto">
                 <HotkeysPanel onBack={() => setMenuHotkeys(false)} actions={hotkeyActions} controlsSong={controlsSong} />
               </div>
             )}
             {menuOpen && menuViews === null && !menuHotkeys && (
               // (it scrolls where the screen is shorter than a host's menu: a phone on its side)
-              <div ref={menuPopRef} className="pop absolute top-full right-0 mt-2.5 p-1.5 z-50 min-w-60 max-h-[calc(100vh-4.5rem)] overflow-y-auto">
+              <div ref={menuPopRef} className="pop absolute top-full right-0 rtl:right-auto rtl:left-0 mt-2.5 p-1.5 z-50 min-w-60 max-h-[calc(100vh-4.5rem)] overflow-y-auto">
                 {onSpeedChange && (
                   <>
                     <SpeedSlider speed={speed} onChange={onSpeedChange} note={speedNote} />
@@ -442,7 +442,7 @@ const PartyBar = ({ partyId, songId, gapData, onGoToMenu, onEndParty, onLeavePar
                 <span className="hidden lg:inline whitespace-nowrap">{t('desk.title')}</span>
               </button>
               {secondScreenBlocked && !micPanelOpen && !cameraPanelOpen && !menuOpen && !queueOpen && (
-                <div role="alert" data-pop-out-blocked="" className="pop absolute top-full right-0 mt-2.5 w-72 p-4 z-50 text-sm">
+                <div role="alert" data-pop-out-blocked="" className="pop absolute top-full right-0 rtl:right-auto rtl:left-0 mt-2.5 w-72 p-4 z-50 text-sm">
                   <p className="text-white/85 leading-snug">{t('queue.popOutBlocked')}</p>
                   <div className="mt-3 flex justify-end">
                     <button type="button" onClick={onDismissSecondScreenBlocked} className="btn btn-sm btn-primary">
@@ -530,7 +530,7 @@ const PartyBar = ({ partyId, songId, gapData, onGoToMenu, onEndParty, onLeavePar
                 {/* joining closed: the code says so before anyone scans it */}
                 {!joiningOpen && <span className="absolute inset-0 grid place-items-center text-ink"><LockIcon size={32} strokeWidth={2.4} /></span>}
               </span>
-              <span className="pl-[0.2em] text-neon-cyan font-mono font-semibold text-lg short:text-sm leading-none tracking-[0.2em]">{partyId}</span>
+              <span className="ps-[0.2em] text-neon-cyan font-mono font-semibold text-lg short:text-sm leading-none tracking-[0.2em]">{partyId}</span>
             </button>
             {qrOpen && qrCard(false)}
           </div>

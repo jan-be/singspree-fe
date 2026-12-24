@@ -4708,7 +4708,7 @@ const PartyPage = () => {
                 host switches the stage to two parts (joiners follow); in duet mode
                 everyone has a pill with their part that reopens the choice */}
             {(duetMode || (hasDuetLyrics && canControl) || lyricsScript.tag) && (
-              <div className="absolute top-2 right-3 z-30 flex items-center gap-1.5">
+              <div className="absolute top-2 right-3 rtl:right-auto rtl:left-3 z-30 flex items-center gap-1.5">
                 {lyricsScript.tag && !(duetMode && hasDuetLyrics) && (
                   <button
                     onClick={handleScriptToggle}
@@ -4752,7 +4752,7 @@ const PartyPage = () => {
               </div>
             )}
             {duetMode && partPrompt && (
-              <div ref={partPromptRef} className="pop absolute top-11 right-3 z-30 w-64 p-4">
+              <div ref={partPromptRef} className="pop absolute top-11 right-3 rtl:right-auto rtl:left-3 z-30 w-64 p-4">
                 <div className="text-sm font-semibold text-white mb-3">{t('party.whichPart')}</div>
                 <div className="grid grid-cols-2 gap-2">
                   {[1, 2].map(part => {
@@ -4854,7 +4854,7 @@ const PartyPage = () => {
           the queue has a window of its own); from sm up beside the QR card
           (PartyBar: the code, its tile's and card's padding, the gap) */}
       {drawerOpen && (
-        <div ref={queueDrawerRef} className={`${boxed ? 'fixed' : 'absolute'} top-[4.25rem] left-3 right-3 sm:left-auto sm:right-[calc(var(--party-qr)+3.25rem+2px)] bottom-4 z-40 sm:w-[22rem] overflow-y-auto overscroll-contain space-y-3`}>
+        <div ref={queueDrawerRef} className={`${boxed ? 'fixed' : 'absolute'} top-[4.25rem] left-3 right-3 sm:left-auto sm:right-[calc(var(--party-qr)+3.25rem+2px)] sm:rtl:right-auto sm:rtl:left-[calc(var(--party-qr)+3.25rem+2px)] bottom-4 z-40 sm:w-[22rem] overflow-y-auto overscroll-contain space-y-3`}>
           {queuePanel}
         </div>
       )}
@@ -4867,7 +4867,7 @@ const PartyPage = () => {
         // them stay in view
         <div className={`${docked ? 'absolute rounded-2xl overflow-hidden' : 'fixed'} inset-0 z-50 bg-[rgba(20,15,44,0.88)] backdrop-blur-md`}>
           {/* SingSpree: back to the menu (a host keeps the party, a joiner leaves it). The watch page has its own in its top bar */}
-          <Link to="/" onClick={handleGoToMenu} className={`capsule fixed top-2.5 left-2.5 sm:top-3 sm:left-4 z-10 px-3 no-underline ${docked ? 'hidden' : ''}`}>
+          <Link to="/" onClick={handleGoToMenu} className={`capsule fixed top-2.5 left-2.5 rtl:left-auto rtl:right-2.5 sm:top-3 sm:left-4 sm:rtl:left-auto sm:rtl:right-4 z-10 px-3 no-underline ${docked ? 'hidden' : ''}`}>
             <Wordmark height={28} />
           </Link>
           {/* The card after a few songs sits under all this below lg: the scores make room for it (useCardRoom), so it covers no button */}
@@ -4916,24 +4916,24 @@ const PartyPage = () => {
                     >
                       {/* Score bar background, with the star thresholds marked */}
                       <div
-                        className="absolute inset-y-0 left-0 bg-white/[0.06] animate-grow-x"
+                        className="absolute inset-y-0 left-0 rtl:left-auto rtl:right-0 bg-white/[0.06] animate-grow-x"
                         style={{ width: `${barWidth}%` }}
                       />
                       {STAR_THRESHOLDS.map(th => (
-                        <div key={th} aria-hidden="true" className="absolute inset-y-0 w-px bg-white/[0.07]" style={{ left: `${(th / MAX_SCORE) * 100}%` }} />
+                        <div key={th} aria-hidden="true" className="absolute inset-y-0 w-px bg-white/[0.07]" style={{ [i18n.dir() === 'rtl' ? 'right' : 'left']: `${(th / MAX_SCORE) * 100}%` }} />
                       ))}
                       <div className="relative flex items-center gap-3 px-4 py-3 short:py-1.5">
                         <span className={`w-7 text-center flex-shrink-0 ${rank < 3 ? "text-xl" : "text-sm font-semibold text-white/50 tabular-nums"}`}>{medal}</span>
                         <Avatar username={player.username} src={playerAvatars[player.username]} hue={playerHue(playerColors, player.username)} size={rank === 0 ? 44 : 38} />
-                        <div className="flex-1 text-left min-w-0">
+                        <div className="flex-1 text-start min-w-0">
                           <div className={`font-semibold tracking-[-0.01em] truncate ${rank === 0 ? "text-lg text-white" : "text-base text-white/90"}`}>
-                            {player.username}
+                            <bdi>{player.username}</bdi>
                             {player.part && (
-                              <span className="ml-2 align-middle text-[10px] font-semibold uppercase tracking-wider text-white/70 bg-white/10 rounded-full px-1.5 py-px">
+                              <span className="ms-2 align-middle text-[10px] font-semibold uppercase tracking-wider text-white/70 bg-white/10 rounded-full px-1.5 py-px">
                                 {partName(player.part)}
                               </span>
                             )}
-                            <DifficultyTag level={player.difficulty} className="ml-2 align-middle" />
+                            <DifficultyTag level={player.difficulty} className="ms-2 align-middle" />
                           </div>
                           {isMe && (player.newBest || player.previousBest != null) && (
                             <div className={`text-xs leading-tight mt-0.5 ${player.newBest ? "text-[#ff7ade] font-semibold" : "text-white/55"}`}>
@@ -4972,7 +4972,7 @@ const PartyPage = () => {
                             );
                           })()}
                         </div>
-                        <div className="text-right flex-shrink-0">
+                        <div className="text-end flex-shrink-0">
                           <ScoreReveal
                             score={player.score}
                             delay={revealDelay}
@@ -4995,7 +4995,7 @@ const PartyPage = () => {
             {/* Friends' scores on this song (signed in), or the reason to sign in */}
             {authUser ? (
               songScores?.friends && (
-                <div className="mb-6 short:mb-3 text-left rounded-2xl bg-white/[0.05] ring-1 ring-inset ring-white/[0.1] px-4 py-3 short:py-2 animate-slide-up">
+                <div className="mb-6 short:mb-3 text-start rounded-2xl bg-white/[0.05] ring-1 ring-inset ring-white/[0.1] px-4 py-3 short:py-2 animate-slide-up">
                   <div className="pop-label mb-1.5">{t('scores.friendsOnSong')}</div>
                   {songScores.friends.every(f => f.username === authUser.username) ? (
                     <div className="text-sm text-white/50">{t('scores.noFriendScores')}</div>
@@ -5027,7 +5027,7 @@ const PartyPage = () => {
                           <li key={s.username} className="flex flex-wrap items-center justify-between gap-x-3 text-sm text-white/80">
                             <span className="flex flex-1 items-center gap-2 min-w-0">
                               <Avatar username={s.username} src={s.avatar} size={20} />
-                              <span className="truncate">{s.username}</span>
+                              <span dir="auto" className="own-dir truncate">{s.username}</span>
                             </span>
                             <button
                               type="button"
@@ -5040,7 +5040,7 @@ const PartyPage = () => {
                             >
                               + {t('friends.add')}
                             </button>
-                            {mateNotAsked?.username === s.username && <span role="status" className="basis-full mt-1 text-right text-xs text-red-300">{t(mateNotAsked.why, { name: s.username })}</span>}
+                            {mateNotAsked?.username === s.username && <span role="status" className="basis-full mt-1 text-end text-xs text-red-300">{t(mateNotAsked.why, { name: s.username })}</span>}
                           </li>
                         ))}
                       </ul>
@@ -5074,7 +5074,7 @@ const PartyPage = () => {
                         handleQueueAdd(song); // the tiles are songs with an id
                         goOn();
                       }}
-                      className={`text-left rounded-xl p-1.5 transition-colors cursor-pointer ${i >= 3 ? 'short:hidden' : ''} ${
+                      className={`text-start rounded-xl p-1.5 transition-colors cursor-pointer ${i >= 3 ? 'short:hidden' : ''} ${
                         isPick
                           ? 'bg-white/[0.10] ring-2 ring-[#ff5cd6]'
                           : 'hover:bg-white/[0.06]'
@@ -5178,7 +5178,7 @@ const PartyPage = () => {
       songId={activeSongId}
       song={songOnStage}
       queue={queuePopout.open ? (
-        <button type="button" onClick={queuePopoutCtl.focus} className="pop w-full p-4 text-left text-sm text-white/75 hover:text-white cursor-pointer">
+        <button type="button" onClick={queuePopoutCtl.focus} className="pop w-full p-4 text-start text-sm text-white/75 hover:text-white cursor-pointer">
           {t('queue.poppedOut')}
         </button>
       ) : docked && queuePanel}

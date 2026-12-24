@@ -90,10 +90,12 @@ i18n
     },
   });
 
-// Keep <html lang> in sync with the active UI language. Language is no longer
+// Keep <html lang> and its direction (Arabic: right to left) in sync with the active UI language. Language is no longer
 // part of the URL, so this is the only place that needs to know about it.
 const syncHtmlLang = (lng: string) => {
-  if (typeof document !== 'undefined' && lng) document.documentElement.lang = lng;
+  if (typeof document === 'undefined' || !lng) return;
+  document.documentElement.lang = lng;
+  document.documentElement.dir = i18n.dir(lng);
 };
 syncHtmlLang(i18n.language);
 i18n.on('languageChanged', syncHtmlLang);

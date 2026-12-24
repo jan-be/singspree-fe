@@ -112,7 +112,7 @@ const PlayedSongs = ({ played, queued, onAdd }: { played: readonly HistorySong[]
         type="button"
         onClick={() => setOpen(o => !o)}
         aria-expanded={open}
-        className="w-full flex items-center gap-2 px-3.5 py-2 text-left text-xs text-white/55 hover:text-white/85 hover:bg-white/[0.03] transition-colors"
+        className="w-full flex items-center gap-2 px-3.5 py-2 text-start text-xs text-white/55 hover:text-white/85 hover:bg-white/[0.03] transition-colors"
       >
         {/* (pointing right while folded, down when open) */}
         <DropdownChevron open={false} className={open ? '' : '-rotate-90'} />
@@ -129,8 +129,8 @@ const PlayedSongs = ({ played, queued, onAdd }: { played: readonly HistorySong[]
                   <span aria-hidden="true" className="w-4 text-center text-xs text-white/60 flex-shrink-0">✓</span>
                   <SongThumb videoId={song.videoId} className="w-12" />
                   <div className="flex-1 min-w-0">
-                    <div className="text-sm text-white truncate" lang={names.lang}>{names.title}</div>
-                    <div className="text-xs text-white/60 truncate" lang={names.lang}>{names.artist}</div>
+                    <div dir="auto" className="own-dir text-sm text-white truncate" lang={names.lang}>{names.title}</div>
+                    <div dir="auto" className="own-dir text-xs text-white/60 truncate" lang={names.lang}>{names.artist}</div>
                   </div>
                 </div>
                 {onAdd && (queued.has(song.songId) ? <InListMark label={t('queue.inQueue')} /> : (
@@ -276,11 +276,11 @@ const QueuePanel = ({ queue = [], canManage, currentUserName, playerColors, play
                 onDragStartCapture={() => { movingRef.current = item; }}
                 onTouchStartCapture={() => { movingRef.current = item; }}
               >
-                {isNext && <span aria-hidden="true" className="absolute left-0 inset-y-2 w-[3px] rounded-r-full bg-neon-green/80" />}
+                {isNext && <span aria-hidden="true" className="absolute left-0 rtl:left-auto rtl:right-0 inset-y-2 w-[3px] rounded-r-full rtl:rounded-r-none rtl:rounded-l-full bg-neon-green/80" />}
                 {/* Position, or the drag handle for the host: with the arrows straight to the top (plays next)
                     above it and to the bottom below it, without dragging it there place by place (issue #9) */}
                 {arrows ? (
-                  <div className="flex flex-col items-center flex-shrink-0 -my-1.5 -ml-1.5">
+                  <div className="flex flex-col items-center flex-shrink-0 -my-1.5 -ms-1.5">
                     <button
                       type="button"
                       onClick={() => onReorder?.(index, 0, item)}
@@ -313,7 +313,7 @@ const QueuePanel = ({ queue = [], canManage, currentUserName, playerColors, play
                   {isNext && (
                     <div className="text-[10px] uppercase tracking-wider text-neon-green font-bold leading-tight">{t('queue.upNext')}</div>
                   )}
-                  <div className={`text-sm truncate ${failed ? 'text-white/45 line-through decoration-white/35' : 'text-white'}`} lang={names.lang}>
+                  <div dir="auto" className={`own-dir text-sm truncate ${failed ? 'text-white/45 line-through decoration-white/35' : 'text-white'}`} lang={names.lang}>
                     {names.title || t('chartJob.pill.making')}
                   </div>
                   {/* (wraps: where the row is too narrow for both, the button goes under the names) */}
@@ -322,7 +322,7 @@ const QueuePanel = ({ queue = [], canManage, currentUserName, playerColors, play
                       {/* (found by "Find in queue": its place among them all) */}
                       {needle && <span className="tabular-nums text-white/75 flex-shrink-0">#{index + 1}</span>}
                       {needle && names.artist && <span aria-hidden="true">·</span>}
-                      {names.artist && <span className="truncate min-w-0" lang={names.lang}>{names.artist}</span>}
+                      {names.artist && <span dir="auto" className="truncate min-w-0" lang={names.lang}>{names.artist}</span>}
                       {/* (a song nobody sings yet says so with the button, where there is one) */}
                       {!(open && canTake) && (
                         <>
@@ -366,7 +366,7 @@ const QueuePanel = ({ queue = [], canManage, currentUserName, playerColors, play
                   <button
                     type="button"
                     onClick={() => onAssign?.(index, item, '')}
-                    className="btn-icon w-8 h-8 -mr-1 text-white/45 hover:text-white"
+                    className="btn-icon w-8 h-8 -me-1 text-white/45 hover:text-white"
                     title={letGoLabel}
                     aria-label={`${letGoLabel}: ${names.title}`}
                   >
@@ -376,7 +376,7 @@ const QueuePanel = ({ queue = [], canManage, currentUserName, playerColors, play
                 {canRemove && (
                   <button
                     onClick={() => onRemove?.(index, item)}
-                    className="btn-icon w-8 h-8 -mr-1 text-white/45 hover:text-red-300 text-xs"
+                    className="btn-icon w-8 h-8 -me-1 text-white/45 hover:text-red-300 text-xs"
                     title={t('queue.remove')}
                     aria-label={`${t('queue.remove')}: ${names.title}`}
                   >
@@ -465,7 +465,7 @@ const QueuePanel = ({ queue = [], canManage, currentUserName, playerColors, play
             data-queue-find=""
             className="flex-1 min-w-0 h-9 rounded-full bg-white/[0.07] px-3.5 text-sm text-white placeholder:text-white/45 outline-none ring-1 ring-inset ring-white/[0.08] focus:ring-white/35"
           />
-          {needle && <span className="text-xs text-white/55 tabular-nums flex-shrink-0 pr-1.5">{shownCount} / {queue.length}</span>}
+          {needle && <span dir="ltr" className="text-xs text-white/55 tabular-nums flex-shrink-0 pe-1.5">{shownCount} / {queue.length}</span>}
         </section>
       ) : (
         <section ref={addRef} className="p-3.5 border-t border-white/[0.07]" aria-label={t('queue.addSong')}>

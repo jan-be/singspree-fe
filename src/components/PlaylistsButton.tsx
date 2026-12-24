@@ -196,7 +196,7 @@ const PlaylistEditor = ({ list, party, onBack, onStart, onDeleted, startOptions 
   return (
     <div className="flex flex-col gap-3.5 min-h-0">
       <div className="flex items-center gap-2">
-        <button type="button" onClick={onBack} className="btn btn-sm btn-ghost h-8 px-2 -ml-2 text-white/60">← {t('playlists.back')}</button>
+        <button type="button" onClick={onBack} className="btn btn-sm btn-ghost h-8 px-2 -ms-2 text-white/60">← {t('playlists.back')}</button>
       </div>
       <input
         value={name}
@@ -235,13 +235,13 @@ const PlaylistEditor = ({ list, party, onBack, onStart, onDeleted, startOptions 
                 <DragHandle enabled position={i + 1} />
                 <SongThumb videoId={s.videoId} />
                 <div className="min-w-0 flex-1 text-sm">
-                  <div className="text-white truncate">{s.title}</div>
-                  <div className="text-white/50 text-xs truncate">{s.artist}</div>
+                  <div dir="auto" className="own-dir text-white truncate">{s.title}</div>
+                  <div dir="auto" className="own-dir text-white/50 text-xs truncate">{s.artist}</div>
                 </div>
                 <button
                   type="button"
                   onClick={() => setPlaylistSongs(list.id, songs.filter(x => x.songId !== s.songId))}
-                  className="btn-icon w-8 h-8 -mr-1 text-white/45 hover:text-red-300 text-xs"
+                  className="btn-icon w-8 h-8 -me-1 text-white/45 hover:text-red-300 text-xs"
                   aria-label={`${t('playlists.remove')}: ${s.title}`}
                   title={t('playlists.remove')}
                 >
@@ -323,11 +323,11 @@ export const PlaylistsDialog = ({ onClose }: { onClose: () => void }) => {
             </h2>
             {!open && <p className="text-white/55 text-xs mt-1 mb-0 text-pretty">{t('playlists.hint')}</p>}
           </div>
-          <button type="button" onClick={onClose} className="btn-icon w-8 h-8 text-white/50 -mr-1.5 -mt-1" aria-label={t('playlists.close')} title={t('playlists.close')}>✕</button>
+          <button type="button" onClick={onClose} className="btn-icon w-8 h-8 text-white/50 -me-1.5 -mt-1" aria-label={t('playlists.close')} title={t('playlists.close')}>✕</button>
         </div>
 
         {gone && (
-          <div role="status" className="mb-3 flex items-center justify-between gap-3 rounded-xl bg-white/[0.05] pl-3 pr-1 py-1 text-sm text-white/75">
+          <div role="status" className="mb-3 flex items-center justify-between gap-3 rounded-xl bg-white/[0.05] ps-3 pe-1 py-1 text-sm text-white/75">
             <span className="truncate">{t('playlists.deleted', { name: gone.playlist.name })}</span>
             <button type="button" onClick={() => { restorePlaylist(gone); setGone(null); }} className="btn btn-sm btn-ghost h-8 px-3 text-white">{t('playlists.undo')}</button>
           </div>
@@ -345,7 +345,7 @@ export const PlaylistsDialog = ({ onClose }: { onClose: () => void }) => {
                 {lists.map(list => (
                   // (three buttons and a long name: the buttons go under the name where the row is narrow)
                   <li key={list.id} className="flex flex-wrap items-center justify-end gap-x-2 gap-y-1.5 rounded-xl px-2 py-1.5 hover:bg-white/[0.04]">
-                    <button type="button" onClick={() => setOpenId(list.id)} className="min-w-[8rem] flex-1 text-left cursor-pointer" title={t('playlists.edit')}>
+                    <button type="button" onClick={() => setOpenId(list.id)} className="min-w-[8rem] flex-1 text-start cursor-pointer" title={t('playlists.edit')}>
                       <div className="text-white text-sm font-semibold truncate">{list.name}</div>
                       <div className="text-white/45 text-xs">{t('again.songs', { count: list.songs.length })}</div>
                     </button>

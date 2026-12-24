@@ -60,12 +60,12 @@ const CameraButton = ({ on, live, opening, error, supported, blocked, onChange, 
         className={`btn-icon ${live ? 'bg-red-500/20 text-red-300 hover:bg-red-500/30 hover:text-red-200' : on ? 'text-hot' : ''}`}
       >
         <CameraIcon off={!on} />
-        {live && <span aria-hidden="true" className="absolute top-1 right-1 w-2 h-2 rounded-full bg-red-500 ring-2 ring-[#1e183e] animate-pulse" />}
-        {error && !live && <span aria-hidden="true" className="absolute top-1 right-1 w-2 h-2 rounded-full bg-red-500 ring-2 ring-[#1e183e]" />}
+        {live && <span aria-hidden="true" className="absolute top-1 right-1 rtl:right-auto rtl:left-1 w-2 h-2 rounded-full bg-red-500 ring-2 ring-[#1e183e] animate-pulse" />}
+        {error && !live && <span aria-hidden="true" className="absolute top-1 right-1 rtl:right-auto rtl:left-1 w-2 h-2 rounded-full bg-red-500 ring-2 ring-[#1e183e]" />}
       </button>
 
       {open && (
-        <div className="pop fixed inset-x-3 top-[4.25rem] sm:absolute sm:inset-x-auto sm:top-full sm:right-0 sm:mt-2.5 sm:w-[19rem] max-h-[calc(100dvh-5.5rem)] overflow-y-auto p-4 z-50 space-y-3 text-sm" data-camera-panel="">
+        <div className="pop fixed inset-x-3 top-[4.25rem] sm:absolute sm:inset-x-auto sm:top-full sm:right-0 sm:rtl:right-auto sm:rtl:left-0 sm:mt-2.5 sm:w-[19rem] max-h-[calc(100dvh-5.5rem)] overflow-y-auto p-4 z-50 space-y-3 text-sm" data-camera-panel="">
           <div className="flex items-center justify-between gap-3">
             <div className="pop-label">{t('camera.title')}</div>
             <span className="text-[11px] font-semibold uppercase tracking-wider text-white/40">{t('settings.experimental')}</span>
@@ -138,12 +138,12 @@ export const CameraPreview = ({ film, onOff }: { film: { video: HTMLVideoElement
     return () => { video.remove(); canvas.remove(); };
   }, [film]);
   return (
-    <div ref={box} data-camera-preview="" className="fixed left-3 top-[4.5rem] z-30 w-[128px] h-[72px] sm:w-[176px] sm:h-[99px] rounded-2xl overflow-hidden bg-black ring-2 ring-red-500/80 shadow-[0_10px_30px_-10px_rgba(0,0,0,0.9)]">
-      <span className="absolute left-1.5 top-1.5 z-10 inline-flex items-center gap-1 rounded-full bg-black/60 px-1.5 py-0.5 text-[10px] font-bold text-white">
+    <div ref={box} data-camera-preview="" className="fixed left-3 rtl:left-auto rtl:right-3 top-[4.5rem] z-30 w-[128px] h-[72px] sm:w-[176px] sm:h-[99px] rounded-2xl overflow-hidden bg-black ring-2 ring-red-500/80 shadow-[0_10px_30px_-10px_rgba(0,0,0,0.9)]">
+      <span className="absolute left-1.5 rtl:left-auto rtl:right-1.5 top-1.5 z-10 inline-flex items-center gap-1 rounded-full bg-black/60 px-1.5 py-0.5 text-[10px] font-bold text-white">
         <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse" />REC
       </span>
       <button type="button" onClick={onOff} aria-label={t('camera.turnOff')} title={t('camera.turnOff')}
-        className="absolute right-1 top-1 z-10 w-6 h-6 rounded-full bg-black/60 text-white/90 grid place-items-center hover:bg-black/80 cursor-pointer">
+        className="absolute right-1 rtl:right-auto rtl:left-1 top-1 z-10 w-6 h-6 rounded-full bg-black/60 text-white/90 grid place-items-center hover:bg-black/80 cursor-pointer">
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
       </button>
     </div>

@@ -72,7 +72,7 @@ const JoinPartyButton = () => {
   return (
     <div ref={roomRef} className="flex flex-1 min-w-0 justify-end">
       {/* Every face at its natural size, unseen, to measure */}
-      <div ref={sizesRef} aria-hidden="true" className="invisible absolute top-0 right-0 h-0 w-max overflow-hidden flex flex-col items-end">
+      <div ref={sizesRef} aria-hidden="true" className="invisible absolute top-0 right-0 rtl:right-auto rtl:left-0 h-0 w-max overflow-hidden flex flex-col items-end">
         {faces.map((face, i) => <span key={i} className={faceClass(face)}><FaceContent {...face} /></span>)}
       </div>
       <div ref={ref}>
@@ -87,7 +87,7 @@ const JoinPartyButton = () => {
           <FaceContent {...faces[fit]} />
         </button>
         {open && (
-          <div className="absolute right-0 top-full mt-2 w-[22rem] max-w-[calc(100vw-2rem)] z-50">
+          <div className="absolute right-0 rtl:right-auto rtl:left-0 top-full mt-2 w-[22rem] max-w-[calc(100vw-2rem)] z-50">
             <JoinGameBox autoFocus />
           </div>
         )}

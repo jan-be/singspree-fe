@@ -77,7 +77,7 @@ const LiveScoreStrip = ({ store, scores, colors, avatars, me, parts, difficultie
 
   if (view.rows.length === 0) return null;
   const chip = list ? 'flex items-center gap-2 h-10 px-2 rounded-xl bg-white/[0.05] ring-1 ring-inset'
-    : 'flex items-center gap-1.5 h-8 sm:h-9 pl-0.5 sm:pl-1 pr-2.5 sm:pr-3 rounded-full flex-shrink-0 bg-[rgba(10,10,26,0.75)] ring-1 ring-inset';
+    : 'flex items-center gap-1.5 h-8 sm:h-9 ps-0.5 sm:ps-1 pe-2.5 sm:pe-3 rounded-full flex-shrink-0 bg-[rgba(10,10,26,0.75)] ring-1 ring-inset';
   return (
     <div className={list ? 'min-w-0' : 'relative z-10 flex justify-center pb-1.5 min-w-0'}>
       <ol aria-label={t('party.scores')} className={list ? 'space-y-1.5' : 'flex gap-1.5 overflow-x-auto max-w-full [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'}>
@@ -99,7 +99,7 @@ const LiveScoreStrip = ({ store, scores, colors, avatars, me, parts, difficultie
               <DifficultyTag level={difficulties?.[r.username] ?? DEFAULT_DIFFICULTY} />
               <StarMeter
                 score={r.score}
-                className={`ml-0.5 text-[15px] sm:text-[19px] ${isMe || list ? '' : 'hidden sm:inline-flex'}`}
+                className={`ms-0.5 text-[15px] sm:text-[19px] ${isMe || list ? '' : 'hidden sm:inline-flex'}`}
                 meterRef={el => { if (el) meters.current.set(r.username, el); else meters.current.delete(r.username); }}
               />
             </li>
@@ -109,10 +109,10 @@ const LiveScoreStrip = ({ store, scores, colors, avatars, me, parts, difficultie
           // In a crowd: your own place among everyone, when the screen shows others
           <li className={`${chip} ring-white/45 text-white/85`}>
             <Avatar username={me} src={avatars?.[me] ?? null} hue={playerHue(colors, me)} size={28} className="text-[11px]" />
-            <span className="text-xs font-medium tabular-nums">#{view.mine.rank} / {view.mine.total}</span>
+            <span dir="ltr" className="text-xs font-medium tabular-nums">#{view.mine.rank} / {view.mine.total}</span>
             <span className="text-xs font-bold tabular-nums">{view.mine.score.toLocaleString()}</span>
             <DifficultyTag level={difficulties?.[me] ?? DEFAULT_DIFFICULTY} />
-            <StarMeter score={view.mine.score} className="ml-0.5 text-[15px] sm:text-[19px]" />
+            <StarMeter score={view.mine.score} className="ms-0.5 text-[15px] sm:text-[19px]" />
           </li>
         )}
       </ol>

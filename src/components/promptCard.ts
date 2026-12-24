@@ -6,8 +6,8 @@ const HOME_DELAY_MS = 2500;
 
 /** Where on the screen the card sits */
 export const promptPlaceClass = (where: PromptPlace) => (where === 'party'
-  ? 'z-[60] bottom-2 inset-x-2 mx-auto max-w-sm lg:bottom-4 lg:inset-x-auto lg:right-4 lg:mx-0 lg:w-80'
-  : 'z-50 bottom-14 inset-x-3 sm:inset-x-auto sm:right-4 sm:w-80');
+  ? 'z-[60] bottom-2 inset-x-2 mx-auto max-w-sm lg:bottom-4 lg:inset-x-auto lg:right-4 lg:rtl:right-auto lg:rtl:left-4 lg:mx-0 lg:w-80'
+  : 'z-50 bottom-14 inset-x-3 sm:inset-x-auto sm:right-4 sm:rtl:right-auto sm:rtl:left-4 sm:w-80');
 
 /** Opens and takes away a card (`ask` and `moveOn` of its songPrompt) at the moments that suit the page. `between`: the score screen is up. */
 export function usePromptMoments(where: PromptPlace, between: boolean, { ask, moveOn }: { ask: (where: PromptPlace) => unknown; moveOn: (force?: boolean) => void }) {

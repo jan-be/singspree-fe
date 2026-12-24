@@ -145,6 +145,7 @@ const Cursor = ({ store, total, timeRef, pending, kick }: CursorProps) => {
     const secText = document.createTextNode('');
     if (time) {
       while (time.firstChild) time.removeChild(time.firstChild);
+      time.dir = 'ltr';
       for (const node of [secText, document.createTextNode(' / '), document.createTextNode(formatTime(total))]) time.appendChild(node);
     }
     let geo: BarGeometry | null = null; // where the bar is, measured after layout changes
@@ -301,6 +302,7 @@ const SongTimeline = ({ store, regions, duration, onSeek, label, timeRef, classN
 
   return (
     <div
+      dir="ltr"
       role={onSeek ? 'slider' : 'progressbar'}
       aria-label={label}
       aria-valuemin={0}

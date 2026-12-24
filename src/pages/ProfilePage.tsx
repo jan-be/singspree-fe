@@ -71,14 +71,14 @@ const SongRow = ({ row, date, actions = null }: { row: ListedSong; date?: string
   const stoppedAt = row.partial && row.completion != null && Number.isFinite(row.completion) ? row.completion : null;
   const partial = stoppedAt !== null;
   const link = (
-  <Link to={`/sing/${row.songId}`} className={`flex items-center gap-3 py-2.5 no-underline ${actions ? 'flex-1 min-w-0 pl-3 pr-1' : 'px-3 hover:bg-white/[0.04] transition-colors'}`}>
+  <Link to={`/sing/${row.songId}`} className={`flex items-center gap-3 py-2.5 no-underline ${actions ? 'flex-1 min-w-0 ps-3 pe-1' : 'px-3 hover:bg-white/[0.04] transition-colors'}`}>
     {row.videoId
       ? <img src={`https://i.ytimg.com/vi/${row.videoId}/mqdefault.jpg`} alt="" className="w-16 h-9 rounded-lg object-cover flex-shrink-0 bg-white/[0.06] ring-1 ring-inset ring-white/10" loading="lazy" />
       : <div className="w-16 h-9 rounded-lg bg-white/[0.06] flex-shrink-0" />}
     <div className="flex-1 min-w-0">
-      <div className="text-sm font-medium text-white truncate">{row.title ?? row.songId}</div>
+      <div dir="auto" className="own-dir text-sm font-medium text-white truncate">{row.title ?? row.songId}</div>
       <div className={`${hint} truncate`}>
-        {row.artist}
+        <bdi>{row.artist}</bdi>
         {row.part ? <span className="text-hot/85"> · {row.part === 2 ? t('party.duetP2') : t('party.duetP1')}</span> : null}
         {stoppedAt !== null ? <span title={t('profile.stoppedHint')}> · {t('profile.stoppedAt', { percent: completionText(stoppedAt, i18n.language) })}</span> : null}
         {date ? <span> · {date}</span> : null}
@@ -188,7 +188,7 @@ const ShareSongButton = ({ row, score, scoreId, username, onShare }: {
 }) => {
   const { t, i18n } = useTranslation();
   const [busy, setBusy] = useState(false);
-  const [menu, setMenu] = useState<{ top?: number; bottom?: number; right: number } | null>(null); // where the choice opens: { top | bottom, right } (fixed)
+  const [menu, setMenu] = useState<{ top?: number; bottom?: number; left?: number; right?: number } | null>(null); // where the choice opens: { top | bottom, right } (fixed)
   const buttonRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const made = useRef<Record<string, { key: string; file: File; data: ShareData; link: string }>>({}); // kind -> { key, file, data }
@@ -294,8 +294,8 @@ const ShareSongButton = ({ row, score, scoreId, username, onShare }: {
     if (!button) return; // (it is the button clicked)
     const r = button.getBoundingClientRect();
     // below the button, or above it when the row is near the bottom of the window
-    const right = Math.max(8, window.innerWidth - r.right);
-    setMenu(window.innerHeight - r.bottom > 140 ? { top: r.bottom + 6, right } : { bottom: window.innerHeight - r.top + 6, right });
+    const side = getComputedStyle(button).direction === 'rtl' ? { left: Math.max(8, r.left) } : { right: Math.max(8, window.innerWidth - r.right) };
+    setMenu(window.innerHeight - r.bottom > 140 ? { top: r.bottom + 6, ...side } : { bottom: window.innerHeight - r.top + 6, ...side });
   };
   return (
     <>
@@ -327,7 +327,7 @@ const ShareSongButton = ({ row, score, scoreId, username, onShare }: {
 const OwnRowActions = ({ row, username, player, onDeleted, onShare }: {
   row: ListedSong; username: string; player: TakePlayer; onDeleted: (ids: string[]) => void; onShare: (share: DialogShare) => void;
 }) => (
-  <div className="flex items-center gap-1 pr-2 flex-shrink-0">
+  <div className="flex items-center gap-1 pe-2 flex-shrink-0">
     {row.score != null && row.id != null && <ShareSongButton row={row} score={row.score} scoreId={row.id} username={username} onShare={onShare} />}
     {row.takes?.length ? <TakeActions takes={row.takes} player={player} onDeleted={onDeleted} /> : null}
   </div>
@@ -415,7 +415,7 @@ const FriendButton = ({ username, relation, onChange, compact = false }: { usern
       return (
         <span className="inline-flex flex-col items-end gap-1">
           <button type="button" disabled={busy} onClick={act(requestFriend)} className={b.primary}>{t('friends.add')}</button>
-          {notSent && <span role="status" className="max-w-48 text-right text-xs text-red-300">{t(notSent, { name: username })}</span>}
+          {notSent && <span role="status" className="max-w-48 text-end text-xs text-red-300">{t(notSent, { name: username })}</span>}
         </span>
       );
   }
@@ -541,7 +541,7 @@ const FriendsSection = () => {
   return (
     <Section id="friends" title={t('friends.title')} aside={<span className={hint}>{t('friends.count', { count: data.friends.length })}</span>}>
       <div className="relative">
-        <svg className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-white/45 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <svg className="absolute left-3.5 rtl:left-auto rtl:right-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-white/45 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" />
         </svg>
         <input
@@ -549,7 +549,7 @@ const FriendsSection = () => {
           value={q}
           onChange={e => setQ(e.target.value)}
           placeholder={t('friends.search')}
-          className={`${input} pl-10`}
+          className={`${input} ps-10`}
           autoComplete="off"
         />
       </div>
@@ -756,7 +756,7 @@ const ProfileOf = ({ username }: { username: string }) => {
   // Your own plays: share, listen, delete; someone else's: listen, where they let you
   const takeActions = (r: ListedSong) => (isMe
     ? <OwnRowActions row={r} username={data.user.username} player={player} onDeleted={dropTakes} onShare={setShare} />
-    : r.takes?.length ? <div className="flex items-center gap-1 pr-2 flex-shrink-0"><TakeActions takes={r.takes} player={player} /></div> : null);
+    : r.takes?.length ? <div className="flex items-center gap-1 pe-2 flex-shrink-0"><TakeActions takes={r.takes} player={player} /></div> : null);
   const recentRows = history?.rows ?? data.recent ?? [];
   const hasMore = history ? history.hasMore : (isMe && recentRows.length >= 10);
   // (the button is on a loaded profile of your own)
@@ -790,7 +790,7 @@ const ProfileOf = ({ username }: { username: string }) => {
           // Your own: the picture opens the picker, the camera says so
           <button type="button" onClick={editor.choose} disabled={editor.busy} className="relative rounded-full flex-shrink-0 group" aria-label={data.user.avatar ? t('avatar.change') : t('avatar.add')} title={data.user.avatar ? t('avatar.change') : t('avatar.add')}>
             <Avatar username={data.user.username} src={data.user.avatar} size={HEADER_PICTURE} className="transition-opacity group-hover:opacity-85" />
-            <span aria-hidden="true" className="absolute -right-0.5 -bottom-0.5 w-7 h-7 rounded-full fill-hot shadow-none grid place-items-center ring-2 ring-panel">
+            <span aria-hidden="true" className="absolute -right-0.5 rtl:right-auto rtl:-left-0.5 -bottom-0.5 w-7 h-7 rounded-full fill-hot shadow-none grid place-items-center ring-2 ring-panel">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3.5" /></svg>
             </span>
           </button>
@@ -813,7 +813,7 @@ const ProfileOf = ({ username }: { username: string }) => {
           {/* Someone else can be reported to the admins, they or their picture (guests may too) */}
           {!isMe && <ReportPerson person={data.user} />}
           {/* ...and blocked (logic/blocks.ts): a block ends a friendship */}
-          {!isMe && <BlockPerson person={data.user} onBlocked={() => setData(d => d && { ...d, relation: null })} className="-ml-2" />}
+          {!isMe && <BlockPerson person={data.user} onBlocked={() => setData(d => d && { ...d, relation: null })} className="-ms-2" />}
           {/* Your stats kept private, or to friends: who else sees what follows */}
           {isMe && statsVisibilityOf(user) !== 'public' && (
             <Link to="/settings#privacy" title={t(statsVisibilityOf(user) === 'friends' ? 'privacy.onlyFriends' : 'privacy.onlyYou')} className={`inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-0.5 ${hint} no-underline hover:bg-white/15 hover:text-white transition-colors`}>
