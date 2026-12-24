@@ -83,7 +83,13 @@ export interface PartyBarProps
   hotkeyActions?: ReadonlySet<HotkeyAction>;
   /** whether the song is theirs to pause and seek (that page lists the video's keys too) */
   controlsSong?: boolean;
+  /** opens the second screen (SecondScreen.tsx) or brings it to the front, where this device can have one */
+  onSecondScreen?: () => void;
+  /** the browser refused its window: said under the button */
+  secondScreenBlocked?: boolean;
+  onDismissSecondScreenBlocked?: () => void;
   queueOpen?: boolean;
+  /** the second screen is open, the queue with it */
   queuePoppedOut?: boolean;
   onToggleQueue?: () => void;
   queueCount?: number;
@@ -109,7 +115,7 @@ export interface PartyBarProps
 const PartyBar = ({ partyId, songId, gapData, onGoToMenu, onEndParty, onLeaveParty, autoSkip, onToggleAutoSkip, speed = 1, onSpeedChange, speedNote = false, songKey = 0, onKeyChange, keyState = 'idle', isHost, isFixingTiming, onFixingTimingChange, volume, restoreVolume, vocalsLevel, instrumentalLevel, onVolumeChange, onVocalsLevelChange, onInstrumentalLevelChange, hasStems, volumeTooltip, stemsHint, onDismissStemsHint,
   micActive, micPhase, micError, onJoinSinging, onLeaveSinging, micStatsRef, micDeviceId, onMicDeviceChange, multiMic, onMicPanelOpenChange, ownColor, onColorChange, latency,
   difficulty, onDifficultyChange, saveRecordings, onSaveRecordingsChange, camera,
-  showVideo, onToggleVideo, videoHint, onDismissVideoHint, blurVideo = false, onToggleBlurVideo, hotkeyActions, controlsSong = false, queueOpen, queuePoppedOut, onToggleQueue, queueCount = 0, song = null, live, upNextEnd = 0, upNextSong = null, onFreeClick,
+  showVideo, onToggleVideo, videoHint, onDismissVideoHint, blurVideo = false, onToggleBlurVideo, hotkeyActions, controlsSong = false, onSecondScreen, secondScreenBlocked = false, onDismissSecondScreenBlocked, queueOpen, queuePoppedOut, onToggleQueue, queueCount = 0, song = null, live, upNextEnd = 0, upNextSong = null, onFreeClick,
   getReportContext, canControl = false, joiningOpen = true, people, playerAvatars, playerColors, onSetCohost, onKick, onSetJoiningOpen,
   voices, onSetVoices, voice, singerVoices, vocalsOutput, tourStep = null }: PartyBarProps) => {
   const { t } = useTranslation();
@@ -219,7 +225,7 @@ const PartyBar = ({ partyId, songId, gapData, onGoToMenu, onEndParty, onLeavePar
         )}
         </div>
 
-        {/* Right: microphone, volume, video, settings | queue (| share, on phones), then the QR card */}
+        {/* Right: microphone, volume, video, settings, second screen | queue (| share, on phones), then the QR card */}
         <div className="flex items-start gap-2 min-w-0">
         {/* With songs in the queue its button (and count) stays while the rest goes: then only the
             buttons around it fade, and the capsule's look (index.css, .ui-capsule / .ui-queue).
@@ -420,6 +426,33 @@ const PartyBar = ({ partyId, songId, gapData, onGoToMenu, onEndParty, onLeavePar
               </div>
             )}
           </div>
+
+          {/* The second screen: its name where the bar has room for it. Not on phones, tablets and TVs (canPopOut) */}
+          {onSecondScreen && (
+            <div className="relative">
+              <button
+                type="button"
+                data-pop-out=""
+                onClick={onSecondScreen}
+                title={queuePoppedOut ? t('queue.poppedOut') : t('queue.popOutHint')}
+                aria-label={t('desk.title')}
+                className={`btn btn-sm h-9 px-2.5 lg:px-3 gap-1.5 ${queuePoppedOut ? 'bg-white/20 text-white' : 'text-white/85 hover:bg-white/[0.13] hover:text-white'}`}
+              >
+                <PopOutIcon size={16} className="flex-shrink-0" />
+                <span className="hidden lg:inline whitespace-nowrap">{t('desk.title')}</span>
+              </button>
+              {secondScreenBlocked && !micPanelOpen && !cameraPanelOpen && !menuOpen && !queueOpen && (
+                <div role="alert" data-pop-out-blocked="" className="pop absolute top-full right-0 mt-2.5 w-72 p-4 z-50 text-sm">
+                  <p className="text-white/85 leading-snug">{t('queue.popOutBlocked')}</p>
+                  <div className="mt-3 flex justify-end">
+                    <button type="button" onClick={onDismissSecondScreenBlocked} className="btn btn-sm btn-primary">
+                      {t('volume.gotIt')}
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
 
           {onToggleQueue && <span className="capsule-divider" aria-hidden="true" />}
           </div>

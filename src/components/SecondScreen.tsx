@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSongNames } from "../logic/useSongNames";
 import QueuePanel, { type QueueEntry, type QueuePanelProps } from "./QueuePanel";
-import { PopOutIcon, PopInIcon } from "./Icons";
+import { PopInIcon } from "./Icons";
 import type { PlayerColors } from "../logic/playerColor";
 import type { AvatarPaths } from "../logic/avatar";
 import type { SongNamesSource } from "../logic/lyricsScripts";
@@ -70,17 +70,6 @@ const MAX_SCORES = 20;
 const StageLyrics = React.memo(LiveStageLyrics);
 
 const windowButtonClass = "btn btn-sm h-7 px-2.5 gap-1.5 text-xs font-medium flex-shrink-0 bg-white/[0.07] text-white/80 hover:bg-white/[0.12] hover:text-white";
-
-/** The drawer's button that opens the second screen, with the queue in it. */
-export const PopOutButton = ({ onClick }: { onClick: () => void }) => {
-  const { t } = useTranslation();
-  return (
-    <button type="button" onClick={onClick} title={t('queue.popOutHint')} className={windowButtonClass} data-pop-out="">
-      <PopOutIcon size={13} />
-      {t('desk.title')}
-    </button>
-  );
-};
 
 /** The song on stage: what it is, how far it is, and the host's and co-hosts' controls */
 const NowPlaying = ({ song, controls }: { song: SecondScreenSong; controls: SongControls }) => {

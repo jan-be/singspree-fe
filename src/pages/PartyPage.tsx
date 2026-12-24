@@ -71,7 +71,7 @@ import {
   parseBinaryBatch,
 } from "../logic/WebsocketHandling";
 import QueuePanel, { pendingChartCount } from "../components/QueuePanel";
-import SecondScreen, { PopOutButton } from "../components/SecondScreen";
+import SecondScreen from "../components/SecondScreen";
 import { StageMessage } from "../components/StageMessage";
 import SavePlaylistButton from "../components/SavePlaylistButton";
 import { handlePartyMessage, usePartyChartJobs, firstPlayable, pickBesideQueue } from "../logic/partyChartJobs";
@@ -1612,7 +1612,7 @@ const PartyPage = () => {
   const [popOutSupported] = useState(canPopOut);
   const [queuePopout, queuePopoutCtl] = usePopout({ name: 'singspree-queue', title: t('desk.title'), sizeKey: 'singspree_second_screen', size: SECOND_SCREEN_SIZE });
   // Straight from the click: browsers only allow pop-ups on a user gesture.
-  // Blocked, the drawer stays open and says so.
+  // Blocked, the bar says so under the button. Open already, it comes to the front.
   const popOutQueue = useCallback(() => {
     if (queuePopoutCtl.open() !== 'blocked') setQueueOpen(false);
   }, [queuePopoutCtl]);
@@ -1622,7 +1622,6 @@ const PartyPage = () => {
     setQueueOpen(true);
     try { window.focus(); } catch { /* */ }
   }, [queuePopoutCtl]);
-  useEffect(() => { if (!queueOpen) queuePopoutCtl.dismissBlocked(); }, [queueOpen, queuePopoutCtl]);
   // The host's message on the stage, written there: it goes with the window it is taken down from
   const [stageMessage, setStageMessage] = useState<string | null>(null);
   useEffect(() => { if (!queuePopout.open) setStageMessage(null); }, [queuePopout.open]);
@@ -1749,7 +1748,7 @@ const PartyPage = () => {
   // while the queue, the part prompt, the timing fix, the tour or a first-time hint is up.
   const songPlaying = isHost ? videoState === 1 : hostPlaying;
   const idleRootRef = useIdleControls(
-    !songPlaying || queueOpen || isFixingTiming || partPrompt || tour.phase === 'on' || (stemsHint && hasStems) || (videoHint && showVideo),
+    !songPlaying || queueOpen || isFixingTiming || partPrompt || tour.phase === 'on' || (stemsHint && hasStems) || (videoHint && showVideo) || queuePopout.blocked,
   );
 
   // The free stage pauses on a click and toggles fullscreen on a double one,
@@ -4386,27 +4385,8 @@ const PartyPage = () => {
       {...queueProps}
       suggestions={!docked}
       box={docked}
-      headerAction={popOutSupported ? (
-        <div className="flex flex-wrap items-center justify-end gap-1.5">
-          {savePlaylist}
-          <PopOutButton onClick={popOutQueue} />
-        </div>
-      ) : null}
+      headerAction={popOutSupported ? savePlaylist : null}
     />
-  );
-  const queueBlocked = queuePopout.blocked && (
-    <div role="alert" className="pop p-4 text-sm text-white/85">
-      <p>{t('queue.popOutBlocked')}</p>
-      <div className="mt-2 text-right">
-        <button
-          type="button"
-          onClick={queuePopoutCtl.dismissBlocked}
-          className="btn btn-sm btn-primary"
-        >
-          {t('volume.gotIt')}
-        </button>
-      </div>
-    </div>
   );
 
   const stage = (
@@ -4476,9 +4456,12 @@ const PartyPage = () => {
         onToggleBlurVideo={showVideo ? toggleBlurVideo : undefined}
         hotkeyActions={hotkeyActions}
         controlsSong={canControl}
+        onSecondScreen={popOutSupported ? popOutQueue : undefined}
+        secondScreenBlocked={queuePopout.blocked}
+        onDismissSecondScreenBlocked={queuePopoutCtl.dismissBlocked}
         queueOpen={queueOpen && !docked}
         queuePoppedOut={queuePopout.open}
-        onToggleQueue={queuePopout.open ? queuePopoutCtl.focus : docked ? undefined : toggleQueue}
+        onToggleQueue={docked ? undefined : queuePopout.open ? queuePopoutCtl.focus : toggleQueue}
         queueCount={queue.length}
         song={songOnStage}
         live={live}
@@ -4873,7 +4856,6 @@ const PartyPage = () => {
       {drawerOpen && (
         <div ref={queueDrawerRef} className={`${boxed ? 'fixed' : 'absolute'} top-[4.25rem] left-3 right-3 sm:left-auto sm:right-[calc(var(--party-qr)+3.25rem+2px)] bottom-4 z-40 sm:w-[22rem] overflow-y-auto overscroll-contain space-y-3`}>
           {queuePanel}
-          {queueBlocked}
         </div>
       )}
       {queueWindow}
@@ -5199,12 +5181,7 @@ const PartyPage = () => {
         <button type="button" onClick={queuePopoutCtl.focus} className="pop w-full p-4 text-left text-sm text-white/75 hover:text-white cursor-pointer">
           {t('queue.poppedOut')}
         </button>
-      ) : (
-        <div className="space-y-3">
-          {docked && queuePanel}
-          {queueBlocked}
-        </div>
-      )}
+      ) : docked && queuePanel}
       suggestFrom={partySuggestFrom}
       queuedIds={queue.flatMap(e => (e?.songId ? [e.songId] : []))}
       onAdd={handleQueueAdd}
