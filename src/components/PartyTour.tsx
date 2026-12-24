@@ -29,6 +29,15 @@ const SEEN_KEY = 'singspree_party_tour_seen';
 /** While the tour's card lies along a phone's bottom, a menu it opened ends above it (--tour-room, set below) */
 export const TOUR_CAP = (rem: number): React.CSSProperties => ({ maxHeight: `calc(100dvh - ${rem}rem - var(--tour-room, 0px))` });
 
+/** The tour opens a menu for its step (`touring`), and closes it again after */
+export function useTourOpen(touring: boolean, setOpen: (open: boolean) => void) {
+  const opened = useRef(false);
+  useEffect(() => {
+    if (touring !== opened.current) setOpen(touring);
+    opened.current = touring;
+  }, [touring, setOpen]);
+}
+
 const seenBefore = () => {
   // (no storage, no tour: it could not remember being seen, and would come every time)
   try { return localStorage.getItem(SEEN_KEY) === '1'; } catch { return true; }
@@ -174,11 +183,11 @@ const PartyTour = ({ steps, index, onIndexChange, onEnd, songHeld = false }: Par
   const sheet = view.w < SHEET_BELOW;
 
   const cardRef = useRef<HTMLDivElement>(null);
-  const [card, setCard] = useState({ h: 200 });
+  const [cardH, setCardH] = useState(200);
   useLayoutEffect(() => {
     const el = cardRef.current;
     if (!el) return undefined;
-    const read = () => setCard(c => (c.h === el.offsetHeight ? c : { h: el.offsetHeight }));
+    const read = () => setCardH(el.offsetHeight);
     read();
     const ro = new ResizeObserver(read);
     ro.observe(el);
@@ -188,9 +197,9 @@ const PartyTour = ({ steps, index, onIndexChange, onEnd, songHeld = false }: Par
   // Along a phone's bottom the card takes the menus' room: they end above it (TOUR_CAP)
   useLayoutEffect(() => {
     const root = document.documentElement;
-    if (sheet) root.style.setProperty('--tour-room', `${card.h + EDGE}px`);
+    if (sheet) root.style.setProperty('--tour-room', `${cardH + EDGE}px`);
     else root.style.removeProperty('--tour-room');
-  }, [sheet, card.h]);
+  }, [sheet, cardH]);
   useEffect(() => () => { document.documentElement.style.removeProperty('--tour-room'); }, []);
 
   // The keys: Escape ends it; the main button has the focus, for Enter (and a TV remote's OK)
@@ -213,7 +222,7 @@ const PartyTour = ({ steps, index, onIndexChange, onEnd, songHeld = false }: Par
   };
   const { title, text } = content[step];
 
-  const at = sheet ? null : place(hole, card.h, view);
+  const at = sheet ? null : place(hole, cardH, view);
 
   return (
     <>

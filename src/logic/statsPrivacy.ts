@@ -31,11 +31,10 @@ const INITIAL: PrivacySettings = { stats: 'public', best: 'public', achievements
 
 /**
  * The parts of a profile with a setting of their own (backend
- * statsPrivacy.ts), in the order the privacy panel lists them, and what a
- * new account starts with. 'stats' is the numbers and leaderboards.
+ * statsPrivacy.ts), in the order the privacy panel lists them. 'stats' is
+ * the numbers and leaderboards.
  */
-export const PRIVACY_SECTIONS: { key: PrivacySection; initial: Visibility }[] = (['stats', 'best', 'achievements', 'recent', 'recordings'] as const)
-  .map(key => ({ key, initial: INITIAL[key] }));
+export const PRIVACY_SECTIONS: PrivacySection[] = ['stats', 'best', 'achievements', 'recent', 'recordings'];
 
 /** A value the server sent is one this page knows */
 const isVisibility = (v: unknown): v is Visibility => STATS_VISIBILITY.some(s => s === v);
@@ -43,7 +42,7 @@ const isVisibility = (v: unknown): v is Visibility => STATS_VISIBILITY.some(s =>
 /** The signed-in user's settings, { stats, best, achievements, recent, recordings }, from /auth/me's `privacy` */
 export const privacyOf = (user: PrivacySource | null): PrivacySettings => {
   const settings = { ...INITIAL };
-  for (const { key } of PRIVACY_SECTIONS) {
+  for (const key of PRIVACY_SECTIONS) {
     const v = user?.privacy?.[key] ?? (key === 'stats' ? user?.statsVisibility : undefined);
     if (isVisibility(v)) settings[key] = v;
   }

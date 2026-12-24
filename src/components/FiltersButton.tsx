@@ -3,33 +3,11 @@ import { useTranslation } from "react-i18next";
 import Dropdown, { type DropdownOption } from "./Dropdown";
 import VoiceFilter from "./VoiceFilter";
 import { DuetIcon } from "./Icons";
-import { loadLanguages, LOCALE_TO_LANGUAGE, type CatalogueLanguage, type Sort, type SongFilters } from "../logic/songFilters";
-
-type Change = (patch: Partial<SongFilters>) => void;
-
-/** The catalogue's languages, the user's own first */
-const useLanguages = () => {
-  const { i18n } = useTranslation();
-  const [languages, setLanguages] = useState<CatalogueLanguage[]>([]);
-  useEffect(() => {
-    let gone = false;
-    loadLanguages().then(l => { if (!gone) setLanguages(l); });
-    return () => { gone = true; };
-  }, []);
-  const own = LOCALE_TO_LANGUAGE[i18n.language?.substring(0, 2)];
-  return [...languages.filter(l => l.name === own), ...languages.filter(l => l.name !== own)];
-};
-
-const useSorts = (): DropdownOption<Sort>[] => {
-  const { t } = useTranslation();
-  return [
-    { value: 'recommended', label: t('sections.recommended') },
-    { value: 'new', label: t('sections.newest') },
-  ];
-};
+import type { Sort, SongFilters } from "../logic/songFilters";
+import { useLanguages } from "../logic/useLanguages";
 
 /** How many filters are set (the order counts when it is not the usual one) */
-export const filterCount = (f: SongFilters) =>
+const filterCount = (f: SongFilters) =>
   (f.duet ? 1 : 0) + (f.language ? 1 : 0) + (f.voice ? 1 : 0) + (f.sort !== 'recommended' && !f.q ? 1 : 0);
 
 const SlidersIcon = ({ className = '' }: { className?: string }) => (
@@ -53,13 +31,16 @@ const Row = ({ label, children }: { label: string; children: React.ReactNode }) 
  * language and the voice slider: the same filters as the pill row's
  * (SongFilterBar, in the queue and a playlist).
  */
-const FiltersButton = ({ filters, onChange }: { filters: SongFilters; onChange: Change }) => {
+const FiltersButton = ({ filters, onChange }: { filters: SongFilters; onChange: (patch: Partial<SongFilters>) => void }) => {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
-  const languages = useLanguages();
-  const sorts = useSorts();
+  const { languages, own } = useLanguages();
+  const sorts: DropdownOption<Sort>[] = [
+    { value: 'recommended', label: t('sections.recommended') },
+    { value: 'new', label: t('sections.newest') },
+  ];
   const count = filterCount(filters);
 
   useEffect(() => {
@@ -80,7 +61,8 @@ const FiltersButton = ({ filters, onChange }: { filters: SongFilters; onChange: 
 
   const languageOptions: DropdownOption<string>[] = [
     { value: '', label: t('sections.allLanguages') },
-    ...languages.map(l => ({ value: l.name, label: `${l.name} · ${l.count.toLocaleString()}` })),
+    // the user's own first
+    ...[...languages.filter(l => l.name === own), ...languages.filter(l => l.name !== own)].map(l => ({ value: l.name, label: `${l.name} · ${l.count.toLocaleString()}` })),
   ];
   return (
     <div ref={ref} className="relative flex-shrink-0">

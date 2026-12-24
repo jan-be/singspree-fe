@@ -270,7 +270,6 @@ const MixerDesk = ({ volume, onVolumeChange, stems, nodes, voices, onAllowVoices
   const own = ownMics.filter(m => !heard.has(m.name));
   const ownNames = new Set(own.map(m => m.name));
   const off = singers.filter(name => !heard.has(name) && !ownNames.has(name));
-  const lastSingers = voices && voices.level > 0 ? voices.level : 80;
 
   return (
     <section ref={rootRef} className="pop p-3.5 min-w-0" aria-label={t('desk.mixer')} data-mixer="">
@@ -296,7 +295,7 @@ const MixerDesk = ({ volume, onVolumeChange, stems, nodes, voices, onAllowVoices
           )}
           {voices && (
             <Strip
-              name={t('voices.singers')} value={voices.level} onChange={voices.onLevelChange} usual={lastSingers} movers={movers} accent="var(--color-neon-green)"
+              name={t('voices.singers')} value={voices.level} onChange={voices.onLevelChange} usual={80} movers={movers} accent="var(--color-neon-green)"
               icon={<MicIcon size={18} />} read={singersNow}
             />
           )}

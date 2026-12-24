@@ -1,6 +1,7 @@
 import React from "react";
 import type en from "../../../i18n/locales/en.json";
 import { GooglePlayIcon } from "../../../components/SocialLinks";
+import { Section } from "./parts";
 
 /** Where a tester opts in; it leads on to the store page, which only testers can see until the app is released */
 const TEST_URL = "https://play.google.com/apps/testing/com.singspree.app";
@@ -36,13 +37,12 @@ const AndroidContent = ({ text, signUp }: { text: AndroidText; signUp?: React.Re
 
     {signUp}
 
-    <section className="space-y-3">
-      <h2 className="text-lg sm:text-xl font-semibold tracking-[-0.015em] text-white">{text('already')}</h2>
+    <Section title={text('already')}>
       <a href={TEST_URL} target="_blank" rel="noopener noreferrer" className="btn btn-ghost">
         <span className="block w-[18px] h-[18px] [&>svg]:w-full [&>svg]:h-full">{GooglePlayIcon}</span>
         <span>{text('open')}</span>
       </a>
-    </section>
+    </Section>
 
     {/* Said quietly: the test needs its testers on Google Play */}
     <p className="text-sm text-white/50">

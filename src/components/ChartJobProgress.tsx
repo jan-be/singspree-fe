@@ -1,11 +1,10 @@
-import React, { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { etaWords, progressAt, reasonKey, stageKey, type ChartJob } from "../logic/chartJobs";
 
 export interface ChartJobProgressProps {
   /** a chart job as the backend shows it, + receivedAt */
   job?: ChartJob | null;
-  compact?: boolean;
   className?: string;
 }
 
@@ -15,11 +14,8 @@ export interface ChartJobProgressProps {
  * themselves, from `job.receivedAt` (Date.now() when this copy came), once a
  * second; the bar slides with a CSS transform, so this is one small render a
  * second while it is on screen, and none once the job is finished.
- *
- * job: a chart job as the backend shows it (status, progress, error) + receivedAt
- * compact: one line of text (the queue pill), else label and time on their own line
  */
-const ChartJobProgress = ({ job, compact = false, className = '' }: ChartJobProgressProps) => {
+const ChartJobProgress = ({ job, className = '' }: ChartJobProgressProps) => {
   const { t } = useTranslation();
   const mountedAt = useRef(Date.now());
   const [now, setNow] = useState(() => Date.now());
@@ -48,20 +44,16 @@ const ChartJobProgress = ({ job, compact = false, className = '' }: ChartJobProg
   // a place in line while queued, when the job reports one
   const reported = job.progress?.position;
   const position = job.status === 'queued' && reported !== undefined && reported >= 1 ? reported : null;
-  const label = (
-    <>
-      {t(`chartJob.stage.${stage}`)}
-      {position && <span className="text-white/55 whitespace-nowrap"> · {t('chartJob.position', { count: position })}</span>}
-    </>
-  );
-  const time = words && <span className="text-white/55 whitespace-nowrap">{t(`chartJob.eta.${words.key}`, { count: words.count })}</span>;
   const done = job.status === 'done';
 
   return (
     <div className={className}>
       <div className={`flex flex-wrap items-baseline justify-between gap-x-2 text-xs ${done ? 'text-neon-green' : 'text-white/85'}`}>
-        <span className="min-w-0" aria-live="polite">{label}</span>
-        {!compact && time}
+        <span className="min-w-0" aria-live="polite">
+          {t(`chartJob.stage.${stage}`)}
+          {position && <span className="text-white/55 whitespace-nowrap"> · {t('chartJob.position', { count: position })}</span>}
+        </span>
+        {words && <span className="text-white/55 whitespace-nowrap">{t(`chartJob.eta.${words.key}`, { count: words.count })}</span>}
       </div>
       <div
         role="progressbar"
@@ -78,7 +70,6 @@ const ChartJobProgress = ({ job, compact = false, className = '' }: ChartJobProg
           style={{ transform: `scaleX(${job.status === 'queued' ? 0.04 : Math.max(0.03, fraction)})` }}
         />
       </div>
-      {compact && time && <div className="mt-0.5 text-[11px]">{time}</div>}
     </div>
   );
 };

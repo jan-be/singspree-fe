@@ -134,7 +134,7 @@ describe('createBleedEstimator', () => {
 
 describe('createDelayPolicy', () => {
   it('starts at the fallback and takes the first sure measurement at once', () => {
-    const p = createDelayPolicy({ fallback: 0.14, maxStep: 0.001 });
+    const p = createDelayPolicy({ fallback: 0.14 });
     expect(p.next()).toBeCloseTo(0.14, 9);
     p.update({ confident: false, delay: 0.3 });
     expect(p.next()).toBeCloseTo(0.14, 9);
@@ -147,7 +147,7 @@ describe('createDelayPolicy', () => {
   });
 
   it('glides to a later sure value: fast while far, gently near it', () => {
-    const p = createDelayPolicy({ fallback: 0.14, maxStep: 0.001, fastStep: 0.01, far: 0.02 });
+    const p = createDelayPolicy({ fallback: 0.14 });
     p.update({ confident: true, delay: 0.31, z: 9, chunks: 3 });
     p.next();
     p.update({ confident: true, delay: 0.36, z: 9, chunks: 9 });

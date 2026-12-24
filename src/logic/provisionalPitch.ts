@@ -66,9 +66,8 @@ export interface ProvisionalTracker {
   reset(): void;
 }
 
-/** @param [options] any of PROVISIONAL's knobs */
-export function createProvisionalTracker(options: Partial<typeof PROVISIONAL> = {}): ProvisionalTracker {
-  const P = { ...PROVISIONAL, ...options };
+export function createProvisionalTracker(): ProvisionalTracker {
+  const P = PROVISIONAL;
   let lastScored = -Infinity;
   const accepted: number[] = []; // when the scored stream took a window, oldest first, within sungWindowS
   const enough = Math.ceil(P.sungS / WINDOW_S);

@@ -2,7 +2,6 @@
  * A song opened at a spot (the entry page's listen button: /sing/:id?t=83.2,
  * the video time the recognised music began at). The host's page seeks there
  * once the video plays, and joiners follow the host's clock.
-
  *
  * Or the spot the party is at: a host page loaded again (F5, the same /sing
  * link) while its party still sings that song goes on from there

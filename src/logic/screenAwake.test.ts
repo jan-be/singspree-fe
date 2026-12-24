@@ -63,6 +63,13 @@ describe('keepScreenAwake', () => {
     expect(released).toEqual([1]);
   });
 
+  it('gives up a lock that arrives after it was stopped', async () => {
+    const { lock, released } = fakeLock();
+    keepScreenAwake(() => true, { wakeLock: lock })();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(released).toEqual([1]);
+  });
+
   it('does nothing without the API', () => {
     expect(() => keepScreenAwake(() => true, {})()).not.toThrow();
   });

@@ -1,4 +1,4 @@
-import React, { useCallback, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { layoutCard, renderCountStrip, renderResultLayer, renderShareImage, shareLayout } from "../logic/shareImage";
 import ShareCardImage, { type ShareCardImageProps } from "./ShareCardImage";
@@ -32,8 +32,12 @@ export function useShareCardDrawer() {
     }
   }, [props]);
 
-  /** The card with these props, in the page and laid out */
+  const left = useRef(false);
+  useEffect(() => { left.current = false; return () => { left.current = true; }; }, []);
+
+  /** The card with these props, in the page and laid out. Fails once the drawer's own page is gone: no card would ever come */
   const mount = useCallback(async (cardProps: ShareCardImageProps) => {
+    if (left.current) throw new Error('The share card: its page is gone');
     const card = await new Promise<HTMLDivElement>(resolve => {
       ready.current = resolve;
       setProps(cardProps);
@@ -73,7 +77,3 @@ export function useShareCardDrawer() {
   const element = props && createPortal(<ShareCardImage key={props.layer ?? "card"} ref={cardRef} {...props} />, document.body);
   return { draw, drawVideo, element };
 }
-
-export type ShareCardDrawer = ReturnType<typeof useShareCardDrawer>;
-/** What drawVideo resolves to: the share video's pictures, or the whole card alone */
-export type ShareVideoPictures = Awaited<ReturnType<ShareCardDrawer["drawVideo"]>>;

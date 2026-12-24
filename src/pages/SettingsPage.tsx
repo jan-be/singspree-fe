@@ -6,7 +6,7 @@ import Avatar from '../components/Avatar';
 import { useAvatarEditor } from '../components/AvatarEditor';
 import { BlockedList } from '../components/BlockedPeople';
 import { BellIcon, BellOffIcon, GlobeIcon, LockIcon, MailIcon, DuetIcon as FriendsIcon } from '../components/Icons';
-import { HEADER_PICTURE, PageHeader, Section, TrashIcon, btn, hint, input, label, name as settingName, panelBox, sm, useDate, useSecondClick, type Note } from '../components/ProfileParts';
+import { HEADER_PICTURE, NoteLine, PageHeader, Section, TrashIcon, btn, hint, input, label, name as settingName, panelBox, sm, useDate, useSecondClick, type Note } from '../components/ProfileParts';
 import { PRIVACY_SECTIONS, STATS_VISIBILITY, privacyOf } from '../logic/statsPrivacy';
 import { NOTIFY_LEVELS, NOTIFY_TOPICS, notifyOf, type NotifyLevel, type NotifyTopic } from '../logic/notifyPrefs';
 import { useAuth } from '../logic/AuthContext';
@@ -21,7 +21,6 @@ import { deleteAllTakes, loadSaveRecordings, storeSaveRecordings } from '../logi
 import { errorMessage } from './AuthPage';
 import { useChartOffer } from '../logic/useChartOffer';
 import { getChartQuota, type ChartQuota } from '../logic/chartJobs';
-import { PRODUCT_HUNT_URL, claimBonus, offerDue, useClaimRememberedBonus } from '../logic/productHunt';
 import { ProductHuntLogo } from '../components/ProductHuntBanner';
 import type { Me } from '../logic/authApi';
 import type { PrivacySection as PrivacyPart, Visibility } from '../logic/statsPrivacy';
@@ -34,6 +33,48 @@ import type { PrivacySection as PrivacyPart, Visibility } from '../logic/statsPr
  */
 
 type AvatarEditor = ReturnType<typeof useAvatarEditor>;
+
+/** Something on its way to the server: `busy` until it is there, then a note of how it went (`done`, or the error) */
+const useSaving = () => {
+  const { t } = useTranslation();
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<Note | null>(null);
+  const run = async (fn: () => Promise<unknown>, done?: string) => {
+    setBusy(true); setNote(null);
+    try {
+      await fn();
+      if (done) setNote({ text: done });
+    } catch (e) { setNote({ text: errorMessage(t, e), error: true }); } finally { setBusy(false); }
+  };
+  return { busy, note, setNote, run };
+};
+
+/** One row of the privacy and notification panels: what it is about, and the one of a few values it has. `off`: a value not to be picked (one it somehow has already stays usable) */
+const ChoiceRow = <V extends string>({ id, title, text, values, value, busy, off, label: nameOf, icons, onPick, ...data }: {
+  id: string; title: string; text: string; values: V[]; value: V; busy: boolean; off?: V; label: (v: V) => string;
+  icons: Record<V, React.ComponentType<{ size?: number }>>; onPick: (v: V) => void;
+}) => (
+  <div {...data} className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-4 py-3 first:pt-1 last:pb-1">
+    <div className="min-w-0">
+      <div id={id} className={settingName}>{title}</div>
+      <div className={`${hint} mt-0.5`}>{text}</div>
+    </div>
+    <div role="radiogroup" aria-labelledby={id} className="inline-flex self-start sm:self-auto flex-shrink-0 rounded-full bg-white/[0.06] border border-white/10 p-0.5">
+      {values.map(v => {
+        const Icon: React.ComponentType<{ size?: number }> = icons[v];
+        const on = value === v;
+        const disabled = busy || (v === off && !on);
+        return (
+          <label key={v} className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-white/70 ${
+            on ? 'fill-hot shadow-none text-white' : 'text-white/60 hover:text-white'} ${disabled ? 'opacity-60' : 'cursor-pointer'}`}>
+            <input type="radio" name={id} value={v} checked={on} disabled={disabled} onChange={() => onPick(v)} className="sr-only" />
+            <Icon size={13} />{nameOf(v)}
+          </label>
+        );
+      })}
+    </div>
+  </div>
+);
 
 // ── Privacy ────────────────────────────────────────────────────────────
 
@@ -51,64 +92,35 @@ const SECTION_LABELS: Record<PrivacyPart, string> = { stats: 'privacy.numbers', 
 const PrivacySection = () => {
   const { t } = useTranslation();
   const { user, setUser } = useAuth();
-  const [busy, setBusy] = useState(false);
-  const [note, setNote] = useState<Note | null>(null); // { text, error? }
-  const [takesNote, setTakesNote] = useState<Note | null>(null); // { text, error? }
+  const { busy, note, run } = useSaving();
+  const takes = useSaving();
   const [saveRecordings, setSaveRecordings] = useState(loadSaveRecordings);
   const confirmAll = useSecondClick();
   const settings = privacyOf(user);
 
   // Every recording of yours, also those of plays that saved no score (too short to count)
-  const deleteRecordings = async () => {
-    setBusy(true); setTakesNote(null);
-    try {
-      const count = await deleteAllTakes();
-      setTakesNote({ text: t('privacy.recordingsDeleted', { count }) });
-    } catch (e) {
-      setTakesNote({ text: errorMessage(t, e), error: true });
-    } finally { setBusy(false); }
-  };
+  const deleteRecordings = () => takes.run(async () => {
+    const count = await deleteAllTakes();
+    takes.setNote({ text: t('privacy.recordingsDeleted', { count }) });
+  });
 
-  const choose = async (section: PrivacyPart, value: Visibility) => {
-    if (settings[section] === value) return;
-    setBusy(true); setNote(null);
-    try {
-      setUser(await updateAccount({ privacy: { [section]: value } }));
-      setNote({ text: t('privacy.saved') });
-    } catch (e) {
-      setNote({ text: errorMessage(t, e), error: true });
-    } finally { setBusy(false); }
-  };
+  const choose = (section: PrivacyPart, value: Visibility) =>
+    run(async () => { setUser(await updateAccount({ privacy: { [section]: value } })); }, t('privacy.saved'));
 
   return (
     <Section id="privacy" title={t('privacy.title')}>
       <div className={panelBox}>
         <div className="flex items-center justify-between gap-3 mb-3 min-h-5">
           <div className={label}>{t('privacy.whoSees')}</div>
-          {note && <span role={note.error ? 'alert' : 'status'} className={`text-xs ${note.error ? 'text-red-300' : 'text-emerald-200'}`}>{note.text}</span>}
+          <NoteLine note={note} className="" />
         </div>
         {/* Each part of the profile on its own: everyone, friends, or you alone */}
         <div className="divide-y divide-white/[0.07]">
-          {PRIVACY_SECTIONS.map(({ key }) => (
-            <div key={key} data-privacy-section={key} className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-4 py-3 first:pt-1 last:pb-1">
-              <div className="min-w-0">
-                <div id={`privacy-${key}`} className={settingName}>{t(SECTION_LABELS[key])}</div>
-                <div className={`${hint} mt-0.5`}>{t(`privacy.sectionHint.${key}`)}</div>
-              </div>
-              <div role="radiogroup" aria-labelledby={`privacy-${key}`} className="inline-flex self-start sm:self-auto flex-shrink-0 rounded-full bg-white/[0.06] border border-white/10 p-0.5">
-                {STATS_VISIBILITY.map(v => {
-                  const Icon = PRIVACY_ICONS[v];
-                  const on = settings[key] === v;
-                  return (
-                    <label key={v} className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-white/70 ${
-                      on ? 'fill-hot shadow-none text-white' : 'text-white/60 hover:text-white'} ${busy ? 'opacity-60' : 'cursor-pointer'}`}>
-                      <input type="radio" name={`privacy-${key}`} value={v} checked={on} disabled={busy} onChange={() => choose(key, v)} className="sr-only" />
-                      <Icon size={13} />{t(`privacy.${v}`)}
-                    </label>
-                  );
-                })}
-              </div>
-            </div>
+          {PRIVACY_SECTIONS.map(key => (
+            <ChoiceRow
+              key={key} data-privacy-section={key} id={`privacy-${key}`} title={t(SECTION_LABELS[key])} text={t(`privacy.sectionHint.${key}`)}
+              values={STATS_VISIBILITY} value={settings[key]} busy={busy} label={v => t(`privacy.${v}`)} icons={PRIVACY_ICONS} onPick={v => choose(key, v)}
+            />
           ))}
         </div>
         <p className={`${hint} mt-3`}>{t('privacy.partyNote')}</p>
@@ -134,9 +146,9 @@ const PrivacySection = () => {
         <div className="mt-5 pt-4 border-t border-white/10">
           <div className="flex items-start justify-between gap-3">
             <p className={hint}>{t('privacy.recordingsHint', { setting: t('mic.saveRecordings'), best: t('profile.bestSongs'), recent: t('profile.recent') })}</p>
-            {takesNote && <span role={takesNote.error ? 'alert' : 'status'} className={`text-xs flex-shrink-0 ${takesNote.error ? 'text-red-300' : 'text-emerald-200'}`}>{takesNote.text}</span>}
+            <NoteLine note={takes.note} className="flex-shrink-0" />
           </div>
-          <button type="button" onClick={() => confirmAll.press(deleteRecordings)} disabled={busy} data-delete-all-takes="" aria-pressed={confirmAll.armed}
+          <button type="button" onClick={() => confirmAll.press(deleteRecordings)} disabled={takes.busy} data-delete-all-takes="" aria-pressed={confirmAll.armed}
             className={`${sm(btn.danger)} mt-3 ${confirmAll.armed ? 'text-red-200 bg-red-500/15 border-red-400/40 animate-pulse' : ''}`}>
             <TrashIcon />{confirmAll.armed ? t('privacy.deleteRecordingsConfirm') : t('privacy.deleteRecordings')}
           </button>
@@ -161,52 +173,27 @@ const TOPIC_LABELS: Record<NotifyTopic, string> = { reports: 'notify.topic.repor
 const NotificationsSection = () => {
   const { t } = useTranslation();
   const { user, setUser } = useAuth();
-  const [busy, setBusy] = useState(false);
-  const [note, setNote] = useState<Note | null>(null); // { text, error? }
+  const { busy, note, run } = useSaving();
   const settings = notifyOf(user);
   const noAddress = !user?.email;
 
-  const choose = async (topic: NotifyTopic, value: NotifyLevel) => {
-    if (settings[topic] === value) return;
-    setBusy(true); setNote(null);
-    try {
-      setUser(await updateAccount({ notify: { [topic]: value } }));
-      setNote({ text: t('privacy.saved') });
-    } catch (e) {
-      setNote({ text: errorMessage(t, e), error: true });
-    } finally { setBusy(false); }
-  };
+  const choose = (topic: NotifyTopic, value: NotifyLevel) =>
+    run(async () => { setUser(await updateAccount({ notify: { [topic]: value } })); }, t('privacy.saved'));
 
   return (
     <Section id="notifications" title={t('notifications.title')}>
       <div className={panelBox}>
         <div className="flex items-center justify-between gap-3 mb-3 min-h-5">
           <div className={label}>{t('notify.what')}</div>
-          {note && <span role={note.error ? 'alert' : 'status'} className={`text-xs ${note.error ? 'text-red-300' : 'text-emerald-200'}`}>{note.text}</span>}
+          <NoteLine note={note} className="" />
         </div>
         <div className="divide-y divide-white/[0.07]">
           {NOTIFY_TOPICS.map(topic => (
-            <div key={topic} data-notify-topic={topic} className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-4 py-3 first:pt-1 last:pb-1">
-              <div className="min-w-0">
-                <div id={`notify-${topic}`} className={settingName}>{t(TOPIC_LABELS[topic])}</div>
-                <div className={`${hint} mt-0.5`}>{t(`notify.hint.${topic}`)}</div>
-              </div>
-              <div role="radiogroup" aria-labelledby={`notify-${topic}`} className="inline-flex self-start sm:self-auto flex-shrink-0 rounded-full bg-white/[0.06] border border-white/10 p-0.5">
-                {NOTIFY_LEVELS.map(v => {
-                  const Icon = NOTIFY_ICONS[v];
-                  const on = settings[topic] === v;
-                  // (an address-less account that somehow has e-mail on can still turn it off)
-                  const off = busy || (v === 'email' && noAddress && !on);
-                  return (
-                    <label key={v} className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-white/70 ${
-                      on ? 'fill-hot shadow-none text-white' : 'text-white/60 hover:text-white'} ${off ? 'opacity-60' : 'cursor-pointer'}`}>
-                      <input type="radio" name={`notify-${topic}`} value={v} checked={on} disabled={off} onChange={() => choose(topic, v)} className="sr-only" />
-                      <Icon size={13} />{t(`notify.${v}`)}
-                    </label>
-                  );
-                })}
-              </div>
-            </div>
+            <ChoiceRow
+              key={topic} data-notify-topic={topic} id={`notify-${topic}`} title={t(TOPIC_LABELS[topic])} text={t(`notify.hint.${topic}`)}
+              values={NOTIFY_LEVELS} value={settings[topic]} busy={busy} off={noAddress ? 'email' : undefined}
+              label={v => t(`notify.${v}`)} icons={NOTIFY_ICONS} onPick={v => choose(topic, v)}
+            />
           ))}
         </div>
         <p className={`${hint} mt-3`}>{t(noAddress ? "notify.noAddress" : "notify.emailNote", { account: t("profile.account") })}</p>
@@ -236,17 +223,13 @@ const PictureRow = ({ user, editor, note }: { user: Me; editor: AvatarEditor; no
           {user.avatar && <button type="button" disabled={editor.busy} onClick={editor.remove} className={sm(btn.danger)}>{t('avatar.remove')}</button>}
         </div>
         <p className={`${hint} mt-1.5`}>{t('avatar.hint')}</p>
-        {note && <p className={`text-xs mt-1.5 ${note.error ? 'text-red-300' : 'text-emerald-200'}`} role={note.error ? 'alert' : undefined}>{note.text}</p>}
+        <NoteLine note={note} />
       </div>
     </div>
   );
 };
 
 const rowTop = 'pt-6 border-t border-white/[0.07]';
-/** A note under a row: what worked, or what did not */
-const RowNote = ({ note }: { note: Note | null }) => (note
-  ? <p className={`text-xs mt-1.5 ${note.error ? 'text-red-300' : 'text-emerald-200'}`} role={note.error ? 'alert' : 'status'}>{note.text}</p>
-  : null);
 
 /**
  * Your address, and changing it: the new one counts once the code mailed to it
@@ -259,12 +242,7 @@ const EmailRow = ({ user }: { user: Me }) => {
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
   const [devCode, setDevCode] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [note, setNote] = useState<Note | null>(null);
-  const run = async (fn: () => Promise<void>) => {
-    setBusy(true); setNote(null);
-    try { await fn(); } catch (e) { setNote({ text: errorMessage(t, e), error: true }); } finally { setBusy(false); }
-  };
+  const { busy, note, setNote, run } = useSaving();
   const back = () => { setStep('shown'); setEmail(''); setCode(''); setDevCode(null); setNote(null); };
   const cancel = <button type="button" onClick={back} disabled={busy} className={btn.quiet}>{t('avatar.cancel')}</button>;
   return (
@@ -287,7 +265,7 @@ const EmailRow = ({ user }: { user: Me }) => {
         </form>
       )}
       {step === 'code' && (
-        <form className="mt-1.5" onSubmit={e => { e.preventDefault(); run(async () => { const updated = await verifyEmailChange(email.trim(), code, i18n.language); setUser(updated); back(); setNote({ text: t('settings.emailChanged') }); }); }}>
+        <form className="mt-1.5" onSubmit={e => { e.preventDefault(); run(async () => { const updated = await verifyEmailChange(email.trim(), code, i18n.language); setUser(updated); back(); }, t('settings.emailChanged')); }}>
           <p className="text-sm text-white">{t('auth.codeSentTo', { email: email.trim() })}</p>
           {devCode && <p className="text-xs text-amber-300/80 mt-1">{t('auth.devCode', { code: devCode })}</p>}
           <div className="flex flex-wrap gap-2 mt-2">
@@ -297,7 +275,7 @@ const EmailRow = ({ user }: { user: Me }) => {
           </div>
         </form>
       )}
-      <RowNote note={note} />
+      <NoteLine note={note} />
     </div>
   );
 };
@@ -307,9 +285,8 @@ const GoogleRow = ({ user }: { user: Me }) => {
   const { t } = useTranslation();
   const { setUser } = useAuth();
   const [offered, setOffered] = useState(false);
-  const [busy, setBusy] = useState(false);
   const [params, setParams] = useSearchParams();
-  const [note, setNote] = useState<Note | null>(null);
+  const { busy, note, setNote, run } = useSaving();
   // (connecting one is not offered in the Fire TV app: Google refuses to sign in inside a WebView)
   useEffect(() => { getSignInProviders().then(p => setOffered(p.google && !inTvApp())).catch(() => {}); }, []);
   // Back from Google: how it went, once, and off the address
@@ -318,12 +295,8 @@ const GoogleRow = ({ user }: { user: Me }) => {
     if (!why && !params.get('google')) return;
     setNote(why ? { text: t(`auth.errors.google_${why}`, { defaultValue: t('auth.errors.google_failed') }), error: true } : { text: t('settings.googleConnected') });
     setParams(p => { const n = new URLSearchParams(p); n.delete('google'); n.delete('google_error'); return n; }, { replace: true });
-  }, [params, setParams, t]);
+  }, [params, setParams, setNote, t]);
   if (!offered && !user.google) return null;
-  const run = async (fn: () => Promise<void>) => {
-    setBusy(true); setNote(null);
-    try { await fn(); } catch (e) { setNote({ text: errorMessage(t, e), error: true }); } finally { setBusy(false); }
-  };
   return (
     <div className={rowTop} data-google-row="">
       <div className={label}>Google</div>
@@ -333,7 +306,7 @@ const GoogleRow = ({ user }: { user: Me }) => {
           ? <button type="button" disabled={busy} onClick={() => run(async () => { setUser(await disconnectGoogle()); })} className={sm(btn.danger)}>{t('settings.googleDisconnect')}</button>
           : <button type="button" disabled={busy} onClick={() => run(() => startGoogle({ next: '/settings', link: true }))} className={sm(btn.quiet)}>{t('settings.googleConnect')}</button>}
       </div>
-      <RowNote note={note} />
+      <NoteLine note={note} />
     </div>
   );
 };
@@ -478,22 +451,20 @@ const BlockedSection = () => {
 /**
  * Your AI charts (made for YouTube videos SingSpree does not have yet,
  * logic/chartJobs.ts): how many are left of the day's (each counts for 24
- * hours, so "the next one" frees up at a time, not at midnight), and the
- * Product Hunt bonus (logic/productHunt.ts): its end, or the offer while the
- * launch runs. Only for whoever may make charts.
+ * hours, so "the next one" frees up at a time, not at midnight), and until
+ * when the Product Hunt bonus of the launch runs, for an account that has it.
+ * Only for whoever may make charts.
  */
 const AiChartsSection = () => {
   const { t, i18n } = useTranslation();
   const offer = useChartOffer();
   const [quota, setQuota] = useState<ChartQuota | null>(null);
-  const [note, setNote] = useState<Note | null>(null);
   useEffect(() => {
     if (offer !== 'offer') return undefined;
     let on = true;
     getChartQuota().then(q => { if (on) setQuota(q); }).catch(() => {});
     return () => { on = false; };
   }, [offer]);
-  useClaimRememberedBonus(setQuota);
   if (offer !== 'offer' || !quota) return null;
 
   const date = (iso: string) => new Date(iso).toLocaleDateString(i18n.language, { month: 'long', day: 'numeric' });
@@ -502,8 +473,6 @@ const AiChartsSection = () => {
     const today = d.toDateString() === new Date().toDateString();
     return d.toLocaleString(i18n.language, today ? { hour: 'numeric', minute: '2-digit' } : { weekday: 'short', hour: 'numeric', minute: '2-digit' });
   };
-  // The link itself opens Product Hunt; this only claims the bonus
-  const claim = () => { setNote(null); claimBonus().then(setQuota).catch(e => setNote({ text: errorMessage(t, e), error: true })); };
 
   return (
     <Section id="ai-charts" title={t('settings.aiCharts')}>
@@ -531,14 +500,6 @@ const AiChartsSection = () => {
             <p className="text-sm text-white/80">{t('settings.aiChartsBonus', { count: quota.bonusDaily, date: date(quota.bonus.until) })}</p>
           </div>
         )}
-        {!quota.bonus && offerDue() && (
-          <div className="mt-5 pt-4 border-t border-white/10 flex items-center gap-3" data-ai-charts-offer="" data-out="ph-settings">
-            <ProductHuntLogo size={24} />
-            <p className="text-sm text-white/80 flex-1 min-w-0">{t('settings.aiChartsOffer', { count: quota.bonusDaily, days: quota.bonusDays })}</p>
-            <a href={PRODUCT_HUNT_URL} target="_blank" rel="noopener" onClick={claim} className={`${sm(btn.primary)} flex-shrink-0`}>{t('productHunt.visit')}</a>
-          </div>
-        )}
-        <RowNote note={note} />
       </div>
     </Section>
   );
@@ -552,37 +513,6 @@ const CameraIcon = () => (
   </svg>
 );
 
-/** One switch of the section: its name, what it does, and whether it is on */
-const ExperimentalSwitch = ({ id, icon, on, busy, onToggle }: {
-  /** the names' element ids (`<id>`, `<id>-hint`) */
-  id: 'influencer-mode';
-  icon: React.ReactNode;
-  on: boolean;
-  busy: boolean;
-  onToggle: () => void;
-}) => {
-  const { t } = useTranslation();
-  return (
-    <div className="flex items-start justify-between gap-4 pt-3 border-t border-white/[0.07]">
-      <div className="min-w-0">
-        <div id={id} className={`${settingName} inline-flex items-center gap-2`}>{icon}{t('settings.influencerMode')}</div>
-        <p id={`${id}-hint`} className={`${hint} mt-0.5`}>{t('settings.influencerModeHint')}</p>
-      </div>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={on}
-        aria-labelledby={id}
-        aria-describedby={`${id}-hint`}
-        disabled={busy}
-        data-influencer-mode=""
-        onClick={onToggle}
-        className="switch flex-shrink-0 mt-0.5"
-      />
-    </div>
-  );
-};
-
 /**
  * What is still being tried out, each on its own switch. Influencer mode:
  * the party's camera button (PartyPage, logic/cameraClip.ts), for share
@@ -591,26 +521,31 @@ const ExperimentalSwitch = ({ id, icon, on, busy, onToggle }: {
 const ExperimentalSection = ({ user }: { user: Me }) => {
   const { t } = useTranslation();
   const { setUser } = useAuth();
-  const [busy, setBusy] = useState(false);
-  const [note, setNote] = useState<Note | null>(null);
-  const save = async (changes: { influencerMode?: boolean }) => {
-    setBusy(true); setNote(null);
-    try {
-      setUser(await updateAccount(changes));
-      setNote({ text: t('privacy.saved') });
-    } catch (e) {
-      setNote({ text: errorMessage(t, e), error: true });
-    } finally { setBusy(false); }
-  };
+  const { busy, note, run } = useSaving();
   return (
     <Section id="experimental" title={t('settings.experimental')}>
       <div className={panelBox}>
         <div className="flex items-center justify-between gap-3 mb-3 min-h-5">
           <p className={hint}>{t('settings.experimentalHint')}</p>
-          {note && <span role={note.error ? 'alert' : 'status'} className={`text-xs flex-shrink-0 ${note.error ? 'text-red-300' : 'text-emerald-200'}`}>{note.text}</span>}
+          <NoteLine note={note} className="flex-shrink-0" />
         </div>
-        <ExperimentalSwitch id="influencer-mode" icon={<CameraIcon />} on={user.influencerMode} busy={busy}
-          onToggle={() => save({ influencerMode: !user.influencerMode })} />
+        <div className="flex items-start justify-between gap-4 pt-3 border-t border-white/[0.07]">
+          <div className="min-w-0">
+            <div id="influencer-mode" className={`${settingName} inline-flex items-center gap-2`}><CameraIcon />{t('settings.influencerMode')}</div>
+            <p id="influencer-mode-hint" className={`${hint} mt-0.5`}>{t('settings.influencerModeHint')}</p>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={user.influencerMode}
+            aria-labelledby="influencer-mode"
+            aria-describedby="influencer-mode-hint"
+            disabled={busy}
+            data-influencer-mode=""
+            onClick={() => run(async () => { setUser(await updateAccount({ influencerMode: !user.influencerMode })); }, t('privacy.saved'))}
+            className="switch flex-shrink-0 mt-0.5"
+          />
+        </div>
       </div>
     </Section>
   );

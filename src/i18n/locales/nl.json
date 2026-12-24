@@ -1,12 +1,10 @@
 {
   "hero": {
-    "tagline": "Maak van elk scherm een karaokepodium, gratis.",
     "joinParty": "Doe mee met feest"
   },
   "search": {
     "placeholder": "Zoek liedjes of plak een YouTube-URL...",
     "lookingUp": "Video opzoeken...",
-    "noMatch": "Geen resultaat voor \"{{title}}\". Dit liedje staat nog niet in onze database.",
     "videoNotFound": "Deze video kon niet worden gevonden.",
     "lookupFailed": "Video opzoeken mislukt. Probeer het opnieuw.",
     "matchesFor": "Resultaten voor \"{{title}}\"",
@@ -245,12 +243,7 @@
     "all": "Alles"
   },
   "activeSession": {
-    "label": "Actief feest",
-    "asUser": "als {{username}} ({{role}})",
-    "host": "host",
-    "joiner": "deelnemer",
-    "rejoin": "Opnieuw deelnemen",
-    "leave": "Verlaten"
+    "host": "host"
   },
   "join": {
     "title": "Doe mee met feest",
@@ -294,7 +287,6 @@
     "apiUnreachable": "singspree.com niet bereikbaar",
     "apiUnreachableHint": "Het nummer kon niet worden geladen. Controleer je verbinding en probeer het opnieuw.",
     "retry": "Opnieuw proberen",
-    "micNotActive": "Microfoon niet actief",
     "defaultHost": "Host",
     "pickASong": "Pick a song to start the party",
     "browseSongs": "Browse Songs",
@@ -332,7 +324,6 @@
     "pickNextHint": "Kies hieronder het volgende nummer – iedereen volgt",
     "people": "In dit feestje",
     "copyLink": "Link kopiëren",
-    "enlargeQr": "QR-code vergroten",
     "joiningSwitch": "Meedoen via QR-code of link toestaan",
     "joiningClosed": "Meedoen is gesloten",
     "joiningClosedHint": "Alleen wie al in het feest zit, kan terugkomen.",
@@ -389,7 +380,6 @@
     "popInHint": "Sluit dit venster en toon de wachtrij weer in het feestvenster",
     "poppedOut": "De wachtrij staat in een eigen venster. Klik om het naar voren te halen.",
     "nowPlaying": "Nu bezig",
-    "singing": "Zingen nu",
     "moreSingers": "+{{count}} meer",
     "searchOrPaste": "Zoek liedjes of plak een YouTube-link",
     "addSong": "Voeg een liedje toe",
@@ -493,7 +483,6 @@
     "fixTiming": "Timing aanpassen",
     "gapCorrection": "Gap-correctie",
     "ms": "ms",
-    "save": "Opslaan",
     "prevLine": "Prev line",
     "nextLine": "Next line",
     "lines": "lines",
@@ -502,8 +491,7 @@
     "localOnly": "Alleen op dit apparaat",
     "submitGlobal": "Voor iedereen indienen",
     "submitted": "Ingediend, bedankt!",
-    "submitFailed": "Indienen mislukt, probeer het opnieuw",
-    "signInToSubmit": "Log in om je timing voor iedereen in te dienen"
+    "submitFailed": "Indienen mislukt, probeer het opnieuw"
   },
   "report": {
     "menu": "Probleem melden",
@@ -755,7 +743,6 @@
     "signIn": "Inloggen",
     "signOut": "Uitloggen",
     "createAccount": "Account aanmaken",
-    "username": "Gebruikersnaam",
     "password": "Wachtwoord",
     "newPassword": "Nieuw wachtwoord",
     "passkeyHint": "Een passkey is de vingerafdruk, het gezicht of de pincode van je apparaat – niets te onthouden, niets dat kan lekken.",
@@ -791,7 +778,6 @@
       "google_needed": "Voeg eerst een e-mailadres toe"
     },
     "email": "E-mailadres",
-    "emailHint": "Alleen om in te loggen. Geen nieuwsbrieven.",
     "codeSentTo": "We hebben een zescijferige code naar {{email}} gestuurd.",
     "code": "Code",
     "continue": "Doorgaan",
@@ -838,7 +824,6 @@
     "recent": "Recent gezongen",
     "stoppedAt": "Gestopt bij {{percent}}",
     "stoppedHint": "Telt niet mee voor beste scores en sterren: het nummer is voor het einde gestopt",
-    "noScores": "Nog geen bewaarde scores – ga wat zingen!",
     "noScoresOther": "{{username}} heeft nog geen score bewaard.",
     "notFound": "Geen account met die naam.",
     "showMore": "Meer tonen",
@@ -1073,8 +1058,7 @@
     "aiChartsCount": "{{left}} van {{daily}} over",
     "aiChartsHint": "Onze AI maakt karaoke voor YouTube-video's die SingSpree nog niet heeft. Je kunt er {{daily}} per dag maken, en elk telt 24 uur mee.",
     "aiChartsNext": "Je hebt ze alle {{daily}} gemaakt. De volgende komt vrij om {{time}}.",
-    "aiChartsBonus": "{{count}} per dag tot {{date}}: ons bedankje voor je bezoek op Product Hunt.",
-    "aiChartsOffer": "Kom langs op Product Hunt en maak als bedankje {{days}} dagen lang {{count}} per dag."
+    "aiChartsBonus": "{{count}} per dag tot {{date}}: ons bedankje voor je bezoek op Product Hunt."
   },
   "camera": {
     "title": "Camera",
@@ -1165,14 +1149,5 @@
     "picture": "Foto",
     "name": "Naam",
     "behaviour": "Gedrag"
-  },
-  "productHunt": {
-    "title": "SingSpree is net gelanceerd op Product Hunt",
-    "text": "Kom even gedag zeggen! Als bedankje voor je bezoek kun je een maand lang {{count}} AI-karaokenummers per dag maken.",
-    "visit": "Gedag zeggen",
-    "thanks": "Bedankt! Je kunt tot {{date}} {{count}} AI-karaokenummers per dag maken.",
-    "thanksShort": "Bedankt!",
-    "thanksSignIn": "Bedankt! Je {{count}} AI-karaokenummers per dag liggen klaar:",
-    "close": "Sluiten"
   }
 }

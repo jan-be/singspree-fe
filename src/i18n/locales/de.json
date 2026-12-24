@@ -1,12 +1,10 @@
 {
   "hero": {
-    "tagline": "Mach jeden Bildschirm zur Karaoke-Bühne – kostenlos.",
     "joinParty": "Party beitreten"
   },
   "search": {
     "placeholder": "Songs suchen oder YouTube-URL einfügen...",
     "lookingUp": "Video wird gesucht...",
-    "noMatch": "Kein Treffer für \"{{title}}\". Dieser Song ist noch nicht in unserer Datenbank.",
     "videoNotFound": "Dieses Video konnte nicht gefunden werden.",
     "lookupFailed": "Video-Suche fehlgeschlagen. Bitte versuche es erneut.",
     "matchesFor": "Treffer für \"{{title}}\"",
@@ -245,12 +243,7 @@
     "voicePitch": "Durchschnittliche Tonhöhe"
   },
   "activeSession": {
-    "label": "Aktive Party",
-    "asUser": "als {{username}} ({{role}})",
-    "host": "Host",
-    "joiner": "Mitspieler",
-    "rejoin": "Zurückkehren",
-    "leave": "Verlassen"
+    "host": "Host"
   },
   "join": {
     "title": "Party beitreten",
@@ -295,7 +288,6 @@
     "apiUnreachable": "singspree.com nicht erreichbar",
     "apiUnreachableHint": "Das Lied konnte nicht geladen werden. Prüfe deine Verbindung und versuche es erneut.",
     "retry": "Erneut versuchen",
-    "micNotActive": "Mikrofon nicht aktiv",
     "defaultHost": "Host",
     "pickASong": "Pick a song to start the party",
     "browseSongs": "Browse Songs",
@@ -336,7 +328,6 @@
     "pickNextHint": "Wähle unten den nächsten Song – alle folgen",
     "people": "In dieser Party",
     "copyLink": "Link kopieren",
-    "enlargeQr": "QR-Code vergrößern",
     "joiningSwitch": "Beitritt per QR-Code oder Link erlauben",
     "joiningClosed": "Beitritt geschlossen",
     "joiningClosedHint": "Nur wer schon in der Party ist, kommt wieder rein.",
@@ -393,7 +384,6 @@
     "popInHint": "Dieses Fenster schließen und die Warteschlange wieder im Party-Fenster zeigen",
     "poppedOut": "Die Warteschlange ist in einem eigenen Fenster offen. Klicken, um es nach vorne zu holen.",
     "nowPlaying": "Läuft gerade",
-    "singing": "Es singen",
     "moreSingers": "+{{count}} weitere",
     "searchOrPaste": "Songs suchen oder YouTube-Link einfügen",
     "addSong": "Song hinzufügen",
@@ -497,7 +487,6 @@
     "fixTiming": "Timing anpassen",
     "gapCorrection": "Gap-Korrektur",
     "ms": "ms",
-    "save": "Speichern",
     "prevLine": "Prev line",
     "nextLine": "Next line",
     "lines": "lines",
@@ -506,8 +495,7 @@
     "localOnly": "Nur auf diesem Gerät",
     "submitGlobal": "Für alle einreichen",
     "submitted": "Eingereicht, danke!",
-    "submitFailed": "Konnte nicht eingereicht werden, bitte noch einmal versuchen",
-    "signInToSubmit": "Melde dich an, um dein Timing für alle einzureichen"
+    "submitFailed": "Konnte nicht eingereicht werden, bitte noch einmal versuchen"
   },
   "report": {
     "menu": "Problem melden",
@@ -759,7 +747,6 @@
     "signIn": "Anmelden",
     "signOut": "Abmelden",
     "createAccount": "Konto erstellen",
-    "username": "Benutzername",
     "password": "Passwort",
     "newPassword": "Neues Passwort",
     "passkeyHint": "Ein Passkey ist Fingerabdruck, Gesicht oder PIN deines Geräts – nichts zu merken, nichts, das geleakt werden kann.",
@@ -795,7 +782,6 @@
       "google_needed": "Füge zuerst eine E-Mail-Adresse hinzu"
     },
     "email": "E-Mail-Adresse",
-    "emailHint": "Nur zum Anmelden. Keine Newsletter.",
     "codeSentTo": "Wir haben einen sechsstelligen Code an {{email}} geschickt.",
     "code": "Code",
     "continue": "Weiter",
@@ -842,7 +828,6 @@
     "recent": "Zuletzt gesungen",
     "stoppedAt": "Abgebrochen bei {{percent}}",
     "stoppedHint": "Zählt nicht für Bestwerte und Sterne: Der Song wurde vor dem Ende abgebrochen",
-    "noScores": "Noch keine gespeicherten Punkte – sing was!",
     "noScoresOther": "{{username}} hat noch keine Punkte gespeichert.",
     "notFound": "Kein Konto mit diesem Namen.",
     "showMore": "Mehr anzeigen",
@@ -1980,8 +1965,7 @@
     "aiChartsCount": "{{left}} von {{daily}} übrig",
     "aiChartsHint": "Unsere KI erstellt Karaoke-Charts für YouTube-Videos, die SingSpree noch nicht hat. Du kannst {{daily}} am Tag erstellen, und jedes zählt 24 Stunden lang.",
     "aiChartsNext": "Du hast alle {{daily}} erstellt. Das nächste wird um {{time}} frei.",
-    "aiChartsBonus": "{{count}} am Tag bis zum {{date}}: unser Dankeschön für deinen Besuch auf Product Hunt.",
-    "aiChartsOffer": "Schau auf Product Hunt vorbei, und als Dankeschön kannst du {{days}} Tage lang {{count}} am Tag erstellen."
+    "aiChartsBonus": "{{count}} am Tag bis zum {{date}}: unser Dankeschön für deinen Besuch auf Product Hunt."
   },
   "camera": {
     "title": "Kamera",
@@ -2072,14 +2056,5 @@
     "picture": "Bild",
     "name": "Name",
     "behaviour": "Verhalten"
-  },
-  "productHunt": {
-    "title": "SingSpree ist gerade auf Product Hunt gestartet",
-    "text": "Schau vorbei und sag Hallo! Als Dankeschön kannst du einen Monat lang {{count}} KI-Karaoke-Charts am Tag erstellen.",
-    "visit": "Hallo sagen",
-    "thanks": "Danke! Du kannst bis zum {{date}} {{count}} KI-Karaoke-Charts am Tag erstellen.",
-    "thanksShort": "Danke!",
-    "thanksSignIn": "Danke! Deine {{count}} KI-Karaoke-Charts am Tag warten auf dich:",
-    "close": "Schließen"
   }
 }

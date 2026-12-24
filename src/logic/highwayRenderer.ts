@@ -33,6 +33,7 @@ import { CanvasRecorder } from './canvasRecorder';
 import { Canvas2DPainter, type PainterCaches } from './highwayPainters';
 import { GLScene, type SceneBuffers } from './glScene';
 import { debugLog } from './debugLog';
+import { thrownField } from './authApi';
 import type { HighwayPainter } from './highwayPaint';
 import type { HighwayWorkerReply } from '../types/highway-messages';
 
@@ -50,13 +51,7 @@ export type HighwayMode = 'main' | '2d' | 'gl';
 /** Whether what the URL or the storage says (null: nothing) is one of the modes. */
 const isMode = (v: string | null): v is HighwayMode => v === 'main' || v === '2d' || v === 'gl';
 
-/** What was thrown, as the log says it: its message where it has one. */
-const reason = (err: unknown) => (typeof err === 'object' && err !== null && 'message' in err ? err.message : undefined) ?? err;
-
-/** WebGL everywhere, Apple's WebKit included (a worker without WebGL2, as before Safari 17, paints 2D). */
-const defaultMode = (): HighwayMode => 'gl';
-
-/** 'main', '2d' or 'gl': what this browser was told to paint with (?highway=, stored), else the default. */
+/** 'main', '2d' or 'gl': what this browser was told to paint with (?highway=, stored), else WebGL, Apple's WebKit included (a worker without WebGL2, as before Safari 17, paints 2D). */
 function chosenMode(): HighwayMode {
   try {
     const v = new URLSearchParams(window.location.search).get('highway');
@@ -65,7 +60,7 @@ function chosenMode(): HighwayMode {
     const stored = localStorage.getItem(FLAG_KEY);
     if (isMode(stored)) return stored;
   } catch { /* no storage: the default */ }
-  return defaultMode();
+  return 'gl';
 }
 
 /** The worker that paints the highway, as MusicBars drives it (createOffThreadPainter). */
@@ -81,8 +76,6 @@ export interface OffThreadPainter {
   begin(w: number, h: number, dpr: number, caches: PainterCaches): HighwayPainter | null;
   /** Send what was painted since begin(). */
   end(): void;
-  /** The recorder, to let go of pictures (CanvasRecorder.forgetImage). */
-  recorder: CanvasRecorder;
   destroy(): void;
 }
 
@@ -113,7 +106,7 @@ export function createOffThreadPainter(canvas: HTMLCanvasElement, onFail?: () =>
   const scene = new GLScene();
   const spare: Float64Array<ArrayBuffer>[] = []; // frame buffers back from the worker
   let spareScene: SceneBuffers | null = null;
-  let mode: 'gl' | '2d' | null = null; // 'gl' | '2d' once the worker said
+  let mode: 'gl' | '2d' | null = null; // once the worker said
   let busy = false;
   let sentAt = 0;
   let waited = 0; // frames skipped since the last one was sent
@@ -147,14 +140,8 @@ export function createOffThreadPainter(canvas: HTMLCanvasElement, onFail?: () =>
   worker.postMessage({ type: 'init', canvas: offscreen, gl: chosenMode() === 'gl' }, [offscreen]);
 
   return {
-    /** What paints in the worker, for ?debug: 'gl', 'worker' (2D), or 'starting'. */
     get mode() { return mode === 'gl' ? 'gl' : mode === '2d' ? 'worker' : 'starting'; },
-    /** Whether the worker has said what it paints with (before that, begin() skips every frame). */
     get ready() { return mode !== null; },
-    /**
-     * A painter for the next frame of `w` x `h` device pixels (`dpr` per CSS
-     * pixel; `caches`: Canvas2DPainter's), or null to skip it.
-     */
     begin(w, h, dpr, caches) {
       if (busy && ++waited > NO_ANSWER_FRAMES && performance.now() - sentAt > NO_ANSWER_MS) fail('no answer');
       if (busy || dead || !mode) return null;
@@ -167,7 +154,6 @@ export function createOffThreadPainter(canvas: HTMLCanvasElement, onFail?: () =>
       }
       return new Canvas2DPainter(recorder.begin(w, h, spare.pop() ?? new Float64Array(8192)), caches, dpr);
     },
-    /** Send what was painted since begin(). */
     end() {
       busy = true;
       sentAt = performance.now();
@@ -181,11 +167,9 @@ export function createOffThreadPainter(canvas: HTMLCanvasElement, onFail?: () =>
           worker.postMessage({ type: 'frame', width, height, frame }, transfer);
         }
       } catch (err) {
-        fail(reason(err));
+        fail(thrownField(err, 'message') ?? err);
       }
     },
-    /** The recorder, to let go of pictures (CanvasRecorder.forgetImage). */
-    recorder,
     destroy() {
       dead = true;
       worker.terminate();

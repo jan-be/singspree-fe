@@ -35,8 +35,8 @@ const BE_ROOT = ['singspree-be', 'singpro-be'].map(n => path.resolve(SINGSPREE_R
 const RECORDINGS_DIR = path.resolve(SINGSPREE_ROOT, 'claude-generated', 'singpro-perf');
 // Where they are missing (a clone on another machine, the pull request checks),
 // the tests that listen to them are skipped
-const NO_IRIS = !existsSync(path.resolve(RECORDINGS_DIR, 'iris.mp3'));
-const NO_IRIS2 = !existsSync(path.resolve(RECORDINGS_DIR, 'iris2.mp3'));
+const recording = (name: string) => path.resolve(RECORDINGS_DIR, name);
+const NO_IRIS2 = !existsSync(recording('iris2.mp3'));
 const MODEL_PATH = path.resolve(ROOT, 'public', 'model.onnx');
 
 // --- Shared helpers ---
@@ -51,6 +51,13 @@ function decodeMp3ToFloat32(mp3Path: string, sampleRate: number): Float32Array {
   const float32 = new Float32Array(int16.length);
   for (let i = 0; i < int16.length; i++) float32[i] = int16[i] / 32768;
   return float32;
+}
+
+/** The level (RMS) of a window */
+function rms(chunk: Float32Array): number {
+  let sumSq = 0;
+  for (let i = 0; i < chunk.length; i++) sumSq += chunk[i] * chunk[i];
+  return Math.sqrt(sumSq / chunk.length);
 }
 
 /** A float32 output of the model */
@@ -97,14 +104,9 @@ async function analyzeRecording(label: string, audio16k: Float32Array, lyricData
     const start = w * HOP_SIZE;
     const chunk = audio16k.slice(start, start + WINDOW_SIZE);
 
-    // RMS volume
-    let sumSq = 0;
-    for (let i = 0; i < WINDOW_SIZE; i++) sumSq += chunk[i] * chunk[i];
-    const volume = Math.sqrt(sumSq / WINDOW_SIZE);
-
     let note = 0;
     let pitchHz = 0;
-    if (volume >= TEST_SILENCE_THRESHOLD) {
+    if (rms(chunk) >= TEST_SILENCE_THRESHOLD) {
       // Already at 16kHz — send directly to ONNX (no resampling needed)
       pitchHz = await detectPitch(session, chunk);
       if (pitchHz > 0) {
@@ -274,14 +276,12 @@ const withinCount = (stats: RecordingStats, n: number) => {
   return entry[1];
 };
 
-describe.skipIf(NO_IRIS)('Pitch accuracy: iris.mp3', () => {
+for (const name of ['iris.mp3', 'iris2.mp3']) describe.skipIf(!existsSync(recording(name)))(`Pitch accuracy: ${name}`, () => {
   let stats: RecordingStats;
 
   beforeAll(async () => {
-    const mp3 = path.resolve(RECORDINGS_DIR, 'iris.mp3');
-    expect(existsSync(mp3), `iris.mp3 not found at ${mp3}`).toBe(true);
-    const audio16k = decodeMp3ToFloat32(mp3, SAMPLE_RATE);
-    stats = await analyzeRecording('iris.mp3', audio16k, lyricData, session);
+    const audio16k = decodeMp3ToFloat32(recording(name), SAMPLE_RATE);
+    stats = await analyzeRecording(name, audio16k, lyricData, session);
   }, 120000);
 
   it('detects pitch in ≥30% of note ticks', () => {
@@ -306,37 +306,21 @@ describe.skipIf(NO_IRIS)('Pitch accuracy: iris.mp3', () => {
   });
 });
 
-describe.skipIf(NO_IRIS2)('Pitch accuracy: iris2.mp3', () => {
-  let stats: RecordingStats;
+// The vocal section of iris2.mp3 the next tests listen to (25 s to 45 s)
+const SECTION_START = 25 * SAMPLE_RATE;
+const SECTION_WINDOWS = Math.floor((20 * SAMPLE_RATE - WINDOW_SIZE) / HOP_SIZE);
 
-  beforeAll(async () => {
-    const mp3 = path.resolve(RECORDINGS_DIR, 'iris2.mp3');
-    expect(existsSync(mp3), `iris2.mp3 not found at ${mp3}`).toBe(true);
-    const audio16k = decodeMp3ToFloat32(mp3, SAMPLE_RATE);
-    stats = await analyzeRecording('iris2.mp3', audio16k, lyricData, session);
-  }, 120000);
-
-  it('detects pitch in ≥30% of note ticks', () => {
-    expect(stats.detRate).toBeGreaterThan(0.3);
-  });
-
-  it('octave-adjusted accuracy >5% overall', () => {
-    expect(stats.octAcc).toBeGreaterThan(0.05);
-  });
-
-  it('silence rejection >30%', () => {
-    expect(stats.silAcc).toBeGreaterThan(0.3);
-  });
-
-  it('≥50% of detected notes within ±3 semitones (octave-adj)', () => {
-    const within3 = withinCount(stats, 3);
-    expect(within3 / stats.counts.detected).toBeGreaterThan(0.5);
-  });
-
-  it('error distribution is concentrated (stdev <4 semitones)', () => {
-    expect(stats.stdevErr).toBeLessThan(4);
-  });
-});
+/** The MIDI note of each of its windows as they came (0 = silent or no pitch) */
+async function sectionPitches(audio16k: Float32Array): Promise<number[]> {
+  const pitches: number[] = [];
+  for (let w = 0; w < SECTION_WINDOWS; w++) {
+    const start = SECTION_START + w * HOP_SIZE;
+    const chunk = audio16k.slice(start, start + WINDOW_SIZE);
+    const hz = rms(chunk) < TEST_SILENCE_THRESHOLD ? 0 : await detectPitch(session, chunk);
+    pitches.push(hz > 0 ? noteIntFromPitch(hz) : 0);
+  }
+  return pitches;
+}
 
 // --- Sample size / inference timing tests ---
 // Test how the model performs with smaller input windows.
@@ -351,42 +335,14 @@ describe.skipIf(NO_IRIS2)('Sample size benchmark: inference time + accuracy', ()
   // Baseline pitches at 1280 for comparison
   let baselinePitches1280: number[];
 
-  // Use a vocal section (25s–45s of iris2.mp3)
-  const START_SEC = 25;
-  const END_SEC = 45;
-
   beforeAll(async () => {
-    const mp3 = path.resolve(RECORDINGS_DIR, 'iris2.mp3');
-    expect(existsSync(mp3), `iris2.mp3 not found at ${mp3}`).toBe(true);
-    audio16k = decodeMp3ToFloat32(mp3, SAMPLE_RATE);
-
-    // Build baseline at 1280
-    const startSample = START_SEC * SAMPLE_RATE;
-    const endSample = END_SEC * SAMPLE_RATE;
-    const hop = 320;
-    const numWindows = Math.floor((endSample - startSample - 1280) / hop);
-    baselinePitches1280 = [];
-    for (let w = 0; w < numWindows; w++) {
-      const start = startSample + w * hop;
-      const chunk = audio16k.slice(start, start + 1280);
-      let sumSq = 0;
-      for (let i = 0; i < 1280; i++) sumSq += chunk[i] * chunk[i];
-      const volume = Math.sqrt(sumSq / 1280);
-      if (volume < TEST_SILENCE_THRESHOLD) { baselinePitches1280.push(0); continue; }
-      const hz = await detectPitch(session, chunk);
-      baselinePitches1280.push(hz > 0 ? noteIntFromPitch(hz) : 0);
-    }
+    audio16k = decodeMp3ToFloat32(recording('iris2.mp3'), SAMPLE_RATE);
+    baselinePitches1280 = await sectionPitches(audio16k);
     console.log(`\nBaseline (1280): ${baselinePitches1280.filter(p => p > 0).length}/${baselinePitches1280.length} non-silent windows`);
   }, 180000);
 
   for (const winSize of WINDOW_SIZES) {
     it(`window=${winSize} (${(winSize / SAMPLE_RATE * 1000).toFixed(0)}ms): measures inference time and pitch agreement with 1280 baseline`, async () => {
-      const startSample = START_SEC * SAMPLE_RATE;
-      const endSample = END_SEC * SAMPLE_RATE;
-      // Use same hop as baseline (320) so we compare same audio positions
-      const hop = 320;
-      const numWindows = Math.floor((endSample - startSample - 1280) / hop);
-
       let totalInferenceMs = 0;
       let inferenceCount = 0;
       let matches = 0;
@@ -394,17 +350,13 @@ describe.skipIf(NO_IRIS2)('Sample size benchmark: inference time + accuracy', ()
       let detected = 0;
       let detectedBaseline = 0;
 
-      for (let w = 0; w < numWindows; w++) {
-        const start = startSample + w * hop;
+      for (let w = 0; w < SECTION_WINDOWS; w++) {
+        const start = SECTION_START + w * HOP_SIZE; // the baseline's positions
         // For smaller windows, take the LAST winSize samples of the 1280-sample region
         // (the model uses the last STFT frame, so this gives the most comparable result)
         const chunkStart = start + (1280 - winSize);
         const chunk = audio16k.slice(chunkStart, chunkStart + winSize);
-
-        let sumSq = 0;
-        for (let i = 0; i < winSize; i++) sumSq += chunk[i] * chunk[i];
-        const volume = Math.sqrt(sumSq / winSize);
-        if (volume < TEST_SILENCE_THRESHOLD) continue;
+        if (rms(chunk) < TEST_SILENCE_THRESHOLD) continue;
 
         const t0 = performance.now();
         const hz = await detectPitch(session, chunk);
@@ -450,8 +402,7 @@ describe.skipIf(NO_IRIS2)('Sample size accuracy against lyrics', () => {
 
   for (const winSize of WINDOW_SIZES_ACCURACY) {
     it(`window=${winSize}: octave-adjusted accuracy against Iris lyrics`, async () => {
-      const mp3 = path.resolve(RECORDINGS_DIR, 'iris2.mp3');
-      const audio16k = decodeMp3ToFloat32(mp3, SAMPLE_RATE);
+      const audio16k = decodeMp3ToFloat32(recording('iris2.mp3'), SAMPLE_RATE);
       const hopSize = Math.max(winSize >> 2, 160); // proportional hop, min 10ms
 
       const counts = { totalNotes: 0, detected: 0, correctOctave: 0 };
@@ -461,12 +412,8 @@ describe.skipIf(NO_IRIS2)('Sample size accuracy against lyrics', () => {
         const start = w * hopSize;
         const chunk = audio16k.slice(start, start + winSize);
 
-        let sumSq = 0;
-        for (let i = 0; i < winSize; i++) sumSq += chunk[i] * chunk[i];
-        const volume = Math.sqrt(sumSq / winSize);
-
         let note = 0;
-        if (volume >= TEST_SILENCE_THRESHOLD) {
+        if (rms(chunk) >= TEST_SILENCE_THRESHOLD) {
           const pitchHz = await detectPitch(session, chunk);
           if (pitchHz > 0) note = Math.round(hzToSemitone(pitchHz));
         }
@@ -522,56 +469,22 @@ describe.skipIf(NO_IRIS2)('Gain invariance: ONNX model pitch consistency', () =>
   let audio16k: Float32Array;
 
   beforeAll(async () => {
-    const mp3 = path.resolve(RECORDINGS_DIR, 'iris2.mp3');
-    expect(existsSync(mp3), `iris2.mp3 not found at ${mp3}`).toBe(true);
-    audio16k = decodeMp3ToFloat32(mp3, SAMPLE_RATE);
-
-    // Run baseline at 1.0x gain on a vocal section (25s-45s)
-    const startSample = 25 * SAMPLE_RATE;
-    const endSample = 45 * SAMPLE_RATE;
-    baselinePitches = [];
-
-    const numWindows = Math.floor((endSample - startSample - WINDOW_SIZE) / HOP_SIZE);
-    for (let w = 0; w < numWindows; w++) {
-      const start = startSample + w * HOP_SIZE;
-      const chunk = audio16k.slice(start, start + WINDOW_SIZE);
-      let sumSq = 0;
-      for (let i = 0; i < WINDOW_SIZE; i++) sumSq += chunk[i] * chunk[i];
-      const volume = Math.sqrt(sumSq / WINDOW_SIZE);
-
-      if (volume < TEST_SILENCE_THRESHOLD) {
-        baselinePitches.push(0);
-        continue;
-      }
-      const hz = await detectPitch(session, chunk);
-      baselinePitches.push(hz > 0 ? noteIntFromPitch(hz) : 0);
-    }
+    audio16k = decodeMp3ToFloat32(recording('iris2.mp3'), SAMPLE_RATE);
+    baselinePitches = await sectionPitches(audio16k); // at 1.0x gain
   }, 120000);
 
   const BAR: Record<number, number> = { 0.5: 0.95, 0.25: 0.85 };
   for (const gain of [0.5, 0.25]) {
     it(`at ${gain}x gain, detected pitches match 1.0x baseline within ±1 MIDI`, async () => {
-      const startSample = 25 * SAMPLE_RATE;
-      const endSample = 45 * SAMPLE_RATE;
-      const numWindows = Math.floor((endSample - startSample - WINDOW_SIZE) / HOP_SIZE);
-
       let matches = 0;
       let compared = 0;
 
-      for (let w = 0; w < numWindows; w++) {
+      for (let w = 0; w < SECTION_WINDOWS; w++) {
         if (baselinePitches[w] === 0) continue;
 
-        const start = startSample + w * HOP_SIZE;
-        const chunk = audio16k.slice(start, start + WINDOW_SIZE);
-
-        // Scale down to simulate lower gain
-        const scaled = new Float32Array(WINDOW_SIZE);
-        for (let i = 0; i < WINDOW_SIZE; i++) scaled[i] = chunk[i] * gain;
-
-        let sumSq = 0;
-        for (let i = 0; i < WINDOW_SIZE; i++) sumSq += scaled[i] * scaled[i];
-        const volume = Math.sqrt(sumSq / WINDOW_SIZE);
-        if (volume < TEST_SILENCE_THRESHOLD * gain) continue; // scaled threshold
+        const start = SECTION_START + w * HOP_SIZE;
+        const scaled = audio16k.slice(start, start + WINDOW_SIZE).map(x => x * gain); // a lower gain
+        if (rms(scaled) < TEST_SILENCE_THRESHOLD * gain) continue; // scaled threshold
 
         const hz = await detectPitch(session, scaled);
         if (hz <= 0) continue;

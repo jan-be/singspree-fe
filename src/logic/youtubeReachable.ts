@@ -21,8 +21,7 @@ export function probeYouTube(timeoutMs = 6000): Promise<boolean> {
     try {
       await fetch(PROBE_URL, { mode: 'no-cors', cache: 'no-store', credentials: 'omit', signal: ctrl.signal });
       reachable = true;
-    } catch {
-      reachable = false;
+    } catch { /* out of reach, or too slow */
     } finally {
       clearTimeout(timer);
       pending = null;

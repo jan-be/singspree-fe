@@ -133,8 +133,6 @@ export interface SingingGate<W extends GateWindow = GateWindow> {
   readonly held: number;
   /** One window in; the windows to use now out, oldest first. No chart (undefined): the window itself. */
   push(lyricData: GateLyrics | undefined, w: W): W[];
-  /** Everything held, without its pitch (rap notes with theirs). */
-  flush(): W[];
 }
 
 /** The tallies of the evidence, faded together */
@@ -201,7 +199,7 @@ function median(pitches: number[]): number | null {
  * The evidence about one voice and the chance that it sings, window by window.
  * `chart` from prepareChart(); returns the chance for each window pushed.
  */
-export function createSingingEvidence({ tau = TAU_S }: { tau?: number } = {}): SingingEvidence {
+export function createSingingEvidence(): SingingEvidence {
   let c = noTallies(); // tallies, faded together
   let lastT: number | null = null;
   let prevSt: number | null = null; // the window before: its pitch (null: unvoiced)
@@ -211,7 +209,6 @@ export function createSingingEvidence({ tau = TAU_S }: { tau?: number } = {}): S
     c = noTallies();
     lastT = null; prevSt = null; step = 0; history = [];
   };
-  reset();
 
   /** The first step not yet judged at song time t (after a rewind or a jump) */
   const seek = (chart: GateChart, t: number, toTick: (x: number) => number) => {
@@ -222,16 +219,12 @@ export function createSingingEvidence({ tau = TAU_S }: { tau?: number } = {}): S
 
   return {
     reset,
-    /**
-     * One window: t its song time (s), freq the tracker's pitch (Hz, 0 = none),
-     * hzFirst/hzLast the model's first and last frame. Returns the chance of singing.
-     */
     push(chart, gapMs, { t, freq, hzFirst = 0, hzLast = 0 }) {
       const toTick = (x: number) => chart.tps * (x - gapMs / 1000);
       const toSec = (tick: number) => gapMs / 1000 + tick / chart.tps;
       if (lastT !== null && t < lastT - REWIND_S) { lastT = t; seek(chart, t, toTick); history = []; }
       if (lastT !== null && t > lastT) {
-        const d = Math.exp(-(t - lastT) / tau);
+        const d = Math.exp(-(t - lastT) / TAU_S);
         for (const k of TALLIES) c[k] *= d;
       }
       if (lastT === null) seek(chart, t, toTick);
@@ -302,7 +295,7 @@ export function createSingingEvidence({ tau = TAU_S }: { tau?: number } = {}): S
  * A window let through without its pitch has freq 0 and fric 0. Another chart
  * (a new song, the other part of a duet) starts the evidence afresh.
  */
-export function createSingingGate<W extends GateWindow = GateWindow>({ retroS = RETRO_S, open: openP = OPEN_P, close: closeP = CLOSE_P }: { retroS?: number, open?: number, close?: number } = {}): SingingGate<W> {
+export function createSingingGate<W extends GateWindow = GateWindow>(): SingingGate<W> {
   const evidence = createSingingEvidence();
   let chartKey: readonly (LyricRef | undefined)[] | null = null;
   let isOpen = true;
@@ -312,20 +305,13 @@ export function createSingingGate<W extends GateWindow = GateWindow>({ retroS = 
   let p = 1;
 
   const silenced = (w: W): W => ({ ...w, freq: 0, fric: 0 });
-  const takeHeld = (withPitch: boolean) => {
-    const out = held.map(h => (withPitch || h.rap ? h.w : silenced(h.w)));
-    held = [];
-    return out;
-  };
 
   return {
     get open() { return isOpen; },
-    /** The chance of singing after the last window and the windows held (the debug panel). */
     get chance() { return p; },
     get held() { return held.length; },
     push(lyricData, w) {
       if (!lyricData?.lyricRefs) return [w];
-      const out: W[] = [];
       if (chartKey !== lyricData.lyricRefs) {
         // another song or part: what is held belonged to the one before, and the evidence too
         held = [];
@@ -342,25 +328,21 @@ export function createSingingGate<W extends GateWindow = GateWindow>({ retroS = 
       const tick = Math.floor(chart.tps * (w.t - lyricData.gap / 1000));
       const rap = tick >= 0 && !!chart.syllableAt(tick)?.isRap;
 
-      const wasOpen = isOpen;
-      if (!started) { isOpen = p >= openP; started = true; }
-      else if (isOpen && p < closeP) isOpen = false;
-      else if (!isOpen && p >= openP) isOpen = true;
+      if (!started) { isOpen = p >= OPEN_P; started = true; }
+      else if (isOpen && p < CLOSE_P) isOpen = false;
+      else if (!isOpen && p >= OPEN_P) isOpen = true;
 
       if (isOpen) {
         // opening: the held windows of the last RETRO_S count (older ones went on without their pitch)
-        if (!wasOpen && held.length) out.push(...takeHeld(true));
-        out.push(w);
+        const out = [...held.map(h => h.w), w];
+        held = [];
         return out;
       }
       held.push({ w, rap });
-      // those held longer than retroS go on without their pitch
+      // those held longer than RETRO_S go on without their pitch
       let late = 0;
-      while (late < held.length && held[late].w.t < w.t - retroS) late++;
-      if (late) for (const h of held.splice(0, late)) out.push(h.rap ? h.w : silenced(h.w));
-      return out;
+      while (late < held.length && held[late].w.t < w.t - RETRO_S) late++;
+      return held.splice(0, late).map(h => (h.rap ? h.w : silenced(h.w)));
     },
-    /** Everything held, without its pitch (rap notes with theirs). */
-    flush() { return takeHeld(false); },
   };
 }

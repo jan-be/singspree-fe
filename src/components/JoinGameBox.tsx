@@ -41,7 +41,7 @@ const JoinGameBox = ({ autoFocus = false }: { autoFocus?: boolean }) => {
       // Validate party exists
       const resp = await fetch(`${apiUrl}/parties/${partyId}`);
       if (!resp.ok) {
-        setError(t('join.partyNotFound'));
+        setError(t(resp.status === 404 ? 'join.partyNotFound' : 'join.connectionFailed'));
         setLoading(false);
         return;
       }
@@ -55,7 +55,7 @@ const JoinGameBox = ({ autoFocus = false }: { autoFocus?: boolean }) => {
       // Navigate directly to PartyPage with party state
       const song = party?.currentSong;
       navigate(song?.songId ? `/sing/${song.songId}` : '/sing/none', {
-        state: { partyId: partyId.toUpperCase(), currentUserName: seat, isHost: false },
+        state: { partyId, currentUserName: seat, isHost: false },
       });
     } catch {
       setError(t('join.connectionFailed'));

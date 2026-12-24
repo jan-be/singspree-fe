@@ -1,12 +1,10 @@
 {
   "hero": {
-    "tagline": "Biến mọi màn hình thành sân khấu karaoke, miễn phí.",
     "joinParty": "Tham gia tiệc"
   },
   "search": {
     "placeholder": "Tìm bài hát hoặc dán URL YouTube...",
     "lookingUp": "Đang tìm video...",
-    "noMatch": "Không tìm thấy kết quả cho \"{{title}}\". Bài hát này chưa có trong cơ sở dữ liệu của chúng tôi.",
     "videoNotFound": "Không tìm thấy video này.",
     "lookupFailed": "Không thể tìm video này. Vui lòng thử lại.",
     "matchesFor": "Kết quả cho \"{{title}}\"",
@@ -243,12 +241,7 @@
     "all": "Tất cả"
   },
   "activeSession": {
-    "label": "Tiệc đang hoạt động",
-    "asUser": "với tên {{username}} ({{role}})",
-    "host": "chủ phòng",
-    "joiner": "người tham gia",
-    "rejoin": "Tham gia lại",
-    "leave": "Rời đi"
+    "host": "chủ phòng"
   },
   "join": {
     "title": "Tham gia tiệc",
@@ -292,7 +285,6 @@
     "apiUnreachable": "Không kết nối được singspree.com",
     "apiUnreachableHint": "Không tải được bài hát. Hãy kiểm tra kết nối và thử lại.",
     "retry": "Thử lại",
-    "micNotActive": "Micro chưa bật",
     "defaultHost": "Chủ phòng",
     "pickASong": "Pick a song to start the party",
     "browseSongs": "Browse Songs",
@@ -330,7 +322,6 @@
     "pickNextHint": "Chọn bài tiếp theo bên dưới – mọi người sẽ theo",
     "people": "Trong bữa tiệc này",
     "copyLink": "Sao chép liên kết",
-    "enlargeQr": "Phóng to mã QR",
     "joiningSwitch": "Cho phép tham gia bằng mã QR hoặc liên kết",
     "joiningClosed": "Đã đóng tham gia",
     "joiningClosedHint": "Chỉ những người đã ở trong tiệc mới vào lại được.",
@@ -387,7 +378,6 @@
     "popInHint": "Đóng cửa sổ này và hiển thị lại hàng chờ trong cửa sổ bữa tiệc",
     "poppedOut": "Hàng chờ đang mở trong cửa sổ riêng. Nhấp để đưa nó lên trước.",
     "nowPlaying": "Đang phát",
-    "singing": "Đang hát",
     "moreSingers": "+{{count}} người nữa",
     "searchOrPaste": "Tìm bài hát hoặc dán liên kết YouTube",
     "addSong": "Thêm bài hát",
@@ -491,7 +481,6 @@
     "fixTiming": "Sửa thời gian",
     "gapCorrection": "Hiệu chỉnh khoảng cách",
     "ms": "ms",
-    "save": "Lưu",
     "prevLine": "Prev line",
     "nextLine": "Next line",
     "lines": "lines",
@@ -500,8 +489,7 @@
     "localOnly": "Chỉ trên thiết bị này",
     "submitGlobal": "Gửi cho mọi người",
     "submitted": "Đã gửi, cảm ơn!",
-    "submitFailed": "Không gửi được, hãy thử lại",
-    "signInToSubmit": "Đăng nhập để gửi chỉnh sửa của bạn cho mọi người"
+    "submitFailed": "Không gửi được, hãy thử lại"
   },
   "report": {
     "menu": "Báo cáo sự cố",
@@ -753,7 +741,6 @@
     "signIn": "Đăng nhập",
     "signOut": "Đăng xuất",
     "createAccount": "Tạo tài khoản",
-    "username": "Tên người dùng",
     "password": "Mật khẩu",
     "newPassword": "Mật khẩu mới",
     "passkeyHint": "Khóa truy cập là vân tay, khuôn mặt hoặc mã PIN của thiết bị: không cần nhớ, không thể rò rỉ.",
@@ -789,7 +776,6 @@
       "google_needed": "Hãy thêm địa chỉ e-mail trước"
     },
     "email": "Địa chỉ email",
-    "emailHint": "Chỉ dùng để đăng nhập. Không có bản tin.",
     "codeSentTo": "Chúng tôi đã gửi mã sáu chữ số tới {{email}}.",
     "code": "Mã",
     "continue": "Tiếp tục",
@@ -835,7 +821,6 @@
     "recent": "Hát gần đây",
     "stoppedAt": "Dừng ở {{percent}}",
     "stoppedHint": "Không tính vào điểm cao nhất hay số sao: bài hát đã dừng trước khi kết thúc",
-    "noScores": "Chưa có điểm nào được lưu, hát một bài đi!",
     "noScoresOther": "{{username}} chưa lưu điểm nào.",
     "notFound": "Không có tài khoản nào với tên này.",
     "showMore": "Xem thêm",
@@ -1068,8 +1053,7 @@
     "aiChartsCount": "Còn {{left}} trên {{daily}}",
     "aiChartsHint": "AI của chúng mình tạo karaoke cho các video YouTube mà SingSpree chưa có. Bạn có thể tạo {{daily}} bài mỗi ngày, và mỗi bài được tính trong 24 giờ.",
     "aiChartsNext": "Bạn đã dùng hết {{daily}} bài. Bài tiếp theo sẽ có lúc {{time}}.",
-    "aiChartsBonus": "{{count}} bài mỗi ngày đến {{date}}: lời cảm ơn vì bạn đã ghé Product Hunt.",
-    "aiChartsOffer": "Ghé Product Hunt, và để cảm ơn, bạn có thể tạo {{count}} bài mỗi ngày trong {{days}} ngày."
+    "aiChartsBonus": "{{count}} bài mỗi ngày đến {{date}}: lời cảm ơn vì bạn đã ghé Product Hunt."
   },
   "camera": {
     "title": "Camera",
@@ -1155,14 +1139,5 @@
     "picture": "Ảnh",
     "name": "Tên",
     "behaviour": "Hành vi"
-  },
-  "productHunt": {
-    "title": "SingSpree vừa ra mắt trên Product Hunt",
-    "text": "Ghé qua chào chúng mình nhé! Để cảm ơn bạn đã ghé thăm, bạn có thể tạo {{count}} bài karaoke do AI tạo mỗi ngày trong một tháng.",
-    "visit": "Ghé chào",
-    "thanks": "Cảm ơn bạn! Bạn có thể tạo {{count}} bài karaoke do AI tạo mỗi ngày đến {{date}}.",
-    "thanksShort": "Cảm ơn bạn!",
-    "thanksSignIn": "Cảm ơn bạn! {{count}} bài karaoke do AI tạo mỗi ngày đang chờ bạn:",
-    "close": "Đóng"
   }
 }

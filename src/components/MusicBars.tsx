@@ -57,7 +57,6 @@ interface LineGeometryInput {
 
 /** A sparkle near the cursor on a golden note */
 interface Particle {
-  id: number;
   x: number;
   y: number;
   vx: number;
@@ -179,12 +178,11 @@ function medianMinTickLength(lyricLines: LyricLine[] | undefined) {
 
 function buildLineGeometry({ p1Line, p2Line, p1PrevEnd, p2PrevEnd, minTickLength, width, bpm }: LineGeometryInput) {
   // --- Vertical range: fixed span, centered on both tracks' midpoint ---
-  const p1Tones = p1Line ? p1Line.filter(e => !e.isBreak).map(e => e.tone) : [];
-  const p2Tones = p2Line ? p2Line.filter(e => !e.isBreak).map(e => e.tone) : [];
-  const allTones = [...p1Tones, ...p2Tones];
-  const minTone = Math.min(...allTones);
-  const maxTone = Math.max(...allTones);
-  const midTone = (minTone + maxTone) / 2;
+  const expectedNotes = p1Line ? p1Line.filter(el => !el.isBreak) : [];
+  const p2ExpectedNotes = p2Line ? p2Line.filter(el => !el.isBreak) : [];
+  const allNotes = [...expectedNotes, ...p2ExpectedNotes];
+  const allTones = allNotes.map(el => el.tone);
+  const midTone = (Math.min(...allTones) + Math.max(...allTones)) / 2;
   const lowerBound = midTone - VISIBLE_SEMITONES / 2;
   const upperBound = midTone + VISIBLE_SEMITONES / 2;
 
@@ -197,10 +195,8 @@ function buildLineGeometry({ p1Line, p2Line, p1PrevEnd, p2PrevEnd, minTickLength
   const { startTick: lineStartTick, endTick: lastLineTick, firstTick, leadTicks, prevEnd } = highwayWindow(parts, { minLength: minTickLength });
   const lineLengthInTicks = lastLineTick - lineStartTick;
 
-  const expectedNotes = p1Line ? p1Line.filter(el => !el.isBreak) : [];
-  const p2ExpectedNotes = p2Line ? p2Line.filter(el => !el.isBreak) : [];
   const graceTicks = (bpm / 60) * 1.0; // 1 second in ticks
-  const firstNote = [...expectedNotes, ...p2ExpectedNotes].find(el => el.start === firstTick);
+  const firstNote = allNotes.find(el => el.start === firstTick);
 
   return {
     width,
@@ -301,16 +297,7 @@ const noteAt = (chart: Pick<TimedLyrics, "lyricLines" | "lyricRefs"> | undefined
 function paintBand(P: HighwayPainter, geom: LineGeometry, lanes: boolean) {
   P.backdrop();
 
-  if (lanes) {
-    for (let k = Math.ceil(geom.lowerBound - 0.5); k + 0.5 <= geom.upperBound; k++) {
-      const isOctave = (((k + 1) % 12) + 12) % 12 === 0;
-      P.line(0, geom.toneToY(k + 0.5), geom.width, isOctave ? 1 : 0.5, isOctave ? "rgba(255,255,255,0.12)" : "rgba(255,255,255,0.04)");
-    }
-    return;
-  }
-  // Semitone grid
-  for (let i = 0; i <= VISIBLE_SEMITONES; i++) {
-    const tone = geom.lowerBound + i;
+  for (let tone = lanes ? Math.ceil(geom.lowerBound - 0.5) + 0.5 : geom.lowerBound; tone <= geom.upperBound; tone++) {
     const isOctave = Math.round(tone) % 12 === 0;
     P.line(0, geom.toneToY(tone), geom.width, isOctave ? 1 : 0.5, isOctave ? "rgba(255,255,255,0.12)" : "rgba(255,255,255,0.04)");
   }
@@ -422,7 +409,6 @@ const MusicBars = ({ store, isHost, playerColors, playerParts, playerDifficultie
   const owedStepsRef = useRef(0); // frames skipped while the worker was busy, for the sparkles
   const paintCountRef = useRef({ n: 0, at: 0 }); // paints per second, for ?debug
   const [canvasKey, setCanvasKey] = useState(0); // a new <canvas> when the worker failed with the old one
-  const particleIdRef = useRef(0);
   const lastSpawnRef = useRef(0);
   // A hit streak's cheer ("GREAT!", "AWESOME!") in the page's language, for the frame loop
   const cheersRef = useRef({ great: '', awesome: '' });
@@ -462,11 +448,11 @@ const MusicBars = ({ store, isHost, playerColors, playerParts, playerDifficultie
     const bpm = tickData?.lyricData?.bpm ?? p2TickData?.lyricData?.bpm ?? 120;
     const bufferTicks = (bpm / 60) * 3;
     const tickFloat = tickData?.tickFloat ?? 0;
-    const tps = bpm / 60;
+    const ticksPerSec = bpm / 60;
     // The moment itself, which runs on below tick 0 before the gap (the clamped
     // tick stood on a first note at tick 0 through the whole intro); built late
     // in the frame it goes along by that much (framePacer.ts)
-    const nowTick = (tickData?.rawTickFloat ?? tickFloat) + ((pacerRef.current?.ahead ?? 0) / 1000) * tps;
+    const nowTick = (tickData?.rawTickFloat ?? tickFloat) + ((pacerRef.current?.ahead ?? 0) / 1000) * ticksPerSec;
 
     let p1Singing: boolean, p2Singing: boolean;
     let p1Line: LyricLine | undefined, p2Line: LyricLine | undefined;
@@ -482,8 +468,8 @@ const MusicBars = ({ store, isHost, playerColors, playerParts, playerDifficultie
       const p1Lines = tickData?.lyricData?.lyricLines, p2Lines = p2TickData?.lyricData?.lyricLines;
       p1Track = p1Lines ? scrollTrack(p1Lines) : null;
       p2Track = p2Lines ? scrollTrack(p2Lines) : null;
-      const from = nowTick - (cursorPx / pxPerSec + 0.5) * tps;
-      const to = nowTick + Math.max((width - cursorPx) / pxPerSec, 3.5) * tps;
+      const from = nowTick - (cursorPx / pxPerSec + 0.5) * ticksPerSec;
+      const to = nowTick + Math.max((width - cursorPx) / pxPerSec, 3.5) * ticksPerSec;
       const inSight = (track: ScrollTrack | null) => {
         if (!track) return false;
         const [first, end] = notesBetween(track, from, to);
@@ -500,14 +486,14 @@ const MusicBars = ({ store, isHost, playerColors, playerParts, playerDifficultie
         for (const username in notesByPlayer) {
           const list = notesByPlayer[username].notes;
           if (!list.length) continue;
-          const short = endTick - tps * (list[list.length - 1].videoTime - lineGap);
-          if (short > 0 && short <= LATE_NOTE_SEC * tps) return true;
+          const short = endTick - ticksPerSec * (list[list.length - 1].videoTime - lineGap);
+          if (short > 0 && short <= LATE_NOTE_SEC * ticksPerSec) return true;
         }
         return false;
       };
       const lineTick = tickData?.rawTickFloat ?? tickFloat;
-      p1Index = shownLineIndex(tickData?.lyricData?.lyricLines, tickData?.lyricRef, lineTick, tps, stillComing);
-      p2Index = shownLineIndex(p2TickData?.lyricData?.lyricLines, p2TickData?.lyricRef, lineTick, tps, stillComing);
+      p1Index = shownLineIndex(tickData?.lyricData?.lyricLines, tickData?.lyricRef, lineTick, ticksPerSec, stillComing);
+      p2Index = shownLineIndex(p2TickData?.lyricData?.lyricLines, p2TickData?.lyricRef, lineTick, ticksPerSec, stillComing);
       p1Line = (p1Index !== undefined ? tickData?.lyricData?.lyricLines[p1Index] : undefined) ?? tickData?.currentLine;
       p2Line = (p2Index !== undefined ? p2TickData?.lyricData?.lyricLines[p2Index] : undefined) ?? p2TickData?.currentLine;
 
@@ -547,13 +533,13 @@ const MusicBars = ({ store, isHost, playerColors, playerParts, playerDifficultie
       // --- The moving band's tones: where they were, unless what is in sight
       // or about to be asks for others (highwayScroll.ts); then its geometry
       // for this moment ---
-      const sightFrom = nowTick - (cursorPx / pxPerSec) * tps;
-      const sightTo = nowTick + ((width - cursorPx) / pxPerSec + PITCH_LOOKAHEAD_SEC) * tps;
+      const sightFrom = nowTick - (cursorPx / pxPerSec) * ticksPerSec;
+      const sightTo = nowTick + ((width - cursorPx) / pxPerSec + PITCH_LOOKAHEAD_SEC) * ticksPerSec;
       let wide: ToneSpan | null = null, near: ToneSpan | null = null;
       for (const track of [p1Track, p2Track]) {
         if (!track) continue;
         wide = toneSpan(track, ...notesBetween(track, sightFrom, sightTo), wide);
-        near = toneSpan(track, ...notesBetween(track, nowTick - tps, nowTick + 2 * tps), near);
+        near = toneSpan(track, ...notesBetween(track, nowTick - ticksPerSec, nowTick + 2 * ticksPerSec), near);
       }
       const follow = followRef.current;
       if (follow.track !== p1Track) { // another song (or its other script): its own tones, at once
@@ -569,7 +555,7 @@ const MusicBars = ({ store, isHost, playerColors, playerParts, playerDifficultie
         return false;
       }) ? 2 : 1;
       const target = pitchCentre(follow.at?.centre ?? null, wide, near, { half: VISIBLE_SEMITONES / 2, above: view === "lyrics" ? Math.max(LYRICS_ROOM_ABOVE, (labelFontPx(width) * stretch * wordRows + 4) / NOTE_HEIGHT) : PITCH_ROOM, below: naming ? Math.max(PITCH_ROOM, (nameHeight + 3) / NOTE_HEIGHT + 0.5) : PITCH_ROOM });
-      follow.at = followCentre(follow.at, target ?? 0, nowTick / tps);
+      follow.at = followCentre(follow.at, target ?? 0, nowTick / ticksPerSec);
       const centre = follow.at.centre;
       if (bandRef.current?.centre !== centre || bandRef.current.width !== width) bandRef.current = { centre, width };
       geom = buildScrollGeometry({ p1: p1Track, p2: p2Track, nowTick, width, bpm, pxPerSec, centre });
@@ -658,13 +644,9 @@ const MusicBars = ({ store, isHost, playerColors, playerParts, playerDifficultie
     // At the moment itself (nowTick, above): line by line it comes in from the
     // left edge and meets the first note as it is to be sung (highwayWindow.ts);
     // on the moving band it stands where it is and the notes come to it
-    const ticksPerSec = lyricData.bpm / 60;
     const cursorX = ((nowTick - lineStartTick) / lineLengthInTicks) * width;
     const cursorTick = Math.floor(nowTick);
-    const currentRef = p1Singing ? lyricData?.lyricRefs?.[cursorTick] : null;
-    const currentSyllable = currentRef && !currentRef.isSilent
-      ? lyricData?.lyricLines?.[currentRef.lineIndex]?.[currentRef.syllableIndex]
-      : null;
+    const currentSyllable = p1Singing ? noteAt(lyricData, cursorTick) : null;
     const isOnSpecialNote = currentSyllable?.isSpecial ?? false;
     const p1CurrentIdx = p1Singing && tickData.lyricRef && !tickData.lyricRef.isSilent ? tickData.lyricRef.syllableIndex : -1;
     const p2Ref = p2Singing ? p2TickData?.lyricRef : undefined; // (a part sung has its frame)
@@ -754,7 +736,7 @@ const MusicBars = ({ store, isHost, playerColors, playerParts, playerDifficultie
       // Place each note and classify it against the chart, then group into
       // continuous line segments (gold only where a golden note is overlapped)
       const tolerance = TOLERANCE[difficultiesRef.current[username] ?? DEFAULT_DIFFICULTY];
-      const points = visibleNotes.map(({ tf, rawSemitone }, i) => {
+      const points = visibleNotes.map(({ tf, raw }, i) => {
         const semitone = semitones[i];
         const baseY = Math.max(0, Math.min(HEIGHT - NOTE_HEIGHT, toneToY(semitone) - NOTE_HEIGHT / 2)) + NOTE_HEIGHT / 2;
         const { offset, count } = overlapInfo(Math.round(tf), semitone, username);
@@ -762,11 +744,9 @@ const MusicBars = ({ store, isHost, playerColors, playerParts, playerDifficultie
 
         // Hit = within the singer's tolerance of the expected tone at this
         // tick (a freestyle note is not judged: nothing to hit there)
-        const tick = Math.floor(Math.max(0, tf));
-        const ref = chart?.lyricRefs?.[tick];
-        const syllable = ref && !ref.isSilent ? chart?.lyricLines?.[ref.lineIndex]?.[ref.syllableIndex] : null;
+        const syllable = noteAt(chart, Math.floor(Math.max(0, tf)));
         const isHit = !!syllable && !syllable.isFreestyle && (!!syllable.isRap || Math.abs(semitone - syllable.tone) <= tolerance);
-        return { tf, x: tickToX(tf), y, rawSemitone, semitone, isHit, isSpecial: syllable?.isSpecial ?? false, count };
+        return { tf, x: tickToX(tf), y, rawSemitone: raw, semitone, isHit, isSpecial: syllable?.isSpecial ?? false, count };
       });
       const segments = buildSegments(points);
 
@@ -906,7 +886,6 @@ const MusicBars = ({ store, isHost, playerColors, playerParts, playerDifficultie
       const count = 1 + Math.floor(Math.random() * 2);
       for (let i = 0; i < count; i++) {
         particles.push({
-          id: particleIdRef.current++,
           x: cursorX + (Math.random() - 0.5) * 30,
           y: cy + (Math.random() - 0.5) * 20,
           vx: (Math.random() - 0.5) * 1.5,
@@ -992,7 +971,7 @@ const MusicBars = ({ store, isHost, playerColors, playerParts, playerDifficultie
       placed.push(ty);
       // right of the cursor line when there is no room to its left
       const tx = align === "right" ? (x - w >= 4 ? x - w : x + 16) : x;
-      P.box(tx, ty - TAG_H / 2, w, TAG_H, TAG_H / 2, "rgba(10,10,26,0.75)", `hsla(${hue}, 100%, 60%, 0.8)`, alpha);
+      P.noteRect(tx, ty - TAG_H / 2, w, TAG_H, TAG_H / 2, "rgba(10,10,26,0.75)", `hsla(${hue}, 100%, 60%, 0.8)`, alpha);
       if (text) P.text(text, tx + TAG_H + 5, ty + 0.5, { font: TAG_FONT, align: "left", baseline: "middle", fill: `hsl(${hue}, 100%, 82%)`, alpha, stretch });
       P.image(getAvatarSprite({ username, src: avatarSrc(avatars[username]), hue, px: avatarPx, letters }), tx, ty - TAG_H / 2, TAG_H, TAG_H, alpha);
     };
@@ -1000,15 +979,13 @@ const MusicBars = ({ store, isHost, playerColors, playerParts, playerDifficultie
     // two who would look the same (no picture, same letter, same colour) both
     // get two letters (tieLetters)
     const singing: [string, number][] = []; // [username, y]
-    const tagged = new Set<string>();
     for (const { username, visibleNotes, semitones } of perPlayer) {
       const last = visibleNotes[visibleNotes.length - 1];
       if (!last || cursorTick - last.tf > recentTicks) continue;
       // (with the words on the notes a little under the line, off the word that stands over the note)
       singing.push([username, toneToY(semitones[visibleNotes.length - 1]) + (view === "lyrics" ? 6 : 0)]);
-      tagged.add(username);
     }
-    const ties = tieLetters([...tagged], (u) => playerHue(colorsRef.current, u), (u) => Boolean(avatars[u]));
+    const ties = tieLetters(singing.map(([u]) => u), (u) => playerHue(colorsRef.current, u), (u) => Boolean(avatars[u]));
     // (tags never overlap each other: they are stacked, see drawTag)
     P.group(() => {
       for (const [username, y] of singing) drawTag(username, cursorX - 8, y, "right", 0.95, ties?.get(username));
@@ -1028,13 +1005,7 @@ const MusicBars = ({ store, isHost, playerColors, playerParts, playerDifficultie
     }
     let painter: OffThreadPainter;
     try {
-      painter = createOffThreadPainter(canvas, () => {
-        painterRef.current = null;
-        lineLayerRef.current = null;
-        governorRef.current = createFrameGovernor();
-        governedModeRef.current = null;
-        setCanvasKey(k => k + 1);
-      }, (at) => pacerRef.current?.drawn(at));
+      painter = createOffThreadPainter(canvas, () => setCanvasKey(k => k + 1), (at) => pacerRef.current?.drawn(at));
     } catch {
       return undefined; // not transferable after all: painted here
     }
@@ -1045,11 +1016,9 @@ const MusicBars = ({ store, isHost, playerColors, playerParts, playerDifficultie
     lineLayerRef.current = null;
     return () => {
       painter.destroy();
-      if (painterRef.current === painter) {
-        painterRef.current = null;
-        governorRef.current = createFrameGovernor();
-        governedModeRef.current = null;
-      }
+      painterRef.current = null;
+      governorRef.current = createFrameGovernor();
+      governedModeRef.current = null;
       lineLayerRef.current = null;
     };
   }, [canvasKey]);
@@ -1093,6 +1062,7 @@ const MusicBars = ({ store, isHost, playerColors, playerParts, playerDifficultie
 
   const handleGapPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (!canDragGap) return;
+    justDraggedRef.current = false; // (a finger's drag ends without a click: the next tap is one)
     const rect = e.currentTarget.getBoundingClientRect();
     e.currentTarget.setPointerCapture?.(e.pointerId);
     setDragState({ startX: e.clientX, startGap: currentGap(), rectWidth: rect.width, currentDx: 0 });

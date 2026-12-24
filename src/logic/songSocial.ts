@@ -10,11 +10,14 @@ import { getGuestId } from './sessionId';
 /** A thumb up, a thumb down, or neither. Of other people's votes only the number of ups is ever sent (`likes`). */
 export type Vote = 'up' | 'down' | null;
 
-export interface SongSocial {
-  plays: number;
+/** How many voted a song or a comment up, and your own vote */
+export interface Votes {
   likes: number;
-  /** your own vote on the song */
   vote: Vote;
+}
+
+export interface SongSocial extends Votes {
+  plays: number;
   /** comments and the answers to them */
   comments: number;
   limits: { chars: number; voiceSeconds: number };
@@ -28,7 +31,7 @@ export interface CommentVoice {
   peaks: number[];
 }
 
-export interface SongComment {
+export interface SongComment extends Votes {
   id: string;
   text: string;
   voice: CommentVoice | null;
@@ -39,9 +42,6 @@ export interface SongComment {
   parentId: string | null;
   /** how many answers it has (an answer has none) */
   replies: number;
-  /** how many voted it up, and your own vote */
-  likes: number;
-  vote: Vote;
 }
 
 /** A refusal's code ('unauthorized', 'rate_limited', 'too_short', 'not_audio', 'too_large', 'empty', 'no_comment', 'self', 'bad_request', 'failed') */
@@ -73,10 +73,10 @@ export const fetchSocial = (songId: string) => call<SongSocial>(`${song(songId)}
 const json = (method: string, body: object): RequestInit => ({ method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 
 /** Vote a song up or down, or take the vote back (null). Resolves to its likes and your vote as kept. */
-export const setVote = (songId: string, vote: Vote) => call<{ likes: number; vote: Vote }>(`${song(songId)}/vote`, json('PUT', { vote }));
+export const setVote = (songId: string, vote: Vote) => call<Votes>(`${song(songId)}/vote`, json('PUT', { vote }));
 
 /** The same for a comment or an answer */
-export const voteComment = (id: string, vote: Vote) => call<{ likes: number; vote: Vote }>(`/comments/${id}/vote`, json('PUT', { vote }));
+export const voteComment = (id: string, vote: Vote) => call<Votes>(`/comments/${id}/vote`, json('PUT', { vote }));
 
 /** What a press on a thumb makes of a vote: the same thumb again takes it back */
 export const nextVote = (now: Vote, pressed: 'up' | 'down'): Vote => (now === pressed ? null : pressed);

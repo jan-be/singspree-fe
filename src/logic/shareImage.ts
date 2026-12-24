@@ -192,15 +192,10 @@ export async function loadSongArt(videoId: string | null | undefined): Promise<S
       const url = URL.createObjectURL(await resp.blob());
       const img = new Image();
       img.src = url;
-      try {
-        await img.decode();
-      } catch {
-        URL.revokeObjectURL(url);
-        continue;
-      }
+      const decoded = await img.decode().then(() => true, () => false);
       const w = img.naturalWidth, h = img.naturalHeight;
       // YouTube's "no thumbnail" stand-in is 120×90
-      if (w < 200) { URL.revokeObjectURL(url); continue; }
+      if (!decoded || w < 200) { URL.revokeObjectURL(url); continue; }
       const sh = Math.min(h, (w * 9) / 16);
       const box = trimBars(img, { sx: 0, sy: (h - sh) / 2, sw: w, sh });
       return { img, ...box, aspect: box.sw / box.sh, dispose: () => URL.revokeObjectURL(url) };
@@ -258,12 +253,12 @@ export function trimBars(img: CanvasImageSource, box: ArtCrop): ArtCrop {
  * script with. The card is thrown away after drawing, so changing its text
  * behind React's back is fine.
  */
-export function fitText(el: HTMLElement, { max, min, lines, lineHeight, step = 2 }: { max: number; min: number; lines: number; lineHeight: number; step?: number }) {
+function fitText(el: HTMLElement, { max, min, lines, lineHeight }: { max: number; min: number; lines: number; lineHeight: number }) {
   if (!(max > 0) || !(lines > 0) || !(lineHeight > 0)) return;
   el.style.lineHeight = String(lineHeight);
   const fits = (size: number) => el.getBoundingClientRect().height <= size * lineHeight * lines + 1;
   let size = max;
-  for (; size >= min; size -= step) {
+  for (; size >= min; size -= 2) {
     el.style.fontSize = `${size}px`;
     if (fits(size)) return;
   }

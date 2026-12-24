@@ -6,6 +6,7 @@ import { acceptFriend, removeFriend, type Notifications, type ReplyNotice, type 
 import { achievementInfo, creditLine, type AchievementInfo } from '../logic/achievements';
 import { timeAgo } from '../logic/timeAgo';
 import Avatar from './Avatar';
+import { BellIcon } from './Icons';
 
 type FriendRequestItem = Notifications['friendRequests'][number];
 type AchievementItem = Notifications['achievements'][number];
@@ -28,13 +29,6 @@ const btn = {
 // The footer's two ways onwards
 const footLink = 'flex-1 px-3 py-3 text-sm font-medium text-center text-white/70 no-underline hover:text-white hover:bg-white/[0.06] transition-colors';
 
-const BellIcon = (props: React.SVGProps<SVGSVGElement>) => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...props}>
-    <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
-    <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
-  </svg>
-);
-
 /** One list, newest first: friend requests, achievements, answers to comments and to reports, each with an id for the "new" marks. */
 const feed = ({ friendRequests, achievements, replies, reports }: Partial<Feed>): FeedItem[] => [
   ...(friendRequests ?? []).map(r => ({ id: `r:${r.username}`, at: r.createdAt, isNew: r.isNew, request: r })),
@@ -47,7 +41,32 @@ const feed = ({ friendRequests, achievements, replies, reports }: Partial<Feed>)
 ].sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime());
 
 /** Where an answer is read: its song's page, with the comment it stands under first (WatchPage reads `c`) */
-export const replyLink = (r: Pick<ReplyNotice, 'songId' | 'threadId'>) => `/sing/${encodeURIComponent(r.songId)}?c=${r.threadId}`;
+const replyLink = (r: ReplyNotice) => `/sing/${encodeURIComponent(r.songId)}?c=${r.threadId}`;
+
+const songName = (a: { title: string | null; artist: string | null }) => (a.title ? `${a.artist ? `${a.artist} – ` : ''}${a.title}` : null);
+
+/** The highlighted name or song in a line's sentence */
+const strong = { name: <span className="font-semibold text-white" /> };
+
+/** The round sign of an achievement or a report's answer, in its `tint` */
+const Sign = ({ tint, children }: { tint: string; children: React.ReactNode }) => (
+  <span aria-hidden="true" className={`flex-shrink-0 w-8 h-8 rounded-full bg-gradient-to-br ${tint} ring-1 ring-inset ring-white/15 flex items-center justify-center text-base`}>{children}</span>
+);
+
+/** A line that is one link: its picture or sign, the `title` sentence, and what else it says */
+const LinkedLine = ({ to, onClick, icon, title, isFresh, children, ...data }: {
+  to: string; onClick: () => void; icon: React.ReactNode; title: React.ReactNode; isFresh: boolean; children: React.ReactNode;
+}) => (
+  <li className={isFresh ? 'bg-hot/[0.06]' : ''} {...data}>
+    <Link to={to} onClick={onClick} className="flex gap-3 px-4 py-3 no-underline hover:bg-white/[0.04] transition-colors">
+      {icon}
+      <span className="min-w-0 flex-1 block">
+        <span className="block text-sm text-white/75 break-words">{title}</span>
+        {children}
+      </span>
+    </Link>
+  </li>
+);
 
 /**
  * The bell next to the avatar in the page header (signed in only). Its badge
@@ -126,7 +145,7 @@ const NotificationBell = ({ username }: { username: string }) => {
         title={t('notifications.title')}
         className={`btn-icon ${unseen > 0 ? 'text-white' : ''}`}
       >
-        <BellIcon className="w-5 h-5" />
+        <BellIcon size={20} />
         {unseen > 0 && (
           <span
             aria-hidden="true"
@@ -160,59 +179,47 @@ const NotificationBell = ({ username }: { username: string }) => {
                 if (item.achievement) {
                   const { info } = item; // the feed holds known keys only, with their info
                   return (
-                    <li key={id} className={isFresh ? 'bg-hot/[0.06]' : ''}>
-                      <Link to={`${profile(username)}#achievements`} onClick={close} className="flex gap-3 px-4 py-3 no-underline hover:bg-white/[0.04] transition-colors">
-                        <span aria-hidden="true" className="flex-shrink-0 w-8 h-8 rounded-full bg-gradient-to-br from-hot/30 to-neon-purple/25 ring-1 ring-inset ring-white/15 flex items-center justify-center text-base">{info.icon}</span>
-                        <span className="min-w-0 flex-1 block">
-                          <span className="block text-sm text-white/75 break-words">
-                            <Trans i18nKey="notifications.achievement" values={{ name: info.name }} components={{ name: <span className="font-semibold text-white" /> }} />
-                          </span>
-                          {/* what it took: the name alone is a song line and says nothing of that */}
-                          <span className="block text-[13px] text-white/60 break-words" data-achievement-desc="">{t(`achievements.desc.${info.key}`)}</span>
-                          <span className="block text-[11px] text-hot/80 truncate">♪ {creditLine(info)}</span>
-                          {when}
-                        </span>
-                      </Link>
-                    </li>
+                    <LinkedLine
+                      key={id} to={`${profile(username)}#achievements`} onClick={close} isFresh={isFresh}
+                      icon={<Sign tint="from-hot/30 to-neon-purple/25">{info.icon}</Sign>}
+                      title={<Trans i18nKey="notifications.achievement" values={{ name: info.name }} components={strong} />}
+                    >
+                      {/* what it took: the name alone is a song line and says nothing of that */}
+                      <span className="block text-[13px] text-white/60 break-words" data-achievement-desc="">{t(`achievements.desc.${info.key}`)}</span>
+                      <span className="block text-[11px] text-hot/80 truncate">♪ {creditLine(info)}</span>
+                      {when}
+                    </LinkedLine>
                   );
                 }
                 if (item.reply) {
                   const a = item.reply;
-                  const song = a.title ? `${a.artist ? `${a.artist} – ` : ''}${a.title}` : null;
+                  const song = songName(a);
                   return (
-                    <li key={id} className={isFresh ? 'bg-hot/[0.06]' : ''} data-reply-notice="">
-                      <Link to={replyLink(a)} onClick={close} className="flex gap-3 px-4 py-3 no-underline hover:bg-white/[0.04] transition-colors">
-                        <Avatar username={a.username} src={a.avatar} size={32} className="flex-shrink-0" />
-                        <span className="min-w-0 flex-1 block">
-                          <span className="block text-sm text-white/75 break-words">
-                            <Trans i18nKey="notifications.reply" values={{ username: a.username }} components={{ name: <span className="font-semibold text-white" /> }} />
-                          </span>
-                          {/* how it starts, or that it is spoken */}
-                          <span className="block text-[13px] text-white/60 truncate">{a.text || (a.voice ? t('watch.voice') : '')}</span>
-                          {song && <span className="block text-[11px] text-hot/80 truncate">♪ {song}</span>}
-                          {when}
-                        </span>
-                      </Link>
-                    </li>
+                    <LinkedLine
+                      key={id} data-reply-notice="" to={replyLink(a)} onClick={close} isFresh={isFresh}
+                      icon={<Avatar username={a.username} src={a.avatar} size={32} className="flex-shrink-0" />}
+                      title={<Trans i18nKey="notifications.reply" values={{ username: a.username }} components={strong} />}
+                    >
+                      {/* how it starts, or that it is spoken */}
+                      <span className="block text-[13px] text-white/60 truncate">{a.text || (a.voice ? t('watch.voice') : '')}</span>
+                      {song && <span className="block text-[11px] text-hot/80 truncate">♪ {song}</span>}
+                      {when}
+                    </LinkedLine>
                   );
                 }
                 if (item.report) {
                   const a = item.report;
-                  const song = a.title ? `${a.artist ? `${a.artist} – ` : ''}${a.title}` : a.songId;
+                  const fixed = a.status === 'resolved';
                   return (
-                    <li key={id} className={isFresh ? 'bg-hot/[0.06]' : ''} data-report-notice={a.status}>
-                      <Link to={`/sing/${encodeURIComponent(a.songId)}`} onClick={close} className="flex gap-3 px-4 py-3 no-underline hover:bg-white/[0.04] transition-colors">
-                        <span aria-hidden="true" className="flex-shrink-0 w-8 h-8 rounded-full bg-gradient-to-br from-emerald-400/25 to-neon-cyan/20 ring-1 ring-inset ring-white/15 flex items-center justify-center text-base">{a.status === 'resolved' ? '🛠️' : '💬'}</span>
-                        <span className="min-w-0 flex-1 block">
-                          <span className="block text-sm text-white/75 break-words">
-                            <Trans i18nKey={a.status === 'resolved' ? 'notifications.reportFixed' : 'notifications.reportAnswered'} values={{ song }} components={{ name: <span className="font-semibold text-white" /> }} />
-                          </span>
-                          {/* a line from us, as it was written */}
-                          {a.reply && <span className="block text-[13px] text-white/60 break-words whitespace-pre-line">{a.reply}</span>}
-                          {when}
-                        </span>
-                      </Link>
-                    </li>
+                    <LinkedLine
+                      key={id} data-report-notice={a.status} to={`/sing/${encodeURIComponent(a.songId)}`} onClick={close} isFresh={isFresh}
+                      icon={<Sign tint="from-emerald-400/25 to-neon-cyan/20">{fixed ? '🛠️' : '💬'}</Sign>}
+                      title={<Trans i18nKey={fixed ? 'notifications.reportFixed' : 'notifications.reportAnswered'} values={{ song: songName(a) ?? a.songId }} components={strong} />}
+                    >
+                      {/* a line from us, as it was written */}
+                      {a.reply && <span className="block text-[13px] text-white/60 break-words whitespace-pre-line">{a.reply}</span>}
+                      {when}
+                    </LinkedLine>
                   );
                 }
                 const r = item.request;

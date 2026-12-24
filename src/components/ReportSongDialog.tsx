@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { reportSong, thrownField } from "../logic/authApi";
 
@@ -35,12 +35,15 @@ const ReportSongDialog = ({ songId, isOpen, onClose, getContext }: ReportSongDia
   const { t } = useTranslation();
   const [kinds, setKinds] = useState<ReportKind[]>([]);
   const [comment, setComment] = useState('');
-  const [state, setState] = useState<SendState>(null); // null | 'sending' | 'done' | 'failed' | 'limited'
+  const [state, setState] = useState<SendState>(null);
 
   useEffect(() => {
     if (!isOpen) return;
     setKinds([]); setComment(''); setState(null);
   }, [isOpen, songId]);
+  // Closed by hand during the thanks: a dialog opened again right after stays open
+  const closing = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(closing.current), [isOpen]);
 
   if (!isOpen) return null;
 
@@ -53,7 +56,7 @@ const ReportSongDialog = ({ songId, isOpen, onClose, getContext }: ReportSongDia
       const { nickname, partyId, sessionId, ...context } = getContext?.() ?? {};
       await reportSong(songId, { kinds, comment: comment.trim() || undefined, context, nickname, partyId, sessionId });
       setState('done');
-      setTimeout(onClose, 1500);
+      closing.current = setTimeout(onClose, 1500);
     } catch (e) {
       setState(thrownField(e, 'code') === 'rate_limited' ? 'limited' : 'failed'); // (a failed call's ApiError, authApi.ts)
     }

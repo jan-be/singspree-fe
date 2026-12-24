@@ -1,6 +1,5 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
-import svgr from 'vite-plugin-svgr';
 import tailwindcss from '@tailwindcss/vite';
 
 // Same API proxy for the dev server and `vite preview` (production build on
@@ -42,7 +41,6 @@ const serverOptions = (live: boolean) => ({
 export default defineConfig(({ isSsrBuild, mode }) => ({
   plugins: [
     react(),
-    svgr(),
     tailwindcss(),
   ],
   server: serverOptions(mode === 'live'),

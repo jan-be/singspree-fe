@@ -27,6 +27,7 @@
 import keyShiftWorkletUrl from './KeyShiftWorklet.ts?worker&url';
 import type { StretchNode } from 'signalsmith-stretch';
 import { isFireTv } from './outputLead';
+import { fadeTo } from './stemPlayer';
 
 const FADE = 0.03;          // s: from the direct way to the moved one and back
 const LOAD_TIMEOUT_MS = 10_000;
@@ -117,19 +118,14 @@ export function createKeyShift(ctx: BaseAudioContext, paths: KeyShiftPath[], { o
     return gain;
   });
   let shifters: { node: StretchNode; moved: GainNode; formants: boolean }[] | null = null;
-  let loading: Promise<void> | null = null;
+  let asked = false; // for the shifters: once
   let wanted = 0;
   let key = 0;
   let latency = 0;
   let nodeLatency = 0;
   let failed = false;
 
-  const fade = (gain: GainNode, to: number) => {
-    const now = ctx.currentTime;
-    gain.gain.cancelScheduledValues(now);
-    gain.gain.setValueAtTime(gain.gain.value, now);
-    gain.gain.linearRampToValueAtTime(to, now + FADE);
-  };
+  const fade = (gain: GainNode, to: number) => fadeTo(gain, to, ctx.currentTime, FADE);
 
   const load = async () => {
     // (silence that keeps each shifter's input alive while the stems stand still: it then stays on its live path)
@@ -148,6 +144,9 @@ export function createKeyShift(ctx: BaseAudioContext, paths: KeyShiftPath[], { o
     idle.start();
     nodeLatency = await made[0].node.latency();
     shifters = made;
+    log(`pitch shifter ready, ${Math.round(nodeLatency * 1000)} ms`);
+    if (failed) { failed = false; onChange(); } // (it took longer than the page waited: there after all)
+    apply();
   };
 
   /** The sound follows `wanted`, as far as the shifters are there */
@@ -171,11 +170,9 @@ export function createKeyShift(ctx: BaseAudioContext, paths: KeyShiftPath[], { o
   return {
     set(next: number) {
       wanted = next;
-      if (wanted !== 0 && !shifters && !loading && !failed) {
-        loading = within(load(), LOAD_TIMEOUT_MS, 'the pitch shifter').then(() => {
-          log(`pitch shifter ready, ${Math.round(nodeLatency * 1000)} ms`);
-          apply();
-        }, (e: unknown) => {
+      if (wanted !== 0 && !asked) {
+        asked = true;
+        within(load(), LOAD_TIMEOUT_MS, 'the pitch shifter').catch((e: unknown) => {
           failed = true;
           log(`pitch shifter unavailable (${e instanceof Error ? e.message : e}): the song stays in its own key`);
           onChange();

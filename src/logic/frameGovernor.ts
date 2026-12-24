@@ -38,29 +38,17 @@ export interface GovernorLevel {
   scale?: number;
 }
 
-export interface FrameGovernorOptions {
-  maxDivisor?: number;
-  levels?: GovernorLevel[];
-  overload?: number;
-  recover?: number;
-  windowMs?: number;
-  stallMs?: number;
-  probationMs?: number;
-  maxProbationMs?: number;
-}
+const DEFAULT_LEVELS: GovernorLevel[] = [{ divisor: 1 }, { divisor: 2 }, { divisor: 3 }];
+const OVERLOAD = 0.67; // below this share of the target rate: paint less often
+const RECOVER = 0.9; // at least this share, for `probationMs`: try painting more often again
+const WINDOW_MS = 1000;
+const STALL_MS = 2500; // a gap this long is a background tab or a paused page, not a frame rate
+const MAX_PROBATION_MS = 30000;
 
 export type FrameGovernor = ReturnType<typeof createFrameGovernor>;
 
-export function createFrameGovernor({
-  maxDivisor = 3,
-  levels = Array.from({ length: maxDivisor }, (_, i): GovernorLevel => ({ divisor: i + 1 })), // [{ divisor, scale? }], lightest first
-  overload = 0.67, // below this share of the target rate: paint less often
-  recover = 0.9, // at least this share, for `probationMs`: try painting more often again
-  windowMs = 1000,
-  stallMs = 2500, // a gap this long is a background tab or a paused page, not a frame rate
-  probationMs = 3000,
-  maxProbationMs = 30000,
-}: FrameGovernorOptions = {}) {
+/** `levels`: lightest first */
+export function createFrameGovernor({ levels = DEFAULT_LEVELS, probationMs = 3000 }: { levels?: GovernorLevel[]; probationMs?: number } = {}) {
   let level = 0;
   const divisorAt = () => levels[level].divisor;
   let sincePaint = 0; // frames since the last paint
@@ -76,19 +64,19 @@ export function createFrameGovernor({
 
   const judge = (fps: number, elapsed: number) => {
     const target = targetFps();
-    if (fps < overload * target) {
+    if (fps < OVERLOAD * target) {
       calmMs = 0;
       if (probeWindows > 0) {
         // the step down did not hold: undo it and wait longer before the next try
         probeWindows = 0;
-        probation = Math.min(maxProbationMs, probation * 2);
+        probation = Math.min(MAX_PROBATION_MS, probation * 2);
       }
       if (level < levels.length - 1) level++;
       return;
     }
     if (probeWindows > 0) probeWindows--;
     if (level === 0) return;
-    if (fps >= recover * target) {
+    if (fps >= RECOVER * target) {
       calmMs += elapsed;
       if (calmMs >= probation) {
         level--;
@@ -118,7 +106,7 @@ export function createFrameGovernor({
     frame(now: number) {
       if (last !== null) {
         const dt = now - last;
-        if (dt > stallMs) {
+        if (dt > STALL_MS) {
           // a background tab or a paused page, not a frame rate: start over
           windowStart = null;
           sincePaint = divisorAt() - 1;
@@ -131,7 +119,7 @@ export function createFrameGovernor({
       } else {
         windowFrames++;
         const elapsed = now - windowStart;
-        if (elapsed >= windowMs) {
+        if (elapsed >= WINDOW_MS) {
           judge((windowFrames * 1000) / elapsed, elapsed);
           windowStart = now;
           windowFrames = 0;

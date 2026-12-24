@@ -1,6 +1,5 @@
 import React, { useRef, useState, useEffect } from "react";
 import { useTranslation } from "react-i18next";
-import { useAuth } from "../logic/AuthContext";
 import { submitGapCorrection } from "../logic/authApi";
 import { clampGap } from "../logic/gapFrame";
 
@@ -8,7 +7,6 @@ import { clampGap } from "../logic/gapFrame";
 export interface GapData {
   /** ms (the timing in use, from the live frame); undefined until the chart is loaded */
   gap: number | undefined;
-  defaultGap?: number;
   /** the live preview */
   setGap: (gap: number) => void;
   /** the value in the song's main chart's frame (while the duet twin is on stage) */
@@ -20,8 +18,7 @@ export interface GapData {
 export interface GapCorrectorProps {
   songId: string;
   gapData: GapData;
-  isOpen?: boolean;
-  onOpenChange?: (open: boolean) => void;
+  onClose: () => void;
 }
 
 /**
@@ -31,34 +28,23 @@ export interface GapCorrectorProps {
  * device only (gapData.saveLocal); "for everyone" stores it for the song
  * (backend song_corrections; gapData.onSubmitted then drops the local copy).
  */
-const GapCorrector = ({ songId, gapData, isOpen: controlledIsOpen, onOpenChange }: GapCorrectorProps) => {
+const GapCorrector = ({ songId, gapData, onClose }: GapCorrectorProps) => {
   const { t } = useTranslation();
-  const { user } = useAuth();
   const lastTimeRef = useRef(performance.now());
   const [sliderValue, setSliderValue] = useState(0);
-  // Support both controlled (parent owns isOpen) and uncontrolled usage.
-  const [uncontrolledIsOpen, setUncontrolledIsOpen] = useState(false);
-  const isOpen = controlledIsOpen !== undefined ? controlledIsOpen : uncontrolledIsOpen;
-  const setIsOpen = (v: boolean) => {
-    if (onOpenChange) onOpenChange(v);
-    if (controlledIsOpen === undefined) setUncontrolledIsOpen(v);
-  };
-  const controlled = controlledIsOpen !== undefined;
-  // Local gap state — syncs from gapData.gap when popover opens,
+  // Local gap state — syncs from gapData.gap,
   // writes back to gapData.setGap on every change for live preview.
   const [localGap, setLocalGap] = useState(Number(gapData.gap) || 0);
-  const [submitState, setSubmitState] = useState<null | 'sending' | 'done' | 'failed'>(null); // null | 'sending' | 'done' | 'failed'
+  const [submitState, setSubmitState] = useState<null | 'sending' | 'done' | 'failed'>(null);
 
   // Sync local gap from props when gapData.gap changes externally (e.g. server load,
-  // MusicBars drag). Also re-sync whenever the popover is opened so we always show
-  // the latest authoritative value. Coerce to number because the API may return strings.
+  // MusicBars drag). Coerce to number because the API may return strings.
   useEffect(() => {
     const numGap = Number(gapData.gap);
     if (Number.isFinite(numGap)) {
       setLocalGap(numGap);
     }
-  }, [gapData.gap, isOpen]);
-  useEffect(() => { if (isOpen) setSubmitState(null); }, [isOpen]);
+  }, [gapData.gap]);
 
   const updateGap = (newGap: number) => {
     const clamped = clampGap(newGap); // (below 0 too: a video that starts after the chart's first beat)
@@ -70,7 +56,7 @@ const GapCorrector = ({ songId, gapData, isOpen: controlledIsOpen, onOpenChange 
     const gap = Math.floor(localGap);
     gapData.setGap(gap);
     gapData.saveLocal?.(gap);
-    setIsOpen(false);
+    onClose();
   };
 
   const submitForEveryone = async () => {
@@ -83,7 +69,7 @@ const GapCorrector = ({ songId, gapData, isOpen: controlledIsOpen, onOpenChange 
       await submitGapCorrection(songId, gapData.toShared ? gapData.toShared(gap) : gap);
       gapData.onSubmitted?.(gap);
       setSubmitState('done');
-      setTimeout(() => setIsOpen(false), 1200);
+      setTimeout(onClose, 1200);
     } catch {
       setSubmitState('failed');
     }
@@ -100,23 +86,10 @@ const GapCorrector = ({ songId, gapData, isOpen: controlledIsOpen, onOpenChange 
     updateGap(localGap + delta);
   };
 
-  // In controlled mode (parent owns open state), render only the popover — no trigger button.
-  // In uncontrolled mode, render a standalone toggle button + popover.
-  if (!isOpen) {
-    return controlled ? null : (
-      <button
-        onClick={() => setIsOpen(true)}
-        className="btn btn-sm btn-ghost"
-      >
-        {t('gap.fixTiming')}
-      </button>
-    );
-  }
-
   return (
     <>
       {/* Backdrop — fixed fullscreen to catch clicks */}
-      <div className="fixed inset-0 z-40" onClick={() => setIsOpen(false)} />
+      <div className="fixed inset-0 z-40" onClick={onClose} />
 
       {/* Popover — fixed center of screen so it's always visible (solid, no
           backdrop blur: it lies over the playing video) */}
@@ -130,6 +103,7 @@ const GapCorrector = ({ songId, gapData, isOpen: controlledIsOpen, onOpenChange 
             max={1}
             step={0.00001}
             value={sliderValue}
+            onPointerDown={() => { lastTimeRef.current = performance.now(); }} // (the time since the last drag is no time held)
             onChange={handleSliderChange}
             onMouseUp={() => setSliderValue(0)}
             onTouchEnd={() => setSliderValue(0)}
@@ -157,26 +131,22 @@ const GapCorrector = ({ songId, gapData, isOpen: controlledIsOpen, onOpenChange 
             <div className="mt-1.5 text-center text-[11px] text-white/45">{t('gap.localOnly')}</div>
           </div>
 
-          {user ? (
-            <div className="w-full">
-              <button
-                onClick={submitForEveryone}
-                disabled={submitState === 'sending' || submitState === 'done'}
-                className={`btn w-full ${
-                  submitState === 'done'
-                    ? 'bg-neon-green/[0.12] text-neon-green ring-1 ring-inset ring-neon-green/35 disabled:opacity-100 disabled:cursor-default'
-                    : 'btn-ghost'
-                }`}
-              >
-                {submitState === 'done' ? t('gap.submitted') : t('gap.submitGlobal')}
-              </button>
-              {submitState === 'failed' && (
-                <div className="mt-1.5 text-center text-[11px] text-[#ff8a97]">{t('gap.submitFailed')}</div>
-              )}
-            </div>
-          ) : (
-            <div className="text-center text-[11px] text-white/45">{t('gap.signInToSubmit')}</div>
-          )}
+          <div className="w-full">
+            <button
+              onClick={submitForEveryone}
+              disabled={submitState === 'sending' || submitState === 'done'}
+              className={`btn w-full ${
+                submitState === 'done'
+                  ? 'bg-neon-green/[0.12] text-neon-green ring-1 ring-inset ring-neon-green/35 disabled:opacity-100 disabled:cursor-default'
+                  : 'btn-ghost'
+              }`}
+            >
+              {submitState === 'done' ? t('gap.submitted') : t('gap.submitGlobal')}
+            </button>
+            {submitState === 'failed' && (
+              <div className="mt-1.5 text-center text-[11px] text-[#ff8a97]">{t('gap.submitFailed')}</div>
+            )}
+          </div>
         </div>
       </div>
     </>

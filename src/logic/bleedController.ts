@@ -8,7 +8,7 @@
 import BleedWorker from './BleedWorker.ts?worker';
 import { createSingerDelay } from './voiceAlign';
 import type { AlignChart } from './voiceAlign';
-import type { BleedEstimatorOptions, BleedWorkerEstimate, BleedWorkerRequest, DelayPolicyState } from './bleedDelay';
+import type { BleedWorkerEstimate, BleedWorkerRequest, DelayPolicyState } from './bleedDelay';
 
 export const FALLBACK_DELAY = 0.1;  // s, until (or unless) the bleed or the singing gives one
 const FLUSH_HOPS = 16;              // mic hops per message to the worker (~0.5 s)
@@ -30,11 +30,8 @@ export interface BleedControllerState extends DelayPolicyState {
 }
 
 export interface BleedControllerOptions {
-  fallback?: number;
   /** s: what the microphone's windows take off the fixed delay and the bleed's (MicInput.delayLead; createSingerDelay) */
   lead?: number;
-  /** the estimator's options, handed to the worker with each song */
-  options?: BleedEstimatorOptions;
   /** every estimate the worker sends */
   onEstimate?: (estimate: BleedWorkerEstimate) => void;
 }
@@ -46,7 +43,7 @@ export interface BleedController {
   /** The current song's instrumental stem (an AudioBuffer), once it has loaded. */
   setReference(buffer: AudioBuffer): Promise<void>;
   /** The same from the stem's URL, where the stems stream and nothing decoded it (undefined: no URL either). */
-  setReferenceUrl(url: string | undefined, fetchImpl?: (url: string) => Promise<Response>): Promise<void>;
+  setReferenceUrl(url: string | undefined): Promise<void>;
   /** The mic's newest 16 kHz samples (a copy) and the capture clock at their end. */
   pushAudio(samples: Float32Array, posEnd: number): void;
   /** A pitch window: where it ended on the capture clock, and the song time it was stamped with. */
@@ -64,60 +61,60 @@ interface OfflineScope {
   OfflineAudioContext?: typeof OfflineAudioContext;
   webkitOfflineAudioContext?: typeof OfflineAudioContext;
 }
-const offlineContext = (scope: OfflineScope = globalThis) => scope.OfflineAudioContext || scope.webkitOfflineAudioContext;
 
 /**
- * The stem as mono audio at a low rate, rendered off the main thread (an
- * offline context resamples and mixes down). 8 kHz where the browser allows
- * an offline context that slow, else 16 or 22.05 kHz for the worker to bring down.
+ * An offline context for `seconds` of mono audio: at 8 kHz where the browser
+ * allows one that slow, else 16 or 22.05 kHz for the worker to bring down.
  */
-export async function stemForBleed(buffer: AudioBuffer): Promise<BleedStem | null> {
-  const Offline = offlineContext();
-  if (!Offline || !buffer) return null;
+function lowRateContext(seconds: number): OfflineAudioContext | null {
+  const scope: OfflineScope = globalThis;
+  const Offline = scope.OfflineAudioContext || scope.webkitOfflineAudioContext;
+  if (!Offline) return null;
   for (const rate of [8000, 16000, 22050]) {
-    let ctx: OfflineAudioContext;
-    try { ctx = new Offline(1, Math.max(1, Math.ceil(buffer.duration * rate)), rate); } catch { continue; }
-    const src = ctx.createBufferSource();
-    src.buffer = buffer;
-    src.connect(ctx.destination);
-    src.start();
-    const out = await ctx.startRendering();
-    return { samples: out.getChannelData(0), rate };
+    try { return new Offline(1, Math.max(1, Math.ceil(seconds * rate)), rate); } catch { /* the next rate */ }
   }
   return null;
 }
 
 /**
+ * The stem as mono audio at a low rate, rendered off the main thread (an
+ * offline context resamples and mixes down).
+ */
+export async function stemForBleed(buffer: AudioBuffer): Promise<BleedStem | null> {
+  const ctx = lowRateContext(buffer.duration);
+  if (!ctx) return null;
+  const src = ctx.createBufferSource();
+  src.buffer = buffer;
+  src.connect(ctx.destination);
+  src.start();
+  const out = await ctx.startRendering();
+  return { samples: out.getChannelData(0), rate: ctx.sampleRate };
+}
+
+/**
  * The same from the stem's file, where nothing decoded it (the stems stream,
- * streamStemPlayer.ts): decoded straight into an offline context at 8 kHz
- * (else 16 or 22.05), so it never exists at the song's full rate — about
+ * streamStemPlayer.ts): decoded straight into an offline context at the low
+ * rate, so it never exists at the song's full rate — about
  * 15 MB for four minutes instead of ~100 — and mixed down to mono.
  */
 export async function decodeStemForBleed(bytes: ArrayBuffer): Promise<BleedStem | null> {
-  const Offline = offlineContext();
-  if (!Offline || !bytes) return null;
-  for (const rate of [8000, 16000, 22050]) {
-    let ctx: OfflineAudioContext;
-    try { ctx = new Offline(1, 1, rate); } catch { continue; }
-    const buffer = await ctx.decodeAudioData(bytes.slice(0)); // decoding detaches what it is given
-    const n = buffer.length, channels = buffer.numberOfChannels;
-    const samples = new Float32Array(n);
-    for (let c = 0; c < channels; c++) {
-      const data = buffer.getChannelData(c);
-      for (let i = 0; i < n; i++) samples[i] += data[i] / channels;
-    }
-    return { samples, rate: buffer.sampleRate };
+  const buffer = await lowRateContext(0)?.decodeAudioData(bytes);
+  if (!buffer) return null;
+  const samples = new Float32Array(buffer.length);
+  for (let c = 0; c < buffer.numberOfChannels; c++) {
+    const data = buffer.getChannelData(c);
+    for (let i = 0; i < samples.length; i++) samples[i] += data[i] / buffer.numberOfChannels;
   }
-  return null;
+  return { samples, rate: buffer.sampleRate };
 }
 
 // The decoded instrumental of the song being sung, kept for the page (one
 // song): the microphone off and on again, or another microphone of this
 // device (extraSingers.ts), takes it from here instead of downloading and
 // decoding the stem again. `key` is the stem's URL or its AudioBuffer.
-let kept: { key: unknown, stem: Promise<BleedStem | null> } | null = null; // { key, stem: Promise<{ samples, rate } | null> }
+let kept: { key: unknown, stem: Promise<BleedStem | null> } | null = null;
 
-export function keptReference(key: string | AudioBuffer | object, make: () => BleedStem | null | Promise<BleedStem | null>): Promise<BleedStem | null> {
+export function keptReference(key: string | object, make: () => BleedStem | null | Promise<BleedStem | null>): Promise<BleedStem | null> {
   if (kept?.key === key) return kept.stem;
   const stem = Promise.resolve().then(make).catch(() => null);
   kept = { key, stem };
@@ -135,13 +132,13 @@ export function forgetKeptReference(): void { kept = null; }
  */
 export const fetchStem = (url: string): Promise<Response> => fetch(url, { headers: { Range: 'bytes=0-' } });
 
-export function createBleedController({ fallback = FALLBACK_DELAY, lead = 0, options, onEstimate }: BleedControllerOptions = {}): BleedController {
+export function createBleedController({ lead = 0, onEstimate }: BleedControllerOptions = {}): BleedController {
   let worker: Worker | null = null;
   try { worker = new BleedWorker(); } catch { worker = null; } // no workers: no bleed, the fixed delay and the singing
   let epoch = 0;
-  let policy = createSingerDelay({ fallback, lead });
+  let policy = createSingerDelay({ fallback: FALLBACK_DELAY, lead });
   let hops: Float32Array[] = [], posEnds: number[] = [], pos: number[] = [], stamps: number[] = [];
-  let reference: BleedReferenceState = 'none'; // 'none' | 'loading' | 'ready' | 'unavailable'
+  let reference: BleedReferenceState = 'none';
 
   const flush = () => {
     if (!worker) { hops = []; posEnds = []; pos = []; stamps = []; return; }
@@ -185,38 +182,31 @@ export function createBleedController({ fallback = FALLBACK_DELAY, lead = 0, opt
   };
 
   return {
-    /** A new song: nothing measured for the last one carries over. */
     startSong() {
       flush();
       epoch++;
-      policy = createSingerDelay({ fallback, lead });
+      policy = createSingerDelay({ fallback: FALLBACK_DELAY, lead });
       reference = 'none';
-      worker?.postMessage({ type: 'reset', epoch, options } satisfies BleedWorkerRequest);
+      worker?.postMessage({ type: 'reset', epoch } satisfies BleedWorkerRequest);
     },
-    /** The current song's instrumental stem (an AudioBuffer), once it has loaded. */
     setReference(buffer) {
       return buffer ? takeReference(() => keptReference(buffer, () => stemForBleed(buffer))) : takeReference(null);
     },
-    /** The same from the stem's URL, where the stems stream and nothing decoded it. */
-    setReferenceUrl(url, fetchImpl = fetchStem) {
+    setReferenceUrl(url) {
       return url ? takeReference(() => keptReference(url, async () => {
-        const response = await fetchImpl(url);
+        const response = await fetchStem(url);
         if (!response.ok) return null;
         return decodeStemForBleed(await response.arrayBuffer());
       })) : takeReference(null);
     },
-    /** The mic's newest 16 kHz samples (a copy) and the capture clock at their end. */
     pushAudio(samples, posEnd) {
       hops.push(samples); posEnds.push(posEnd);
       if (hops.length >= FLUSH_HOPS) flush();
     },
-    /** A pitch window: where it ended on the capture clock, and the song time it was stamped with. */
     pushStamp(capturePos, songTime) {
       pos.push(capturePos); stamps.push(songTime);
     },
-    /** A pitch window with its part, its stamp and its pitch: what the singing says about the delay. */
     pushNote(chart, songTime, freq) { policy.pushNote(chart, songTime, freq); },
-    /** The delay (s) to take off the next sung note. */
     nextDelay() { return policy.next(); },
     state() { return { ...policy.state(), reference, worker: !!worker }; },
     dispose() { worker?.terminate(); worker = null; },

@@ -298,7 +298,7 @@ export const PlaylistsDialog = ({ onClose }: { onClose: () => void }) => {
   const make = () => {
     const list = createPlaylist(t('playlists.newName'), []);
     if (list) setOpenId(list.id);
-    else setNoRoom(true);
+    setNoRoom(!list);
   };
   const deleted = (g: { playlist: Playlist; index: number }) => { setGone(g); setOpenId(null); };
 

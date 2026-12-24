@@ -1,12 +1,12 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
-import { MicIcon, MicOffIcon } from './Icons';
+import { MicIcon, MicOffIcon, Spinner } from './Icons';
 import PingIndicator from './PingIndicator';
 import Dropdown, { type DropdownOption } from './Dropdown';
 import { PLAYER_COLOR_PALETTE, hueToCss } from '../logic/playerColor';
 import { DEFAULT_DIFFICULTY, DIFFICULTIES, TOLERANCE, type Difficulty } from '../logic/difficulty';
-import { markPopoverClosed } from '../logic/popoverGuard';
+import { useCloseOnPressOutside } from '../logic/useCloseOnPressOutside';
 import { useStoreValue } from '../logic/valueStore';
 import { NAME_MAX, freeDevices, nameProblem, newExtraMic, type ExtraMicSlot, type ExtraSingerState } from '../logic/extraSingers';
 import type { MicPhase, MicStats } from '../logic/MicrophoneInput';
@@ -85,9 +85,6 @@ export interface MicPanelProps {
   tourOpen?: boolean;
 }
 
-const Spinner = () => (
-  <span aria-hidden="true" className="block w-4 h-4 rounded-full border-2 border-current border-t-transparent animate-spin" />
-);
 // Your latency comes in a store (valueStore.ts), measured every few seconds:
 // only the open panel shows it, so only this line re-renders for it, not the
 // party page around it
@@ -260,12 +257,7 @@ const MicPanel = ({
     return () => ro.disconnect();
   }, [tourOpen, open, moreOpen]);
 
-  useEffect(() => {
-    if (!open) return;
-    const handler = (e: PointerEvent) => { if (ref.current && !(e.target instanceof Node && ref.current.contains(e.target))) { setOpen(false); markPopoverClosed(); } };
-    document.addEventListener('pointerdown', handler);
-    return () => document.removeEventListener('pointerdown', handler);
-  }, [open]);
+  useCloseOnPressOutside(open, setOpen, ref);
 
   useEffect(() => {
     if (!open || !navigator.mediaDevices?.enumerateDevices) return;
@@ -293,10 +285,11 @@ const MicPanel = ({
   // Every microphone once: what this page's microphones use is not offered to the others
   const slots = multiMic?.slots ?? [];
   const mainChoice = freeDevices(devices, slots.map(s => s.deviceId), deviceId);
-  const nextDevice = (list: readonly MediaDeviceInfo[] = devices) => {
+  const nextDevice = (list: readonly MediaDeviceInfo[]) => {
     const { free, defaultFree } = freeDevices(list, [deviceId, ...slots.map(s => s.deviceId)]);
     return free[0]?.deviceId ?? (defaultFree ? null : undefined);
   };
+  const nextFree = nextDevice(devices);
   const addMic = (device: string | null) => multiMic?.onSlotsChange([...multiMic.slots, newExtraMic(multiMic.slots, {
     label: n => t('mic.extraName', { n }), taken: multiMic.taken, palette: PLAYER_COLOR_PALETTE, usedColors: [ownColor], device,
   })]);
@@ -339,7 +332,7 @@ const MicPanel = ({
               : ''
         }`}
       >
-        {starting ? <Spinner /> : micActive ? <MicIcon size={18} strokeWidth={1.8} /> : <MicOffIcon size={18} strokeWidth={1.8} />}
+        {starting ? <Spinner className="w-4 h-4" /> : micActive ? <MicIcon size={18} strokeWidth={1.8} /> : <MicOffIcon size={18} strokeWidth={1.8} />}
         {micError && !starting && <span aria-hidden="true" className="absolute top-1 right-1 w-2 h-2 rounded-full bg-red-500 ring-2 ring-[#1e183e]" />}
       </button>
 
@@ -367,7 +360,7 @@ const MicPanel = ({
             }`}
           >
             {starting
-              ? <><Spinner />{phaseText}</>
+              ? <><Spinner className="w-4 h-4" />{phaseText}</>
               : micActive
                 ? <><span className="w-2 h-2 rounded-full bg-current animate-pulse" />{t('party.leaveSinging')}</>
                 : <><MicIcon size={17} />{t('party.joinSinging')}</>}
@@ -472,15 +465,15 @@ const MicPanel = ({
                     />
                     );
                   })}
-                  {nextDevice() !== undefined ? (
-                    <button type="button" data-add-mic="" onClick={() => addMic(nextDevice() ?? null)} className="btn btn-ghost btn-sm w-full">
+                  {nextFree !== undefined ? (
+                    <button type="button" data-add-mic="" onClick={() => addMic(nextFree)} className="btn btn-ghost btn-sm w-full">
                       <MicIcon size={15} />{t('mic.add')}
                     </button>
                   ) : listed ? (
                     <p className="text-xs text-white/45">{t('mic.noFreeDevice')}</p>
                   ) : !!navigator.mediaDevices?.getUserMedia && (
                     <button type="button" data-add-mic="ask" onClick={askThenAdd} disabled={asking} aria-busy={asking} className="btn btn-ghost btn-sm w-full">
-                      {asking ? <Spinner /> : <MicIcon size={15} />}{t('mic.add')}
+                      {asking ? <Spinner className="w-4 h-4" /> : <MicIcon size={15} />}{t('mic.add')}
                     </button>
                   )}
                   {addError && !listed && <p role="alert" className="text-xs text-red-400">{addError}</p>}

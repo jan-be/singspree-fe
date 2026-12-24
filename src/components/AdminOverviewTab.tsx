@@ -12,7 +12,7 @@ import { formatDuration } from '../logic/duration';
 import { formatTime } from '../logic/songRegions';
 import { deviceLabel } from '../logic/deviceLabel';
 import { DIFFICULTIES } from '../logic/difficulty';
-import { appendPlays, refreshPlays, type LoadedPlays } from '../logic/adminPlays';
+import { appendPage, refreshPlays, type LoadedRows } from '../logic/adminPlays';
 import { getAdminPlays, adminCloseParty } from '../logic/authApi';
 import type { AdminOverview, AdminParty, AdminPlay, AdminPlayFilter } from '../logic/authApi';
 
@@ -32,7 +32,7 @@ interface PlayScope {
 }
 
 /** The list as read, and the filter it was read with */
-type Plays = LoadedPlays<AdminPlay> & { filter: AdminPlayFilter };
+type Plays = LoadedRows<AdminPlay> & { filter: AdminPlayFilter };
 
 /** One running party: code, host, what is playing, who is in. */
 const PartyCard = ({ party, busy, onClose }: { party: AdminParty; busy: boolean; onClose: (party: AdminParty) => void }) => {
@@ -275,7 +275,7 @@ const AdminOverviewTab = ({ overview, reload, actions }: { overview: AdminOvervi
   // (the "more" button is under a loaded list: it passes it)
   const morePlays = (loaded: Plays) => run(async () => {
     const p = await getAdminPlays(loaded.rows.length, PAGE, loaded.filter);
-    setPlays(s => (s?.filter === loaded.filter ? { filter: s.filter, ...appendPlays(s, { rows: p.data, hasMore: p.hasMore }) } : s));
+    setPlays(s => (s?.filter === loaded.filter ? { filter: s.filter, ...appendPage(s, p) } : s));
   });
 
   // The row a button sat on may be far down a list about to shrink: back to the list's top
@@ -297,7 +297,6 @@ const AdminOverviewTab = ({ overview, reload, actions }: { overview: AdminOvervi
     });
   };
 
-  const loading = <Loading>{t('sections.loading')}</Loading>;
   const now = useMemo(() => partyNumbers(overview?.parties ?? []), [overview?.parties]);
   /** A small word after a tile's number */
   const aside = (text: string) => <span className="ml-1.5 text-sm font-normal text-white/45">{text}</span>;
@@ -311,7 +310,7 @@ const AdminOverviewTab = ({ overview, reload, actions }: { overview: AdminOvervi
         </Notice>
       )}
       {!overview
-        ? loading
+        ? <Loading />
         : (
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 sm:gap-3">
             <StatTile label={t('admin.stats.partiesRunning')} value={overview.partiesRunning} accent="text-neon-cyan" />
@@ -376,7 +375,7 @@ const AdminOverviewTab = ({ overview, reload, actions }: { overview: AdminOvervi
           </Notice>
         ))}
         {!overview
-          ? loading
+          ? <Loading />
           : overview.parties.length === 0
             ? <p className="text-sm text-white/45">{t('admin.parties.none')}</p>
             : <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">{overview.parties.map(p => <PartyCard key={p.partyId} party={p} busy={busy} onClose={closeParty} />)}</div>}
@@ -403,7 +402,7 @@ const AdminOverviewTab = ({ overview, reload, actions }: { overview: AdminOvervi
           </div>
         )}
         {!shown
-          ? loading
+          ? <Loading />
           : shown.rows.length === 0
             ? <p className="text-sm text-white/45">{t(scored || scope.party || scope.singer || scope.song ? 'admin.plays.noneHere' : 'admin.plays.none')}</p>
             : (

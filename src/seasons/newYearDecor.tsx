@@ -1,11 +1,12 @@
 import type { ReactNode } from "react";
+import { Glint } from "./fireworks";
 
 // ── Decorations ────────────────────────────────────────────────────────
 // Hung on the entry page's hero wall, behind the sign: fireworks bursting in
 // the sky, a clock at five to midnight, streamers from the top corners,
 // confetti, two glasses of champagne clinking and a bottle popping its cork.
 // Static SVG like the wall itself (no blur, no filters); only the little
-// sparkles twinkle, in newYear.css.
+// sparkles twinkle, in seasons.css.
 
 const GOLD = "#ffc94a";
 const CHAMPAGNE = "#ffe6a6";
@@ -60,13 +61,6 @@ const Burst = ({ tone, small, className }: { tone: keyof typeof TONES; small?: b
     </svg>
   );
 };
-
-/** A four-pointed glint; newYear.css makes it twinkle, each at its own `delay` */
-const Sparkle = ({ className, delay = 0, color = SILVER }: { className: string; delay?: number; color?: string }) => (
-  <svg viewBox="-12 -12 24 24" className={`absolute season-new-year-twinkle ${className}`} style={{ animationDelay: `${delay}s` }} aria-hidden="true" focusable="false">
-    <path d="M0 -12Q1.3 -1.3 12 0Q1.3 1.3 0 12Q-1.3 1.3 -12 0Q-1.3 -1.3 0 -12Z" fill={color} />
-  </svg>
-);
 
 /** Five to midnight */
 const CLOCK_TICKS = Array.from({ length: 12 }, (_, i) => {
@@ -227,12 +221,12 @@ const NewYearDecor = () => (
     <Burst tone="silver" className="right-[84px] top-[26px] w-[44px] sm:right-auto sm:left-[calc(50%+120px)] sm:top-[-18px] sm:w-[96px] lg:left-[calc(50%+110px)] lg:top-[-28px] lg:w-[140px]" />
     <Burst tone="gold" small className="hidden xl:block left-[calc(50%+450px)] top-[150px] w-[110px]" />
     <Clock className="right-1 top-0 w-[74px] sm:w-[104px] lg:right-auto lg:left-[calc(50%+300px)] lg:top-[4px] lg:w-[150px]" />
-    <Sparkle className="left-[16%] top-[98px] w-[12px] sm:left-[calc(50%-360px)] sm:top-[150px] sm:w-[16px]" delay={0} />
-    <Sparkle className="right-[22%] top-[70px] w-[10px] sm:right-auto sm:left-[calc(50%+250px)] sm:top-[120px] sm:w-[14px]" delay={1.3} color={CHAMPAGNE} />
-    <Sparkle className="hidden sm:block left-[calc(50%+20px)] top-[50px] w-[12px] xl:left-[calc(50%-80px)] xl:top-[40px]" delay={2.1} />
-    <Sparkle className="hidden md:block left-[calc(50%+330px)] top-[250px] w-[18px]" delay={0.7} color={CHAMPAGNE} />
-    <Sparkle className="hidden lg:block left-[calc(50%-440px)] top-[280px] w-[14px]" delay={1.8} />
-    <Sparkle className="hidden xl:block left-[calc(50%+520px)] top-[60px] w-[16px]" delay={2.6} color={CHAMPAGNE} />
+    <Glint className="left-[16%] top-[98px] w-[12px] sm:left-[calc(50%-360px)] sm:top-[150px] sm:w-[16px]" delay={0} color={SILVER} />
+    <Glint className="right-[22%] top-[70px] w-[10px] sm:right-auto sm:left-[calc(50%+250px)] sm:top-[120px] sm:w-[14px]" delay={1.3} color={CHAMPAGNE} />
+    <Glint className="hidden sm:block left-[calc(50%+20px)] top-[50px] w-[12px] xl:left-[calc(50%-80px)] xl:top-[40px]" delay={2.1} color={SILVER} />
+    <Glint className="hidden md:block left-[calc(50%+330px)] top-[250px] w-[18px]" delay={0.7} color={CHAMPAGNE} />
+    <Glint className="hidden lg:block left-[calc(50%-440px)] top-[280px] w-[14px]" delay={1.8} color={SILVER} />
+    <Glint className="hidden xl:block left-[calc(50%+520px)] top-[60px] w-[16px]" delay={2.6} color={CHAMPAGNE} />
     <Glasses className="left-2 bottom-2 w-[56px] sm:w-[74px] md:left-[calc(50%-330px)] md:bottom-3 lg:left-[calc(50%-430px)] lg:w-[108px]" />
     <Bottle className="right-2 bottom-2 w-[50px] sm:w-[66px] md:right-auto md:left-[calc(50%+250px)] md:bottom-3 lg:left-[calc(50%+320px)] lg:w-[100px]" />
   </>

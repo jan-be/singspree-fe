@@ -15,50 +15,27 @@
 import { createMicCapture } from './micChunker';
 import type { CaptureOutput, MicCapture, PitchWorkletOptions, PitchWorkletRequest } from './micChunker';
 
-const TARGET_RATE = 16000;
-const SAMPLE_SIZE = 960; // 60ms at 16kHz — optimal for swift-f0
-const HOP_SIZE = SAMPLE_SIZE >> 1; // 480 samples = 30 ms, ~33 chunks/sec (pitchModel.HOP_SAMPLES)
-const IDLE_LEVELS_PER_SEC = 10;
-
 class PitchFinderWorklet extends AudioWorkletProcessor {
-  declare nativeRate: number;
-  declare targetRate: number;
-  declare capture: MicCapture;
+  capture: MicCapture;
 
-  constructor(options: AudioWorkletProcessorOptions<PitchWorkletOptions>) {
+  constructor({ processorOptions }: AudioWorkletProcessorOptions<PitchWorkletOptions>) {
     super();
-    const opts: PitchWorkletOptions = options.processorOptions || {};
-    this.nativeRate = opts.nativeSampleRate || sampleRate; // sampleRate is a global in worklet scope
-    this.targetRate = opts.targetSampleRate || TARGET_RATE;
-
-    // Chunks while active; idle (song paused) only an input level, accumulated over ~100ms
     this.capture = createMicCapture({
-      nativeRate: this.nativeRate,
-      targetRate: this.targetRate,
-      windowSamples: SAMPLE_SIZE,
-      hopSamples: HOP_SIZE,
-      displaySamples: opts.displaySamples,
-      displayHopSamples: opts.displayHopSamples,
-      levelsPerSec: IDLE_LEVELS_PER_SEC,
+      nativeRate: sampleRate, // a global in worklet scope
+      ...processorOptions,
       onChunk: chunk => this.port.postMessage(chunk satisfies CaptureOutput, [chunk.audio.buffer]),
       onDisplay: chunk => this.port.postMessage(Object.assign(chunk, { display: 1 as const }) satisfies CaptureOutput, [chunk.audio.buffer]),
       onLevel: volume => this.port.postMessage({ volume } satisfies CaptureOutput),
     });
 
     this.port.onmessage = ({ data }: MessageEvent<PitchWorkletRequest | null>) => {
-      if (data && data.type === 'active') this.setActive(!!data.active);
+      if (data?.type === 'active') this.capture.setActive(data.active);
     };
   }
 
-  setActive(active: boolean) {
-    // Back from a pause from a clean window: nothing from before leaks into the first chunk
-    this.capture.setActive(active);
-  }
-
   process(inputs: Float32Array[][]) {
-    if (!inputs[0] || !inputs[0][0]) return true;
-    const input = inputs[0][0]; // 128 native-rate samples per render quantum
-    this.capture.push(input, input.length);
+    const input = inputs[0]?.[0]; // 128 native-rate samples per render quantum
+    if (input) this.capture.push(input);
     return true;
   }
 }

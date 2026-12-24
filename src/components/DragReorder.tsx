@@ -42,7 +42,7 @@ export function useDragReorder(count: number, onReorder?: (fromIndex: number, to
   const dragIndexRef = useRef<number | null>(null);
   const [dragOver, setDragOver] = useState<{ index: number; after: boolean } | null>(null);
   const [zoneOver, setZoneOver] = useState(false);
-  const takes = () => !!onInsert && dragIndexRef.current === null && draggedSong() !== null;
+  const takes = () => !!onInsert && draggedSong() !== null;
   const zoneProps = (slot: number) => (onInsert ? {
     onDragOver: (e: React.DragEvent<HTMLElement>) => {
       if (!takes()) return;
@@ -86,6 +86,8 @@ export function useDragReorder(count: number, onReorder?: (fromIndex: number, to
   const itemProps = (index: number, enabled = true) => (enabled ? {
     draggable: true,
     onDragStart: (e: React.DragEvent<HTMLElement>) => {
+      // (a drag whose row left the page meanwhile never said it ended: the one that began last counts)
+      endSongDrag();
       dragIndexRef.current = index;
       e.dataTransfer.effectAllowed = 'move';
       e.currentTarget.style.opacity = '0.5';

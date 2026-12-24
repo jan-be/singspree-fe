@@ -18,7 +18,7 @@ export default function DebugOverlay({ snapshot }: DebugOverlayProps) {
   const [state, setState] = useState('');
   const [entries, setEntries] = useState(getDebugEntries);
   const [hidden, setHidden] = useState(false);
-  const [copied, setCopied] = useState<null | 'ok' | 'manual'>(null); // null | 'ok' | 'manual'
+  const [copied, setCopied] = useState<null | 'ok' | 'manual'>(null);
 
   useEffect(() => {
     const tick = () => { try { setState(snapshot?.() ?? ''); } catch (e) { setState(`snapshot failed: ${thrownField(e, 'message')}`); } };
@@ -26,7 +26,6 @@ export default function DebugOverlay({ snapshot }: DebugOverlayProps) {
     const id = setInterval(tick, 500);
     return () => clearInterval(id);
   }, [snapshot]);
-  // the unsubscribe returns Set.delete's boolean, which React ignores
   useEffect(() => subscribeDebug(() => setEntries(getDebugEntries())), []);
 
   const text = `${state}\n\n${formatDebugEntries(entries)}`;

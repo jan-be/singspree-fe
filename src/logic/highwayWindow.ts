@@ -136,12 +136,8 @@ export function shownLineIndex(lines: readonly (readonly WindowNote[] | undefine
 }
 
 /**
- * The window of the highway for the parts on screen: `parts` = [{ line,
- * prevEnd }] (a duet's two parts, else one), `prevEnd` from previousLineEnd.
- * `minLength`: the shortest window in ticks (from the song's median line).
- * Returns { startTick, endTick, firstTick, leadTicks, prevEnd } (firstTick:
- * the first note; leadTicks: the run-up it got; prevEnd: where the singing
- * before it ended, of either part).
+ * The window of the highway for the parts on screen (a duet's two parts, else
+ * one). `minLength`: the shortest window in ticks (from the song's median line).
  */
 export function highwayWindow(parts: readonly WindowPart[], { minLength }: { minLength?: number | null }): HighwayWindow {
   let firstTick = Infinity, lastTick = -Infinity, prevEnd = -Infinity;

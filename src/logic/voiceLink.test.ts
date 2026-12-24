@@ -180,6 +180,11 @@ describe('createVoiceLink', () => {
     expect(track.clones.every(c => c.stopped)).toBe(true);
     await vi.advanceTimersByTimeAsync(60_000);
     expect(peers).toHaveLength(1);
+    // React's dev mode closes a page's link once as it mounts, and goes on with it
+    link.setTrack(fakeTrack());
+    link.setWanted(true);
+    await flush();
+    expect(peers).toHaveLength(2);
   });
 
   test('each try is reported: no answer, or answered and no way through after ICE had its time; with the candidate kinds', async () => {

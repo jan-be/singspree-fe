@@ -125,7 +125,6 @@ const MAX_BEATS = 200_000;
 
 function parseNoteLines(noteLines: string[]): LyricTrack {
   let lyrics: LyricElement[] = [];
-  let minTone = 1e100;
 
   for (let line of noteLines) {
     let firstChar = line.charAt(0);
@@ -141,8 +140,6 @@ function parseNoteLines(noteLines: string[]): LyricTrack {
       let length = parseInt(line.substring(secondB, thirdB));
       let tone = parseInt(line.substring(thirdB, fourthB));
       let syllable = line.substring(fourthB + 1);
-
-      minTone = Math.min(minTone, tone);
 
       lyrics.push({
         isBreak: false,
@@ -178,7 +175,7 @@ function parseNoteLines(noteLines: string[]): LyricTrack {
 
   let lyricRefs: LyricRef[] = [];
 
-  // The array below has a slot per beat: no song comes near this (the server's limit, scoring.ts), a
+  // The array below has a slot per beat: no song comes near this (the server's own limit is lower, scoring.ts), a
   // number gone wrong in a chart would stop the page for minutes
   for (const el of lyrics) if (el.start + el.length > MAX_BEATS || el.start < -MAX_BEATS) throw new Error('Not a chart: beats out of range');
 
@@ -281,33 +278,6 @@ export const getTickData = <L extends TimedLyrics>(lyricData: L, secSinceStart: 
 export const getP2TickData = (lyricData: LyricData, secSinceStart: number): TickData | null => {
   if (!lyricData.p2) return null;
 
-  const p2 = lyricData.p2;
-  let lyricRef: LyricRef | undefined = undefined;
-  let currentLine: LyricLine = [];
-  let nextLine: LyricLine | undefined = [];
-
-  const rawTickFloat = secSinceStartToTickFloat(lyricData, secSinceStart);
-  let tickFloat = Math.max(0, rawTickFloat);
-  let tick = Math.floor(tickFloat);
-
-  if (p2.lyricRefs && p2.lyricRefs.length > 0) {
-    const clampedTick = Math.min(tick, p2.lyricRefs.length - 1);
-    lyricRef = p2.lyricRefs[clampedTick];
-  }
-  if (lyricRef) {
-    currentLine = p2.lyricLines[lyricRef.lineIndex];
-    nextLine = p2.lyricLines[lyricRef.lineIndex + 1];
-  }
-
-  // Build a virtual lyricData for P2 that shares bpm/gap but has its own lines/refs
-  const p2LyricData: TimedLyrics = {
-    lyricLines: p2.lyricLines,
-    lyricRefs: p2.lyricRefs,
-    bpm: lyricData.bpm,
-    gap: lyricData.gap,
-    defaultGap: lyricData.defaultGap,
-    octaves: lyricData.octaves,
-  };
-
-  return { currentLine, nextLine, lyricRef, tickFloat, rawTickFloat, tick, lyricData: p2LyricData, videoTime: secSinceStart };
+  const { p2, bpm, gap, defaultGap, octaves } = lyricData;
+  return getTickData({ ...p2, bpm, gap, defaultGap, octaves }, secSinceStart);
 };

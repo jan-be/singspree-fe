@@ -38,7 +38,7 @@
 // while an element keeps it (preservesPitch), so decoded stems sit out a song
 // played at another speed and YouTube carries its sound (PartyPage).
 
-import type { MixNode, StemFade, StemGains, StemName, StemUrls } from './stemPlayer';
+import { fadeTo, type MixNode, type StemFade, type StemGains, type StemName, type StemUrls } from './stemPlayer';
 
 /** What a start or a seek aims ahead by, in s (see above). */
 export interface StemLeads {
@@ -99,7 +99,6 @@ export interface StreamingLoadOptions {
   onLost?: (why: string) => void;
 }
 
-const FADE = 0.02;            // s: fades in and out, so no jump is a click
 const CHECK_MS = 100;         // how often a hidden start or seek is measured against the clock
 const REVEAL_WITHIN = 0.04;   // s off the clock at most, to fade in
 const MAX_HIDDEN_MS = 2000;   // fade in by then anyway: the page's sync takes over
@@ -140,77 +139,44 @@ function setElementRate(el: StemElement, rate: number) {
 }
 
 export class StreamingStemPlayer {
-  declare ctx: StreamingStemContext;
-  declare gains: StemGains;
-  declare createElement: () => StemElement;
-  declare clock: () => number | null;
-  declare els: Record<StemName, StemElement> | null;
-  declare fades: Record<StemName, StreamFade> | null;
-  declare sources: { disconnect(): void }[];
-  declare ready: boolean;
-  declare position: number;
-  declare ended: boolean;
-  declare disposed: boolean;
-  declare urls: StemUrls | null;
-  declare mode: 'stream';
-  declare leads: StemLeads;
-  declare hidden: boolean;
-  declare hiddenSince: number;
-  declare jumpKind: keyof StemLeads;
-  declare measured: boolean;
-  declare settling: boolean;
-  declare vocalsSettling: boolean;
-  declare timer: number | null;
-  declare log: (line: string) => void;
-  declare settleToken: number;
-  declare vocalsToken: number;
-  declare visible: () => boolean;
-  declare onLost: (why: string) => void;
-  declare lostWhy: string | null;
-  declare quiet: Record<StemName, number>;
-  declare dryMs: number;
-  declare watchTimer: number | null;
-  declare rate: number;
+  ctx: StreamingStemContext;
+  gains: StemGains;             // the mix, owned by the page
+  createElement: () => StemElement;
+  clock: () => number | null;
+  visible: () => boolean;
+  els: Record<StemName, StemElement> | null = null;  // once load() ran
+  fades: Record<StemName, StreamFade> | null = null;
+  sources: { disconnect(): void }[] = [];
+  ready = false;
+  position = 0;                 // where it starts when play() gets no time
+  ended = false;
+  disposed = false;
+  urls: StemUrls | null = null;
+  readonly mode = 'stream';
+  rate = 1;                     // the song's speed (setRate)
+  log: (line: string) => void = () => {};
+  onLost: (why: string) => void = () => {};
+  lostWhy: string | null = null; // why the stems were lost after load (see above), once they were
+  quiet: Record<StemName, number> = { karaoke: 0, vocals: 0 }; // ms each loading stem has had no data while the page was shown
+  dryMs = 0;                    // ms the playing stems have been out of data
+  watchTimer: number | null = null;
+  leads = learned;              // s: how far ahead a start / a seek aims (see above)
+  hidden = false;               // faded out after a start or seek until measured on the clock
+  hiddenSince = 0;
+  jumpKind: keyof StemLeads = 'start'; // what the last jump was, for the lead it teaches
+  measured = true;              // the last jump's outcome went into its lead already
+  settling = false;             // the last jump not heard yet
+  settleToken = 0;              // counts settle()s: an older one's events no longer count
+  vocalsSettling = false;       // realign() moved the vocals and they are not heard yet
+  vocalsToken = 0;              // as settleToken, for realign()'s moves
+  timer: number | null = null;
 
-  /**
-   * @param {AudioContext} ctx
-   * @param {{ karaoke: GainNode, vocals: GainNode }} gains  the mix, owned by the page
-   * @param {{ createElement?: () => HTMLAudioElement, clock?: () => number | null, visible?: () => boolean }} options
-   *   clock: the song time the stems belong at right now (null: none to follow)
-   *   visible: whether the page is shown
-   */
   constructor(ctx: StreamingStemContext, gains: StemGains, { createElement = () => new Audio(), clock = () => null, visible = shown }: StreamingStemOptions = {}) {
     this.ctx = ctx;
     this.gains = gains;
     this.createElement = createElement;
     this.clock = clock;
     this.visible = visible;
-    this.onLost = () => {};
-    this.lostWhy = null;     // why the stems were lost after load (see above), once they were
-    this.quiet = { karaoke: 0, vocals: 0 }; // ms each loading stem has had no data while the page was shown
-    this.dryMs = 0;          // ms the playing stems have been out of data
-    this.watchTimer = null;
-    this.els = null;         // { karaoke, vocals }: the <audio> elements, once load() ran
-    this.fades = null;       // { karaoke, vocals }: a GainNode each, for the fades
-    this.sources = [];
-    this.ready = false;
-    this.position = 0;       // where it starts when play() gets no time
-    this.ended = false;
-    this.disposed = false;
-    this.urls = null;
-    this.mode = 'stream';
-    this.leads = learned;    // s: how far ahead a start / a seek aims (see above)
-    this.hidden = false;     // faded out after a start or seek until measured on the clock
-    this.hiddenSince = 0;
-    this.jumpKind = 'start'; // what the last jump was, for the lead it teaches
-    this.measured = true;    // the last jump's outcome went into its lead already
-    this.settling = false;   // the last jump not heard yet
-    this.vocalsSettling = false; // realign() moved the vocals and they are not heard yet
-    this.timer = null;
-    this.log = () => {};
-    this.settleToken = 0;    // counts settle()s: an older one's events no longer count
-    this.vocalsToken = 0;    // the same for realign()'s moves
-    this.rate = 1;           // the song's speed (setRate)
   }
 
   /**
@@ -397,15 +363,14 @@ export class StreamingStemPlayer {
     this.startChecks();
   }
 
-  hide() {
-    const at = this.ctx.currentTime;
+  /** Both stems faded to `to` */
+  fade(to: number) {
     const { fades } = this.pair();
-    for (const name of NAMES) {
-      const g = fades[name].gain;
-      g.cancelScheduledValues(at);
-      g.setValueAtTime(g.value, at);
-      g.linearRampToValueAtTime(0, at + FADE);
-    }
+    for (const name of NAMES) fadeTo(fades[name], to, this.ctx.currentTime);
+  }
+
+  hide() {
+    this.fade(0);
     if (!this.hidden) this.hiddenSince = performance.now();
     this.hidden = true;
   }
@@ -414,14 +379,7 @@ export class StreamingStemPlayer {
     if (!this.hidden) return;
     this.hidden = false;
     this.stopChecks();
-    const at = this.ctx.currentTime;
-    const { fades } = this.pair();
-    for (const name of NAMES) {
-      const g = fades[name].gain;
-      g.cancelScheduledValues(at);
-      g.setValueAtTime(g.value, at);
-      g.linearRampToValueAtTime(1, at + FADE);
-    }
+    this.fade(1);
   }
 
   /** Counts as not heard until the instrumental plays on ('playing' after a start, 'seeked' after a seek). */
@@ -476,20 +434,12 @@ export class StreamingStemPlayer {
     // aimed ahead by a seek's lag, faded out until it is heard, judged again only after
     this.vocalsSettling = true;
     const token = ++this.vocalsToken;
-    const at = this.ctx.currentTime;
-    const g = fades.vocals.gain;
-    g.cancelScheduledValues(at);
-    g.setValueAtTime(g.value, at);
-    g.linearRampToValueAtTime(0, at + FADE);
+    fadeTo(fades.vocals, 0, this.ctx.currentTime);
     vocals.currentTime = karaoke.currentTime + this.leads.seek;
     const back = () => {
       if (this.vocalsToken !== token || this.disposed) return;
       this.vocalsSettling = false;
-      if (this.hidden) return; // the pair is hidden anyway: reveal() brings both back
-      const now = this.ctx.currentTime;
-      g.cancelScheduledValues(now);
-      g.setValueAtTime(g.value, now);
-      g.linearRampToValueAtTime(1, now + FADE);
+      if (!this.hidden) fadeTo(fades.vocals, 1, this.ctx.currentTime); // (else reveal() brings both back)
     };
     vocals.addEventListener('seeked', () => setTimeout(back, 150), { once: true });
     setTimeout(back, SETTLE_MAX_MS);

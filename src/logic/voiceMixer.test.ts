@@ -87,6 +87,15 @@ describe('createVoiceMixer: connections', () => {
     expect(sent.filter(s => s.signal.bye)).toEqual([]); // their side ended it: nothing to tell
   });
 
+  test('without WebRTC here an offer gets a bye, and nobody stays listed as connecting', () => {
+    const sent: VoiceSignal[] = [];
+    const mixer = createVoiceMixer({ send: (_, signal) => { sent.push(signal); return true; }, iceServers: () => [], peer: () => { throw new Error('no RTCPeerConnection'); } });
+    mixer.setEnabled(true);
+    mixer.handleSignal('Ann', OFFER);
+    expect(sent).toEqual([{ link: 'l1', bye: true }]);
+    expect(mixer.singers()).toEqual([]);
+  });
+
   test("a singer's level is theirs again after a reconnect", async () => {
     const { mixer } = setup();
     mixer.setEnabled(true);
@@ -98,6 +107,23 @@ describe('createVoiceMixer: connections', () => {
     mixer.handleSignal('Bob', { link: 'b1', description: { type: 'offer', sdp: 'o' } });
     await flush();
     expect(mixer.singers().map(s => [s.name, s.level])).toEqual([['Ann', 0.3], ['Bob', 1]]);
+  });
+
+  test('a singer renamed mid-song keeps their connection and level, under the new name', async () => {
+    const { mixer, peers, sent } = setup();
+    mixer.setEnabled(true);
+    mixer.handleSignal('Ann', OFFER);
+    await flush();
+    mixer.setSingerLevel('Ann', 0.3);
+    mixer.rename('Ann', 'Anna');
+    expect(mixer.singers().map(s => [s.name, s.level])).toEqual([['Anna', 0.3]]);
+    mixer.handleSignal('Anna', { link: 'l1', candidate: { candidate: 'c1' } });
+    expect(peers[0].candidates).toEqual([{ candidate: 'c1' }]);
+    peers[0].onicecandidate?.({ candidate: null });
+    expect(sent.at(-1)).toEqual({ to: 'Anna', signal: { link: 'l1', candidate: null } });
+    mixer.drop('Anna');
+    expect(peers[0].closed).toBe(true);
+    expect(mixer.singers()).toEqual([]);
   });
 
   test('someone leaving, a failed connection and voices off each end it; the host page says bye where the singer does not know yet', async () => {

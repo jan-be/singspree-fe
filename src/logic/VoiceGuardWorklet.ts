@@ -186,15 +186,16 @@ class VoiceGuardWorklet extends AudioWorkletProcessor {
     }
     if (this.filled < REF_LEN || this.sincePost < STEP_S * RATE) return;
     this.sincePost = 0;
-    const rr = new Float32Array(REF_LEN), xx = new Float32Array(WINDOW);
-    // oldest first: the ring from `at` on
-    rr.set(this.ringR.subarray(this.at));
-    rr.set(this.ringR.subarray(0, this.at), REF_LEN - this.at);
-    const xs = new Float32Array(REF_LEN);
-    xs.set(this.ringX.subarray(this.at));
-    xs.set(this.ringX.subarray(0, this.at), REF_LEN - this.at);
-    xx.set(xs.subarray(REF_LEN - WINDOW));
+    const xx = this.unroll(this.ringX).slice(REF_LEN - WINDOW), rr = this.unroll(this.ringR);
     this.port.postMessage({ type: 'window', x: xx, r: rr } satisfies VoiceGuardMessage, [xx.buffer, rr.buffer]);
+  }
+
+  /** A ring's samples, oldest first: from `at` on */
+  unroll(ring: Float32Array) {
+    const out = new Float32Array(REF_LEN);
+    out.set(ring.subarray(this.at));
+    out.set(ring.subarray(0, this.at), REF_LEN - this.at);
+    return out;
   }
 }
 

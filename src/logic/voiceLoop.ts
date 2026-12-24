@@ -23,7 +23,7 @@
  * Pure functions plus one estimator; VoiceLoopWorker.ts runs them off the
  * main thread.
  */
-import { fft, RATE } from './bleedDelay';
+import { curvePeak, RATE, whitenedCorrelation } from './bleedDelay';
 
 export { RATE };
 export const WINDOW_S = 6;       // s of the singer's stream per correlation
@@ -41,8 +41,6 @@ const EDGE = 0.01;               // s: a peak this close to the search's end doe
 const FADE = 0.6;                // each new window weighs this much more than everything before
 const AGREE_S = 0.015;           // a window's own peak this close to the sum's agrees with it
 const AGREE = [3, 5] as const;   // 3 of the last 5 windows must agree: a real loop is there every time, a chance peak is not
-const SMOOTH = Math.round(RATE / 1000);   // 1 ms box on the summed curve
-const EXCLUDE = Math.round(0.01 * RATE);  // ±10 ms around the peak are not "the rest"
 
 export const WINDOW = WINDOW_S * RATE;                // 48,000 samples of the stream
 export const LMAX = Math.round(LAG_MAX_S * RATE);     // 9,600 lags
@@ -57,22 +55,7 @@ const N = 1 << Math.ceil(Math.log2(REF_LEN));         // 65,536: no wrap-around 
  * samples (the stream d / RATE seconds behind the music).
  */
 export function loopCurve(x: Float32Array, r: Float32Array): Float64Array {
-  const re = new Float64Array(N), im = new Float64Array(N);
-  re.set(x.subarray(0, Math.min(x.length, WINDOW)));
-  im.set(r.subarray(0, Math.min(r.length, N)));
-  fft(re, im);                                   // both real signals in one transform
-  const gr = new Float64Array(N), gi = new Float64Array(N);
-  for (let k = 1; k < N / 2; k++) {
-    const m = N - k;
-    const xr = (re[k] + re[m]) / 2, xi = (im[k] - im[m]) / 2;
-    const yr = (im[k] + im[m]) / 2, yi = -(re[k] - re[m]) / 2;
-    const cr = xr * yr + xi * yi, ci = xr * yi - xi * yr;   // conj(X) * Y, whitened
-    const mag = Math.hypot(cr, ci);
-    if (mag < 1e-20) continue;
-    gr[k] = cr / mag; gi[k] = ci / mag;
-    gr[m] = gr[k]; gi[m] = -gi[k];
-  }
-  fft(gr, gi, true);
+  const gr = whitenedCorrelation(x, r, N, 1, N / 2 - 1);
   // gr[k] = sum_t x[t] r[t + k]; x[t] lines up with r[t + LMAX] at no lag, so lag d is k = LMAX - d
   const c = new Float64Array(LMAX + 1);
   for (let d = 0; d <= LMAX; d++) c[d] = gr[LMAX - d];
@@ -81,29 +64,8 @@ export function loopCurve(x: Float32Array, r: Float32Array): Float64Array {
 
 /** Where a summed curve peaks (lag, s) and how far the peak stands out of the rest (robust z) */
 export function loopPeak(acc: Float64Array): { lag: number; z: number } {
-  const n = acc.length;
-  const sm = new Float64Array(n);
-  let run = 0;
-  const half = SMOOTH >> 1;
-  for (let i = 0; i < n + half; i++) {
-    if (i < n) run += acc[i];
-    if (i - SMOOTH >= 0) run -= acc[i - SMOOTH];
-    const c = i - half;
-    if (c >= 0 && c < n) sm[c] = run / SMOOTH;
-  }
-  const lo = Math.round(LAG_MIN_S * RATE);
-  let k = lo;
-  for (let i = lo; i < n; i++) if (sm[i] > sm[k]) k = i;
-  let top = k;
-  for (let i = Math.max(lo, k - SMOOTH); i <= Math.min(n - 1, k + SMOOTH); i++) if (acc[i] > acc[top]) top = i;
-  const rest = new Float64Array(n);
-  let m = 0;
-  for (let i = 0; i < n; i++) if (i < k - EXCLUDE || i > k + EXCLUDE) rest[m++] = sm[i];
-  const sorted = rest.subarray(0, m).sort();
-  const med = sorted[m >> 1];
-  const dev = sorted.map(v => Math.abs(v - med)).sort();
-  const mad = 1.4826 * dev[m >> 1] + 1e-12;
-  return { lag: top / RATE, z: (sm[k] - med) / mad };
+  const { at, z } = curvePeak(acc, Math.round(LAG_MIN_S * RATE));
+  return { lag: at / RATE, z };
 }
 
 /**

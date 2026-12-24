@@ -18,7 +18,7 @@ export function timeAgo(date: string | number | Date | null, { now = Date.now(),
   let unit: Intl.RelativeTimeFormatUnit = 'second';
   for (const [name, next] of UNITS) {
     unit = name;
-    if (Math.abs(value) < next) break;
+    if (Math.round(Math.abs(value)) < next) break;
     value /= next;
   }
   if (unit === 'second' && Math.abs(value) < 45) value = 0;

@@ -1,11 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import { completionText, starFill, starsFor, toNextStar } from './scoreScale';
+import { completionText, starFill, starsFor } from './scoreScale';
 
 describe('scoreScale', () => {
-  it('stars and the points to the next one', () => {
+  it('stars', () => {
     expect([0, 1499, 1500, 2999, 3000, 4500, 7499, 7500, 10000].map(starsFor)).toEqual([0, 0, 1, 1, 2, 3, 4, 5, 5]);
-    expect(toNextStar(5500)).toBe(500);
-    expect(toNextStar(8000)).toBe(0);
   });
 
   it('each star fills between the threshold before it and its own', () => {

@@ -1,11 +1,11 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import Avatar from './Avatar';
 import VoicePlayer from './VoicePlayer';
 import AdminAppSignups from './AdminAppSignups';
 import AdminFeedback from './AdminFeedback';
-import { btn, Section, Badge, Thumb, Hint, Loading, FilterButtons, list, useAgo, useName, type AdminActions } from './AdminParts';
+import { btn, Badge, StatusSection, Thumb, useAgo, useName, useStatusList, type AdminActions } from './AdminParts';
 import { formatTime } from '../logic/songRegions';
 import { deviceLabel } from '../logic/deviceLabel';
 import { apiUrl } from '../GlobalConsts';
@@ -22,11 +22,6 @@ import type { AdminAvatarReport, AdminCommentReport, AdminSongReport, AdminUserR
  * like SingSpree?" (AdminFeedback.tsx).
  */
 
-/** A list of reports as the tab holds it: the rows so far, and the count per status */
-type ReportsState<R, S extends string> = { rows: R[]; hasMore: boolean; counts: Record<S, number>; status: S };
-
-const PAGE = 20;
-
 /** Closing a report AND telling its reporter (their bell, their inbox where they want that), with a line for them or none */
 type ReportTell = { reply: string };
 
@@ -40,7 +35,7 @@ const ReportRow = ({ report: r, busy, onReview }: { report: AdminSongReport; bus
   // A line for the reporter: it goes out with "Fixed and notify", or with Dismiss (which tells them only with a line)
   const [reply, setReply] = useState('');
   // How the reporter hears back: an account's setting; a guest's report has nobody to tell
-  const hears = r.username ? (r.reporterNotify === 'none' ? 'none' : r.reporterNotify === 'site' ? 'site' : 'email') : 'guest';
+  const hears = !r.username ? 'guest' : r.reporterNotify === 'none' || r.reporterNotify === 'site' ? r.reporterNotify : 'email';
   // "Fixed" closes the report and tells nobody; "Fixed and notify" is for what we are sure is fixed
   const canTell = hears === 'email' || hears === 'site';
   const line = reply.trim();
@@ -243,222 +238,66 @@ const UserReportRow = ({ report: r, busy, onReview }: { report: AdminUserReport;
   );
 };
 
-/**
- * `openReports` / `openAvatarReports` / `openCommentReports` / `openUserReports`: the overview's counts of open ones,
- * which the page reads every few seconds; when one differs from the list's,
- * that list is read again, so new reports show up by themselves.
- */
+/** `openReports` / `openAvatarReports` / `openCommentReports` / `openUserReports`: the overview's counts of open ones (useStatusList) */
 const AdminInbox = ({ openReports, openAvatarReports, openCommentReports, openUserReports, waitingTesters, iosSignups, actions }: {
   openReports: number | undefined; openAvatarReports: number | undefined; openCommentReports: number | undefined; openUserReports: number | undefined;
   waitingTesters: number | undefined; iosSignups: number | undefined; actions: AdminActions;
 }) => {
   const { t } = useTranslation();
   const { busy, run, say, fail } = actions;
+  const reports = useStatusList<AdminSongReport, SongReportStatus>(getAdminReports, 'open', openReports, actions);
+  const avatarReports = useStatusList<AdminAvatarReport, AvatarReportStatus>(getAdminAvatarReports, 'open', openAvatarReports, actions);
+  const commentReports = useStatusList<AdminCommentReport, CommentReportStatus>(getAdminCommentReports, 'open', openCommentReports, actions);
+  const userReports = useStatusList<AdminUserReport, UserReportStatus>(getAdminUserReports, 'open', openUserReports, actions);
 
-  // Song reports: the open ones by default
-  const [reportStatus, setReportStatus] = useState<SongReportStatus>('open');
-  const [reports, setReports] = useState<ReportsState<AdminSongReport, SongReportStatus> | null>(null); // { rows, hasMore, counts }
-  const loadReports = useCallback((status: SongReportStatus) => getAdminReports(status, 0, PAGE)
-    .then(p => setReports({ rows: p.data, hasMore: p.hasMore, counts: p.counts, status }))
-    .catch(fail), [fail]);
-  useEffect(() => { setReports(null); loadReports(reportStatus); }, [reportStatus, loadReports]);
-  useEffect(() => {
-    if (openReports == null || !reports || reports.counts?.open === openReports) return;
-    loadReports(reportStatus);
-  }, [openReports]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // Reported profile pictures, the same way
-  const [avatarReportStatus, setAvatarReportStatus] = useState<AvatarReportStatus>('open');
-  const [avatarReports, setAvatarReports] = useState<ReportsState<AdminAvatarReport, AvatarReportStatus> | null>(null); // { rows, hasMore, counts }
-  const loadAvatarReports = useCallback((status: AvatarReportStatus) => getAdminAvatarReports(status, 0, PAGE)
-    .then(p => setAvatarReports({ rows: p.data, hasMore: p.hasMore, counts: p.counts, status }))
-    .catch(fail), [fail]);
-  useEffect(() => { setAvatarReports(null); loadAvatarReports(avatarReportStatus); }, [avatarReportStatus, loadAvatarReports]);
-  useEffect(() => {
-    if (openAvatarReports == null || !avatarReports || avatarReports.counts?.open === openAvatarReports) return;
-    loadAvatarReports(avatarReportStatus);
-  }, [openAvatarReports]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // Reported comments, the same way
-  const [commentReportStatus, setCommentReportStatus] = useState<CommentReportStatus>('open');
-  const [commentReports, setCommentReports] = useState<ReportsState<AdminCommentReport, CommentReportStatus> | null>(null);
-  const loadCommentReports = useCallback((status: CommentReportStatus) => getAdminCommentReports(status, 0, PAGE)
-    .then(p => setCommentReports({ rows: p.data, hasMore: p.hasMore, counts: p.counts, status }))
-    .catch(fail), [fail]);
-  useEffect(() => { setCommentReports(null); loadCommentReports(commentReportStatus); }, [commentReportStatus, loadCommentReports]);
-  useEffect(() => {
-    if (openCommentReports == null || !commentReports || commentReports.counts?.open === openCommentReports) return;
-    loadCommentReports(commentReportStatus);
-  }, [openCommentReports]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // Reported people, the same way
-  const [userReportStatus, setUserReportStatus] = useState<UserReportStatus>('open');
-  const [userReports, setUserReports] = useState<ReportsState<AdminUserReport, UserReportStatus> | null>(null);
-  const loadUserReports = useCallback((status: UserReportStatus) => getAdminUserReports(status, 0, PAGE)
-    .then(p => setUserReports({ rows: p.data, hasMore: p.hasMore, counts: p.counts, status }))
-    .catch(fail), [fail]);
-  useEffect(() => { setUserReports(null); loadUserReports(userReportStatus); }, [userReportStatus, loadUserReports]);
-  useEffect(() => {
-    if (openUserReports == null || !userReports || userReports.counts?.open === openUserReports) return;
-    loadUserReports(userReportStatus);
-  }, [openUserReports]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // (the "more" buttons are under a loaded list: they pass it)
-  const moreReports = (loaded: ReportsState<AdminSongReport, SongReportStatus>) => run(async () => {
-    const p = await getAdminReports(reportStatus, loaded.rows.length, PAGE);
-    setReports(s => s && { ...s, rows: [...s.rows, ...p.data], hasMore: p.hasMore, counts: p.counts });
-  });
-  const reviewReport = (r: AdminSongReport, status: SongReportStatus, tell?: ReportTell) => run(async () => {
-    await adminReviewReport(r.id, status, undefined, tell?.reply || undefined, Boolean(tell));
-    say(t(`admin.reports.marked.${tell && status === 'resolved' ? 'resolvedNotify' : status}`, { title: r.title ?? r.songId }));
-    await loadReports(reportStatus);
+  /** Does it, says so, and reads the list again */
+  const settle = (action: () => Promise<unknown>, said: string, reload: () => Promise<void>) => run(async () => {
+    await action();
+    say(said);
+    await reload();
   });
 
-  const moreAvatarReports = (loaded: ReportsState<AdminAvatarReport, AvatarReportStatus>) => run(async () => {
-    const p = await getAdminAvatarReports(avatarReportStatus, loaded.rows.length, PAGE);
-    setAvatarReports(s => s && { ...s, rows: [...s.rows, ...p.data], hasMore: p.hasMore, counts: p.counts });
-  });
-  const reviewAvatarReport = (r: AdminAvatarReport, status: 'dismissed' | 'open') => run(async () => {
-    await adminReviewAvatarReport(r.id, status);
-    say(t(`admin.avatarReports.marked.${status}`, { username: r.username }));
-    await loadAvatarReports(avatarReportStatus);
-  });
+  const reviewReport = (r: AdminSongReport, status: SongReportStatus, tell?: ReportTell) => settle(
+    () => adminReviewReport(r.id, status, tell?.reply, Boolean(tell)),
+    t(`admin.reports.marked.${tell && status === 'resolved' ? 'resolvedNotify' : status}`, { title: r.title ?? r.songId }), reports.reload);
+
+  const reviewAvatarReport = (r: AdminAvatarReport, status: 'dismissed' | 'open') => settle(
+    () => adminReviewAvatarReport(r.id, status), t(`admin.avatarReports.marked.${status}`, { username: r.username }), avatarReports.reload);
   const removeReportedAvatar = (r: AdminAvatarReport) => {
     if (!window.confirm(t('admin.users.removeAvatarConfirm', { username: r.username }))) return;
-    run(async () => {
-      await adminRemoveAvatar(r.userId);
-      say(t('admin.users.avatarRemoved', { username: r.username }));
-      await loadAvatarReports(avatarReportStatus);
-    });
+    settle(() => adminRemoveAvatar(r.userId), t('admin.users.avatarRemoved', { username: r.username }), avatarReports.reload);
   };
 
-  const moreCommentReports = (loaded: ReportsState<AdminCommentReport, CommentReportStatus>) => run(async () => {
-    const p = await getAdminCommentReports(commentReportStatus, loaded.rows.length, PAGE);
-    setCommentReports(s => s && { ...s, rows: [...s.rows, ...p.data], hasMore: p.hasMore, counts: p.counts });
-  });
-  const reviewCommentReport = (r: AdminCommentReport, status: 'dismissed' | 'open') => run(async () => {
-    await adminReviewCommentReport(r.id, status);
-    say(t(`admin.commentReports.marked.${status}`, { username: r.username }));
-    await loadCommentReports(commentReportStatus);
-  });
+  const reviewCommentReport = (r: AdminCommentReport, status: 'dismissed' | 'open') => settle(
+    () => adminReviewCommentReport(r.id, status), t(`admin.commentReports.marked.${status}`, { username: r.username }), commentReports.reload);
   const removeReportedComment = (r: AdminCommentReport) => {
     if (!window.confirm(t('admin.commentReports.removeConfirm', { username: r.username }))) return;
-    run(async () => {
-      await adminRemoveComment(r.commentId);
-      say(t('admin.commentReports.removed', { username: r.username }));
-      await loadCommentReports(commentReportStatus);
-    });
+    settle(() => adminRemoveComment(r.commentId), t('admin.commentReports.removed', { username: r.username }), commentReports.reload);
   };
 
-  const moreUserReports = (loaded: ReportsState<AdminUserReport, UserReportStatus>) => run(async () => {
-    const p = await getAdminUserReports(userReportStatus, loaded.rows.length, PAGE);
-    setUserReports(s => s && { ...s, rows: [...s.rows, ...p.data], hasMore: p.hasMore, counts: p.counts });
-  });
-  const reviewUserReport = (r: AdminUserReport, status: UserReportStatus) => run(async () => {
-    await adminReviewUserReport(r.id, status);
-    say(t(`admin.userReports.marked.${status}`, { username: r.username }));
-    await loadUserReports(userReportStatus);
-  });
+  const reviewUserReport = (r: AdminUserReport, status: UserReportStatus) => settle(
+    () => adminReviewUserReport(r.id, status), t(`admin.userReports.marked.${status}`, { username: r.username }), userReports.reload);
 
-  const loading = <Loading>{t('sections.loading')}</Loading>;
+  const reportStatus = (s: SongReportStatus) => t(`admin.reports.status.${s}`);
+  const removalStatus = (s: AvatarReportStatus) => t(`admin.avatarReports.status.${s}`);
 
   return (
     <>
-      <Section
-        title={t('admin.reports.title')}
-        aside={(
-          <FilterButtons
-            options={['open', 'resolved', 'dismissed']}
-            value={reportStatus}
-            onChange={setReportStatus}
-            label={s => t(`admin.reports.status.${s}`)}
-            counts={reports?.counts}
-          />
-        )}
-      >
-        <Hint>{t('admin.reports.hint')}</Hint>
-        {!reports
-          ? loading
-          : (
-            <ul className={list}>
-              {reports.rows.length === 0 && <li className="px-4 py-3 text-sm text-white/45">{t('admin.reports.none')}</li>}
-              {reports.rows.map(r => <ReportRow key={r.id} report={r} busy={busy} onReview={reviewReport} />)}
-            </ul>
-          )}
-        {reports?.hasMore && <button type="button" disabled={busy} onClick={() => moreReports(reports)} className={`${btn.quiet} mt-3`}>{t('admin.showMore')}</button>}
-      </Section>
+      <StatusSection texts="admin.reports" label={reportStatus} statuses={['open', 'resolved', 'dismissed']} of={reports} busy={busy}>
+        {r => <ReportRow key={r.id} report={r} busy={busy} onReview={reviewReport} />}
+      </StatusSection>
 
-      <Section
-        title={t('admin.avatarReports.title')}
-        aside={(
-          <FilterButtons
-            options={['open', 'removed', 'dismissed']}
-            value={avatarReportStatus}
-            onChange={setAvatarReportStatus}
-            label={s => t(`admin.avatarReports.status.${s}`)}
-            counts={avatarReports?.counts}
-          />
-        )}
-      >
-        <Hint>{t('admin.avatarReports.hint')}</Hint>
-        {!avatarReports
-          ? loading
-          : (
-            <ul className={list}>
-              {avatarReports.rows.length === 0 && <li className="px-4 py-3 text-sm text-white/45">{t('admin.reports.none')}</li>}
-              {avatarReports.rows.map(r => <AvatarReportRow key={r.id} report={r} busy={busy} onRemove={removeReportedAvatar} onReview={reviewAvatarReport} />)}
-            </ul>
-          )}
-        {avatarReports?.hasMore && <button type="button" disabled={busy} onClick={() => moreAvatarReports(avatarReports)} className={`${btn.quiet} mt-3`}>{t('admin.showMore')}</button>}
-      </Section>
+      <StatusSection texts="admin.avatarReports" label={removalStatus} statuses={['open', 'removed', 'dismissed']} of={avatarReports} busy={busy}>
+        {r => <AvatarReportRow key={r.id} report={r} busy={busy} onRemove={removeReportedAvatar} onReview={reviewAvatarReport} />}
+      </StatusSection>
 
-      <Section
-        title={t('admin.commentReports.title')}
-        aside={(
-          <FilterButtons
-            options={['open', 'removed', 'dismissed']}
-            value={commentReportStatus}
-            onChange={setCommentReportStatus}
-            label={s => t(`admin.avatarReports.status.${s}`)}
-            counts={commentReports?.counts}
-          />
-        )}
-      >
-        <Hint>{t('admin.commentReports.hint')}</Hint>
-        {!commentReports
-          ? loading
-          : (
-            <ul className={list}>
-              {commentReports.rows.length === 0 && <li className="px-4 py-3 text-sm text-white/45">{t('admin.reports.none')}</li>}
-              {commentReports.rows.map(r => <CommentReportRow key={r.id} report={r} busy={busy} onRemove={removeReportedComment} onReview={reviewCommentReport} />)}
-            </ul>
-          )}
-        {commentReports?.hasMore && <button type="button" disabled={busy} onClick={() => moreCommentReports(commentReports)} className={`${btn.quiet} mt-3`}>{t('admin.showMore')}</button>}
-      </Section>
+      <StatusSection texts="admin.commentReports" label={removalStatus} statuses={['open', 'removed', 'dismissed']} of={commentReports} busy={busy}>
+        {r => <CommentReportRow key={r.id} report={r} busy={busy} onRemove={removeReportedComment} onReview={reviewCommentReport} />}
+      </StatusSection>
 
-      <Section
-        title={t('admin.userReports.title')}
-        aside={(
-          <FilterButtons
-            options={['open', 'resolved', 'dismissed']}
-            value={userReportStatus}
-            onChange={setUserReportStatus}
-            label={s => t(`admin.reports.status.${s}`)}
-            counts={userReports?.counts}
-          />
-        )}
-      >
-        <Hint>{t('admin.userReports.hint')}</Hint>
-        {!userReports
-          ? loading
-          : (
-            <ul className={list}>
-              {userReports.rows.length === 0 && <li className="px-4 py-3 text-sm text-white/45">{t('admin.reports.none')}</li>}
-              {userReports.rows.map(r => <UserReportRow key={r.id} report={r} busy={busy} onReview={reviewUserReport} />)}
-            </ul>
-          )}
-        {userReports?.hasMore && <button type="button" disabled={busy} onClick={() => moreUserReports(userReports)} className={`${btn.quiet} mt-3`}>{t('admin.showMore')}</button>}
-      </Section>
+      <StatusSection texts="admin.userReports" label={reportStatus} statuses={['open', 'resolved', 'dismissed']} of={userReports} busy={busy}>
+        {r => <UserReportRow key={r.id} report={r} busy={busy} onReview={reviewUserReport} />}
+      </StatusSection>
 
       <AdminAppSignups platform="android" count={waitingTesters} actions={actions} />
 

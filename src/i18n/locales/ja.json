@@ -1,12 +1,10 @@
 {
   "hero": {
-    "tagline": "どんな画面もカラオケステージに。しかも無料。",
     "joinParty": "パーティーに参加"
   },
   "search": {
     "placeholder": "曲を検索またはYouTube URLを貼り付け...",
     "lookingUp": "動画を検索中...",
-    "noMatch": "「{{title}}」に一致する曲が見つかりません。この曲はまだデータベースにありません。",
     "videoNotFound": "この動画は見つかりませんでした。",
     "lookupFailed": "動画の検索に失敗しました。もう一度お試しください。",
     "matchesFor": "「{{title}}」の検索結果",
@@ -243,12 +241,7 @@
     "all": "すべて"
   },
   "activeSession": {
-    "label": "アクティブなパーティー",
-    "asUser": "{{username}}（{{role}}）として",
-    "host": "ホスト",
-    "joiner": "参加者",
-    "rejoin": "再参加",
-    "leave": "退出"
+    "host": "ホスト"
   },
   "join": {
     "title": "パーティーに参加",
@@ -292,7 +285,6 @@
     "apiUnreachable": "singspree.com に接続できません",
     "apiUnreachableHint": "曲を読み込めませんでした。接続を確認してもう一度お試しください。",
     "retry": "再試行",
-    "micNotActive": "マイクがアクティブではありません",
     "defaultHost": "ホスト",
     "pickASong": "Pick a song to start the party",
     "browseSongs": "Browse Songs",
@@ -330,7 +322,6 @@
     "pickNextHint": "下から次の曲を選ぶと全員が続きます",
     "people": "このパーティーのメンバー",
     "copyLink": "リンクをコピー",
-    "enlargeQr": "QRコードを拡大",
     "joiningSwitch": "QRコード・リンクでの参加を許可",
     "joiningClosed": "参加を締め切り中",
     "joiningClosedHint": "すでにパーティーにいる人だけが戻れます。",
@@ -387,7 +378,6 @@
     "popInHint": "このウィンドウを閉じて、キューをパーティー画面に戻します",
     "poppedOut": "キューは別ウィンドウで開いています。クリックすると前面に表示します。",
     "nowPlaying": "再生中",
-    "singing": "歌っている人",
     "moreSingers": "ほか{{count}}人",
     "searchOrPaste": "曲を検索またはYouTubeリンクを貼り付け",
     "addSong": "曲を追加",
@@ -491,7 +481,6 @@
     "fixTiming": "タイミング調整",
     "gapCorrection": "ギャップ補正",
     "ms": "ms",
-    "save": "保存",
     "prevLine": "Prev line",
     "nextLine": "Next line",
     "lines": "lines",
@@ -500,8 +489,7 @@
     "localOnly": "この端末のみ",
     "submitGlobal": "みんなに提案する",
     "submitted": "送信しました、ありがとう！",
-    "submitFailed": "送信できませんでした。もう一度お試しください",
-    "signInToSubmit": "みんなにタイミングを提案するにはサインインしてください"
+    "submitFailed": "送信できませんでした。もう一度お試しください"
   },
   "report": {
     "menu": "問題を報告",
@@ -753,7 +741,6 @@
     "signIn": "ログイン",
     "signOut": "ログアウト",
     "createAccount": "アカウント作成",
-    "username": "ユーザー名",
     "password": "パスワード",
     "newPassword": "新しいパスワード",
     "passkeyHint": "パスキーは端末の指紋・顔・PINです。覚えるものも、漏れるものもありません。",
@@ -789,7 +776,6 @@
       "google_needed": "先にメールアドレスを追加してください"
     },
     "email": "メールアドレス",
-    "emailHint": "ログインにのみ使用します。ニュースレターは送りません。",
     "codeSentTo": "{{email}} に6桁のコードを送りました。",
     "code": "コード",
     "continue": "次へ",
@@ -835,7 +821,6 @@
     "recent": "最近歌った曲",
     "stoppedAt": "{{percent}}で中断",
     "stoppedHint": "曲の最後まで歌う前に中断されたため、ベストスコアや星には数えられません",
-    "noScores": "保存されたスコアはまだありません。歌ってみましょう！",
     "noScoresOther": "{{username}} さんはまだスコアを保存していません。",
     "notFound": "その名前のアカウントはありません。",
     "showMore": "もっと見る",
@@ -1068,8 +1053,7 @@
     "aiChartsCount": "{{daily}}曲中 残り{{left}}曲",
     "aiChartsHint": "SingSpreeにまだないYouTube動画のカラオケをAIが作ります。1日{{daily}}曲まで作れて、それぞれ24時間カウントされます。",
     "aiChartsNext": "{{daily}}曲すべて作りました。次は{{time}}に作れるようになります。",
-    "aiChartsBonus": "{{date}}まで1日{{count}}曲：Product Huntに来てくれたお礼です。",
-    "aiChartsOffer": "Product Huntに遊びに来てくれたら、お礼に{{days}}日間、1日{{count}}曲まで作れます。"
+    "aiChartsBonus": "{{date}}まで1日{{count}}曲：Product Huntに来てくれたお礼です。"
   },
   "camera": {
     "title": "カメラ",
@@ -1155,14 +1139,5 @@
     "picture": "写真",
     "name": "名前",
     "behaviour": "言動"
-  },
-  "productHunt": {
-    "title": "SingSpree が Product Hunt でローンチしました",
-    "text": "ぜひ遊びに来てください！お礼として、1か月間、1日{{count}}曲までAIカラオケを作れます。",
-    "visit": "見に行く",
-    "thanks": "ありがとうございます！{{date}}まで、1日{{count}}曲までAIカラオケを作れます。",
-    "thanksShort": "ありがとうございます！",
-    "thanksSignIn": "ありがとうございます！1日{{count}}曲のAIカラオケが待っています：",
-    "close": "閉じる"
   }
 }

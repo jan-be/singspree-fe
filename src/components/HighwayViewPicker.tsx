@@ -1,6 +1,7 @@
 import React, { useEffect, useId, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { HIGHWAY_VIEWS, storeHighwayView, useHighwayView, type HighwayView } from "../logic/highwayView";
+import { roundRect } from "../logic/highwayPainters";
 import { storeNoteNames, useNoteNames } from "../logic/noteNames";
 
 /**
@@ -46,17 +47,7 @@ const WORD_FONT = "bold 9px sans-serif";
 
 const lineAt = (n: number) => TUNE[((n % TUNE.length) + TUNE.length) % TUNE.length];
 
-function bar(ctx: CanvasRenderingContext2D, x: number, y: number, w: number) {
-  const r = BAR / 2;
-  ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.arcTo(x + w, y, x + w, y + BAR, r);
-  ctx.arcTo(x + w, y + BAR, x, y + BAR, r);
-  ctx.arcTo(x, y + BAR, x, y, r);
-  ctx.arcTo(x, y, x + w, y, r);
-  ctx.closePath();
-  ctx.fill();
-}
+const bar = (ctx: CanvasRenderingContext2D, x: number, y: number, w: number) => { roundRect(ctx, x, y, w, BAR, BAR / 2); ctx.fill(); };
 
 /** One frame of a card's picture at `t` seconds of the tune. */
 function drawDemo(ctx: CanvasRenderingContext2D, view: HighwayView, t: number) {
@@ -196,8 +187,8 @@ export const NoteNamesRow = () => {
   );
 };
 
-/** The panel: the three ways, each with its moving picture. `onBack` (in the menu) leads back to the menu. */
-const HighwayViewPicker = ({ onBack }: { onBack?: () => void }) => {
+/** The panel: the three ways, each with its moving picture. `onBack` leads back to the menu. */
+const HighwayViewPicker = ({ onBack }: { onBack: () => void }) => {
   const { t } = useTranslation();
   const view = useHighwayView();
   const id = useId();
@@ -233,17 +224,10 @@ const HighwayViewPicker = ({ onBack }: { onBack?: () => void }) => {
 
   return (
     <div data-highway-views={view}>
-      {onBack ? (
-        <button type="button" onClick={onBack} id={`${id}-label`} className="menu-item">
-          <Chevron back />
-          {t("bottom.highwayView")}
-        </button>
-      ) : (
-        <div id={`${id}-label`} className="flex items-center gap-2.5 px-3 py-2 text-sm text-white/85">
-          <ViewIcon />
-          {t("bottom.highwayView")}
-        </div>
-      )}
+      <button type="button" onClick={onBack} id={`${id}-label`} className="menu-item">
+        <Chevron back />
+        {t("bottom.highwayView")}
+      </button>
       <div role="radiogroup" aria-labelledby={`${id}-label`} className="mt-1 flex flex-col gap-1.5">
         {HIGHWAY_VIEWS.map((v) => {
           const on = v === view;

@@ -22,6 +22,10 @@
 // moments, so the scored stream is the one it would be without.
 
 import { createFricativeDetector } from './fricative';
+import { HOP_SAMPLES, WINDOW_SAMPLES } from './pitchModel';
+
+const TARGET_RATE = 16000;    // the pitch model's native rate
+const IDLE_LEVELS_PER_SEC = 10; // input level updates while the song is paused
 
 /** One 16 kHz window of the microphone (createChunker) */
 export interface MicChunk {
@@ -50,7 +54,6 @@ export type DisplayOutput = DisplayChunk & { display: 1 };
 
 export interface ChunkerOptions {
   nativeRate: number;
-  targetRate?: number;
   windowSamples?: number;
   hopSamples?: number;
   /** samples of a display chunk, at most windowSamples; none: no display chunks */
@@ -70,7 +73,6 @@ export interface Chunker {
 }
 
 export interface MicCaptureOptions extends ChunkerOptions {
-  levelsPerSec?: number;
   onLevel: (volume: number) => void;
 }
 
@@ -114,8 +116,6 @@ export type PitchWorkletRequest = { type: 'active', active: boolean };
 
 /** What PitchFinderWorklet.ts's processorOptions hold */
 export interface PitchWorkletOptions {
-  nativeSampleRate?: number;
-  targetSampleRate?: number;
   displaySamples?: number;
   displayHopSamples?: number;
 }
@@ -177,6 +177,8 @@ export function createFrameAgeMeter() {
   };
 }
 
+const STRETCH_MS = 5000;
+
 /**
  * Whether the way from the microphone to the page got longer during a session.
  * On the AudioWorklet path the delay climbs in steps at audio glitches and
@@ -186,7 +188,7 @@ export function createFrameAgeMeter() {
  * the change means anything. The quickest chunk of a stretch counts, so a busy
  * main thread does not read as a longer path.
  */
-export function createLagWatch(stretchMs = 5000) {
+export function createLagWatch() {
   let best = Infinity;  // the quickest any stretch has been
   let low = Infinity;   // this stretch's quickest
   let startedAt = -1;
@@ -196,7 +198,7 @@ export function createLagWatch(stretchMs = 5000) {
     push(now: number, pos: number) {
       if (startedAt < 0) startedAt = now;
       low = Math.min(low, now - pos * 1000);
-      if (now - startedAt < stretchMs) return;
+      if (now - startedAt < STRETCH_MS) return;
       best = Math.min(best, low);
       grown = Math.max(grown, low - best);
       low = Infinity;
@@ -213,12 +215,19 @@ export function createLagWatch(stretchMs = 5000) {
   };
 }
 
+const sumOfSquares = (samples: ArrayLike<number>, n = samples.length) => {
+  let sum = 0;
+  for (let i = 0; i < n; i++) sum += samples[i] * samples[i];
+  return sum;
+};
+const rms = (samples: Float32Array) => Math.sqrt(sumOfSquares(samples) / samples.length);
+
 /**
  * @param options
  *   onChunk gets each window in an array of its own (free to transfer)
  */
-export function createChunker({ nativeRate, targetRate = 16000, windowSamples = 960, hopSamples = 480, displaySamples = 0, displayHopSamples = 160, onChunk, onDisplay }: ChunkerOptions): Chunker {
-  const ratio = nativeRate / targetRate;
+export function createChunker({ nativeRate, windowSamples = WINDOW_SAMPLES, hopSamples = HOP_SAMPLES, displaySamples = 0, displayHopSamples = 160, onChunk, onDisplay }: ChunkerOptions): Chunker {
+  const ratio = nativeRate / TARGET_RATE;
   const ring = new Float32Array(windowSamples);
   let head = 0;                    // the ring's oldest sample, where the next one goes
   let samplesUntilNext = windowSamples;
@@ -230,7 +239,6 @@ export function createChunker({ nativeRate, targetRate = 16000, windowSamples = 
   let sinceDisplay = -1;           // target samples since the last display chunk; -1: the ring is not full yet
 
   return {
-    /** Native-rate samples input[0, inputLen). */
     push(input: ArrayLike<number>, inputLen = input.length) {
       let fed = 0; // input samples already given to the consonant detector
       for (let i = 0; i < inputLen; i++) {
@@ -248,13 +256,10 @@ export function createChunker({ nativeRate, targetRate = 16000, windowSamples = 
             const audio = new Float32Array(windowSamples);
             audio.set(ring.subarray(head));
             audio.set(ring.subarray(0, head), windowSamples - head);
-            let sumSq = 0;
-            for (let j = 0; j < windowSamples; j++) sumSq += audio[j] * audio[j];
-            const volume = Math.sqrt(sumSq / windowSamples);
             // The consonant detector sees the input up to this chunk's end, nothing later
             fricative.push(input, fed, i + 1);
             fed = i + 1;
-            onChunk({ audio, volume, fric: fricative.flag(), pos: (activeSamples + i + 1) / nativeRate });
+            onChunk({ audio, volume: rms(audio), fric: fricative.flag(), pos: (activeSamples + i + 1) / nativeRate });
             samplesUntilNext += hopSamples;
             if (sinceDisplay < 0) sinceDisplay = displayHopSamples; // the ring is full from here on
           }
@@ -276,13 +281,10 @@ export function createChunker({ nativeRate, targetRate = 16000, windowSamples = 
           audio[j] = ring[at];
           if (++at === windowSamples) at = 0;
         }
-        let sumSq = 0;
-        for (let j = 0; j < displaySamples; j++) sumSq += audio[j] * audio[j];
-        onDisplay({ audio, volume: Math.sqrt(sumSq / displaySamples), pos: activeSamples / nativeRate });
+        onDisplay({ audio, volume: rms(audio), pos: activeSamples / nativeRate });
       }
     },
 
-    /** Start from a clean window (after a pause): nothing from before leaks into the first chunk. */
     reset() {
       ring.fill(0);
       head = 0;
@@ -300,23 +302,20 @@ export function createChunker({ nativeRate, targetRate = 16000, windowSamples = 
  * while it is paused (setActive(false)) no resampling and no chunks, only a
  * coarse input level a few times a second for the microphone panel's meter.
  */
-export function createMicCapture({ levelsPerSec = 10, onLevel, ...chunkOptions }: MicCaptureOptions): MicCapture {
+export function createMicCapture({ onLevel, ...chunkOptions }: MicCaptureOptions): MicCapture {
   const chunker = createChunker(chunkOptions);
   let active = true;
   let idleSumSq = 0;
   let idleCount = 0;
-  const idleSamplesPerLevel = Math.round(chunkOptions.nativeRate / levelsPerSec);
+  const idleSamplesPerLevel = Math.round(chunkOptions.nativeRate / IDLE_LEVELS_PER_SEC);
 
   return {
-    /** Native-rate samples input[0, inputLen). */
     push(input: ArrayLike<number>, inputLen = input.length) {
       if (active) {
         chunker.push(input, inputLen);
         return;
       }
-      let sumSq = 0;
-      for (let i = 0; i < inputLen; i++) sumSq += input[i] * input[i];
-      idleSumSq += sumSq;
+      idleSumSq += sumOfSquares(input, inputLen);
       idleCount += inputLen;
       if (idleCount >= idleSamplesPerLevel) {
         const volume = Math.sqrt(idleSumSq / idleCount);

@@ -1,8 +1,9 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import Avatar from './Avatar';
-import { btn, StatTile, Section, Badge, Loading, list, useAgo, type AdminActions } from './AdminParts';
+import { btn, StatTile, Section, Badge, PagedList, useAgo, type AdminActions } from './AdminParts';
+import { appendPage, type LoadedRows } from '../logic/adminPlays';
 import { deviceLabel } from '../logic/deviceLabel';
 import { getAdminUsers, adminSetAdmin, adminRevokeSessions, adminDeleteUser, adminRemoveAvatar } from '../logic/authApi';
 import type { AdminOverview, AdminUser } from '../logic/authApi';
@@ -15,6 +16,9 @@ import type { AdminOverview, AdminUser } from '../logic/authApi';
 
 /** What the buttons on an account in the list do */
 type UserAction = 'admin' | 'signout' | 'avatar' | 'delete';
+
+/** The accounts found, and what was searched for ('': the newest) */
+type Found = LoadedRows<AdminUser> & { q: string };
 
 const PAGE = 20;
 
@@ -63,25 +67,22 @@ const UserRow = ({ u, isMe, busy, onAct }: { u: AdminUser; isMe: boolean; busy: 
 const AdminAccounts = ({ myId, overview, actions }: { myId: number; overview: AdminOverview | null; actions: AdminActions }) => {
   const { t } = useTranslation();
   const { busy, run, say, fail } = actions;
-  const [users, setUsers] = useState<{ rows: AdminUser[]; hasMore: boolean; q: string } | null>(null); // { rows, hasMore, q }
+  const [users, setUsers] = useState<Found | null>(null);
   const [params] = useSearchParams();
   const [q, setQ] = useState(() => params.get('q') ?? ''); // (?q=: the Account button on a play in the overview)
 
-  const findUsers = useCallback((term: string) => getAdminUsers(term, 0, PAGE)
-    .then(p => setUsers({ rows: p.data, hasMore: p.hasMore, q: term }))
-    .catch(fail), [fail]);
-
-  // (a newer term clears the older one's timer: the effect's cleanup)
   useEffect(() => {
+    let active = true; // (until a newer term: an older one's answer may come in after it)
     const term = q.trim();
-    const timer = setTimeout(() => findUsers(term), term ? 250 : 0);
-    return () => clearTimeout(timer);
-  }, [q, findUsers]);
+    const timer = setTimeout(() => getAdminUsers(term, 0, PAGE)
+      .then(p => { if (active) setUsers({ rows: p.data, hasMore: p.hasMore, q: term }); })
+      .catch(fail), term ? 250 : 0);
+    return () => { active = false; clearTimeout(timer); };
+  }, [q, fail]);
 
-  // (the "more" button is under a loaded list: it passes it)
-  const moreUsers = (loaded: { rows: AdminUser[]; q: string }) => run(async () => {
+  const moreUsers = (loaded: Found) => run(async () => {
     const p = await getAdminUsers(loaded.q, loaded.rows.length, PAGE);
-    setUsers(s => s && { ...s, rows: [...s.rows, ...p.data], hasMore: p.hasMore });
+    setUsers(s => (s === loaded ? { ...appendPage(loaded, p), q: loaded.q } : s));
   });
 
   // (the accounts' buttons are in the loaded list)
@@ -131,18 +132,12 @@ const AdminAccounts = ({ myId, overview, actions }: { myId: number; overview: Ad
           value={q}
           onChange={e => setQ(e.target.value)}
           placeholder={t('admin.users.search')}
-          className="field h-11 px-4 text-sm"
+          className="field h-11 px-4 mb-3 text-sm"
           autoComplete="off"
         />
-        {!users
-          ? <Loading>{t('sections.loading')}</Loading>
-          : (
-            <ul className={`mt-3 ${list}`}>
-              {users.rows.length === 0 && <li className="px-4 py-3 text-sm text-white/45">{t('admin.users.none')}</li>}
-              {users.rows.map(u => <UserRow key={u.id} u={u} isMe={u.id === myId} busy={busy} onAct={act} />)}
-            </ul>
-          )}
-        {users?.hasMore && <button type="button" disabled={busy} onClick={() => moreUsers(users)} className={`${btn.quiet} mt-3`}>{t('admin.showMore')}</button>}
+        <PagedList page={users} empty={t('admin.users.none')} busy={busy} onMore={moreUsers}>
+          {u => <UserRow key={u.id} u={u} isMe={u.id === myId} busy={busy} onAct={act} />}
+        </PagedList>
       </Section>
     </>
   );

@@ -1,9 +1,10 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import Avatar from './Avatar';
 import VoicePlayer from './VoicePlayer';
-import { btn, Section, Hint, Loading, list, useAgo, type AdminActions } from './AdminParts';
+import { btn, Section, Hint, PagedList, useAgo, type AdminActions } from './AdminParts';
+import { appendPage, type LoadedRows } from '../logic/adminPlays';
 import { apiUrl } from '../GlobalConsts';
 import { getAdminComments, adminRemoveComment } from '../logic/authApi';
 import type { AdminComment } from '../logic/authApi';
@@ -17,8 +18,6 @@ import type { AdminComment } from '../logic/authApi';
  * it, and every open report on it is settled).
  */
 const PAGE = 20;
-
-type Loaded = { rows: AdminComment[]; hasMore: boolean };
 
 const CommentRow = ({ comment: c, busy, onRemove }: { comment: AdminComment; busy: boolean; onRemove: (c: AdminComment) => void }) => {
   const { t } = useTranslation();
@@ -55,17 +54,15 @@ const CommentRow = ({ comment: c, busy, onRemove }: { comment: AdminComment; bus
 const AdminComments = ({ actions }: { actions: AdminActions }) => {
   const { t } = useTranslation();
   const { busy, run, say, fail } = actions;
-  const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const [loaded, setLoaded] = useState<LoadedRows<AdminComment> | null>(null);
 
-  const load = useCallback(() => getAdminComments(0, PAGE)
-    .then(p => setLoaded({ rows: p.data, hasMore: p.hasMore }))
-    .catch(fail), [fail]);
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    getAdminComments(0, PAGE).then(p => setLoaded({ rows: p.data, hasMore: p.hasMore })).catch(fail);
+  }, [fail]);
 
-  // (a comment written since the page before pushes one of its rows onto the next: each is kept once)
-  const more = (rows: AdminComment[]) => run(async () => {
+  const more = ({ rows }: LoadedRows<AdminComment>) => run(async () => {
     const p = await getAdminComments(rows.length, PAGE);
-    setLoaded(s => s && { rows: [...s.rows, ...p.data.filter(c => !s.rows.some(r => r.id === c.id))], hasMore: p.hasMore });
+    setLoaded(s => s && appendPage(s, p));
   });
 
   const remove = (c: AdminComment) => {
@@ -81,15 +78,9 @@ const AdminComments = ({ actions }: { actions: AdminActions }) => {
   return (
     <Section title={t('admin.comments.title')}>
       <Hint>{t('admin.comments.hint')}</Hint>
-      {!loaded
-        ? <Loading>{t('sections.loading')}</Loading>
-        : (
-          <ul className={list}>
-            {loaded.rows.length === 0 && <li className="px-4 py-3 text-sm text-white/45">{t('admin.comments.none')}</li>}
-            {loaded.rows.map(c => <CommentRow key={c.id} comment={c} busy={busy} onRemove={remove} />)}
-          </ul>
-        )}
-      {loaded?.hasMore && <button type="button" disabled={busy} onClick={() => more(loaded.rows)} className={`${btn.quiet} mt-3`}>{t('admin.showMore')}</button>}
+      <PagedList page={loaded} empty={t('admin.comments.none')} busy={busy} onMore={more}>
+        {c => <CommentRow key={c.id} comment={c} busy={busy} onRemove={remove} />}
+      </PagedList>
     </Section>
   );
 };

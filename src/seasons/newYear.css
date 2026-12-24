@@ -42,16 +42,3 @@ html[data-season="new-year"] {
   --sign-spree-core: #ffffff;
   --sign-spree-light: #e4ecff;
 }
-
-/* The sparkles: each fades and shrinks now and then, slowly and out of step
-   with the others (their delays). Opacity and transform only. */
-@keyframes season-new-year-twinkle {
-  0%, 100% { opacity: 0.95; transform: scale(1); }
-  50% { opacity: 0.25; transform: scale(0.6); }
-}
-html[data-season="new-year"] .season-new-year-twinkle {
-  animation: season-new-year-twinkle 3.4s ease-in-out infinite;
-}
-@media (prefers-reduced-motion: reduce) {
-  html[data-season="new-year"] .season-new-year-twinkle { animation: none; }
-}

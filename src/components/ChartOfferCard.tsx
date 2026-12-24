@@ -6,6 +6,7 @@ import AiBadge from "./AiBadge";
 import { PopOutIcon, SparklesIcon as Sparkles } from "./Icons";
 import { reasonKey, searchYouTube, type ChartJob, type ChartOffer as OfferWord, type YouTubeResult } from "../logic/chartJobs";
 import { thrownField } from "../logic/authApi";
+import { formatTime } from "../logic/songRegions";
 
 /** What the viewer is offered for a video no song is (useChartOffer): 'offer', 'signIn', or null for nothing */
 export type ChartOfferKind = OfferWord | null;
@@ -44,7 +45,6 @@ export interface ChartOfferProps {
   error?: string | null;
   /** why no chart can be started here now (the party's limit): said in place of the button */
   blocked?: string | null;
-  compact?: boolean;
   /** sign in in a new tab (in a party: the party page stays) */
   signInNewTab?: boolean;
 }
@@ -57,32 +57,26 @@ export interface ChartMakingProps {
   onDismiss: () => void;
   /** the done chart's button (the default: "Sing now"; a playlist adds it) */
   doneLabel?: string;
-  compact?: boolean;
 }
 
 /**
- * The entry page's side of AI karaoke charts (SearchBar): a pasted YouTube
- * link that no song is gets a card with the video and one clear button
- * (ChartOffer), and the chart being made gets a card with its progress, then
- * "Sing now" (ChartMaking). `compact`: the same cards in the pickers of the
- * queue and a playlist (SongPicker).
+ * AI karaoke charts in the search box (SearchBar): a pasted YouTube link that
+ * no song is gets a card with the video and one clear button (ChartOffer), and
+ * the chart being made gets a card with its progress, then "Sing now"
+ * (ChartMaking).
  */
 
 // The card the three states share: a solid violet panel, like the front page's
-const CARD = 'mt-3 rounded-2xl bg-panel border p-3 sm:p-4';
-const COMPACT_CARD = 'mt-2 rounded-xl bg-panel border p-3';
-const card = (compact: boolean) => (compact ? COMPACT_CARD : CARD);
+const CARD = 'mt-2 rounded-xl bg-panel border p-3';
 
-const Thumb = ({ videoId, ai = false, dim = false, compact = false }: { videoId?: string | null; ai?: boolean; dim?: boolean; compact?: boolean }) => (
-  <div className={`relative ${compact ? 'w-20' : 'w-28 sm:w-40'} flex-shrink-0`}>
+const Thumb = ({ videoId, ai = false, dim = false }: { videoId?: string | null; ai?: boolean; dim?: boolean }) => (
+  <div className="relative w-20 flex-shrink-0">
     {videoId
       ? <img src={`https://i.ytimg.com/vi/${videoId}/mqdefault.jpg`} alt="" className={`w-full aspect-video rounded-xl object-cover ring-1 ring-white/10 ${dim ? 'opacity-60' : ''}`} />
       : <span className="block w-full aspect-video rounded-xl bg-white/[0.06]" />}
     {ai && <AiBadge look="md" />}
   </div>
 );
-
-const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
 
 /**
  * Above the results when nothing found answers the search well (the
@@ -96,7 +90,7 @@ const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).
  */
 export const ChartHint = ({ query, offerKind, onMake, onSong, songLabel, compact = false, signInNewTab = false }: ChartHintProps) => {
   const { t } = useTranslation();
-  // { q, state: 'loading' | 'done' | 'error', results, error }: what was found for which search
+  // what was found for which search
   const [found, setFound] = useState<{ q: string; state: 'loading' | 'done' | 'error'; results: YouTubeResult[]; error?: string } | null>(null);
   useEffect(() => { setFound(null); }, [query]);
   const youtube = `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`;
@@ -148,7 +142,7 @@ export const ChartHint = ({ query, offerKind, onMake, onSong, songLabel, compact
               <div className="flex-1 min-w-0 sm:flex sm:items-center sm:gap-3">
                 <div className="min-w-0 sm:flex-1">
                   <div className="text-sm text-white font-medium leading-snug line-clamp-2 break-words">{r.title}</div>
-                  <div className="mt-0.5 text-xs text-white/50 truncate">{[r.channel, r.duration ? mmss(r.duration) : null].filter(Boolean).join(' · ')}</div>
+                  <div className="mt-0.5 text-xs text-white/50 truncate">{[r.channel, r.duration ? formatTime(r.duration) : null].filter(Boolean).join(' · ')}</div>
                 </div>
                 <div className="mt-1.5 sm:mt-0 flex-shrink-0">
                   {r.songId ? (
@@ -182,11 +176,11 @@ export const ChartHint = ({ query, offerKind, onMake, onSong, songLabel, compact
 };
 
 /** While the pasted link is being looked up: the card's shape, waiting */
-export const ChartLookup = ({ compact = false }: { compact?: boolean }) => {
+export const ChartLookup = () => {
   const { t } = useTranslation();
   return (
-    <div className={`${card(compact)} border-white/10 flex gap-3 sm:gap-4 items-center`} aria-busy="true">
-      <span className={`block ${compact ? 'w-20' : 'w-28 sm:w-40'} aspect-video rounded-xl bg-white/[0.06] animate-pulse flex-shrink-0`} />
+    <div className={`${CARD} border-white/10 flex gap-3 sm:gap-4 items-center`} aria-busy="true">
+      <span className="block w-20 aspect-video rounded-xl bg-white/[0.06] animate-pulse flex-shrink-0" />
       <div className="flex-1 min-w-0 space-y-2.5">
         <p className="text-sm text-white/55">{t('search.lookingUp')}</p>
         <span className="block h-3 w-3/4 rounded-full bg-white/[0.06] animate-pulse" />
@@ -201,18 +195,18 @@ export const ChartLookup = ({ compact = false }: { compact?: boolean }) => {
  * switch (useChartOffer): 'offer' gets the button, 'signIn' a sign-in link,
  * anything else just the card.
  */
-export const ChartOffer = ({ offer, offerKind, onGenerate, starting = false, error = null, blocked = null, compact = false, signInNewTab = false }: ChartOfferProps) => {
+export const ChartOffer = ({ offer, offerKind, onGenerate, starting = false, error = null, blocked = null, signInNewTab = false }: ChartOfferProps) => {
   const { t } = useTranslation();
   const other = offer.kind === 'title';
   return (
-    <div className={`${card(compact)} border-white/10 animate-slide-up`}>
+    <div className={`${CARD} border-white/10 animate-slide-up`}>
       <div className="flex gap-3 sm:gap-4 items-center">
-        <Thumb videoId={offer.videoId} compact={compact} />
+        <Thumb videoId={offer.videoId} />
         <div className="flex-1 min-w-0">
           <div className="pop-label">
             {t(other ? 'search.generate.notThisOne' : 'search.generate.notYet')}
           </div>
-          <div className={`mt-1 text-white font-semibold leading-snug tracking-[-0.01em] line-clamp-2 break-words ${compact ? 'text-sm' : ''}`}>{offer.videoTitle}</div>
+          <div className="mt-1 text-white text-sm font-semibold leading-snug tracking-[-0.01em] line-clamp-2 break-words">{offer.videoTitle}</div>
         </div>
       </div>
       {offerKind === 'offer' && blocked && <p className="mt-3 text-xs text-white/70 leading-snug">{blocked}</p>}
@@ -222,12 +216,12 @@ export const ChartOffer = ({ offer, offerKind, onGenerate, starting = false, err
             type="button"
             onClick={onGenerate}
             disabled={starting}
-            className={`btn btn-primary ${compact ? 'btn-sm mt-3 w-full' : 'mt-4 w-full sm:w-auto sm:px-6 min-h-10'} h-auto py-2 whitespace-normal text-center leading-snug disabled:cursor-default`}
+            className="btn btn-primary btn-sm mt-3 w-full h-auto py-2 whitespace-normal text-center leading-snug disabled:cursor-default"
           >
             <Sparkles className={`flex-shrink-0 ${starting ? 'animate-pulse' : ''}`} />
             {starting ? t('search.generate.starting') : t('search.generate.cta')}
           </button>
-          <p className={`mt-2.5 ${compact ? 'text-[11px]' : 'text-xs'} text-white/55 leading-snug`}>{t('search.generate.explain')}</p>
+          <p className="mt-2.5 text-[11px] text-white/55 leading-snug">{t('search.generate.explain')}</p>
         </>
       )}
       {offerKind === 'signIn' && (
@@ -246,7 +240,7 @@ export const ChartOffer = ({ offer, offerKind, onGenerate, starting = false, err
  * made; "Sing now" when it is done; the reason when no song came of it.
  * onDismiss hides it (here and in the pill).
  */
-export const ChartMaking = ({ tracked, job, onSingNow, onDismiss, doneLabel, compact = false }: ChartMakingProps) => {
+export const ChartMaking = ({ tracked, job, onSingNow, onDismiss, doneLabel }: ChartMakingProps) => {
   const { t } = useTranslation();
   const done = job?.status === 'done';
   const failed = job?.status === 'failed' || job?.status === 'rejected';
@@ -254,15 +248,15 @@ export const ChartMaking = ({ tracked, job, onSingNow, onDismiss, doneLabel, com
   const title = job?.title ?? tracked.videoTitle;
 
   return (
-    <div className={`${card(compact)} ${done ? 'border-neon-green/30' : failed ? 'border-red-400/30' : 'border-white/10'} animate-slide-up`}>
+    <div className={`${CARD} ${done ? 'border-neon-green/30' : failed ? 'border-red-400/30' : 'border-white/10'} animate-slide-up`}>
       <div className="flex gap-3 sm:gap-4 items-center">
-        <Thumb videoId={tracked.videoId} ai dim={failed} compact={compact} />
+        <Thumb videoId={tracked.videoId} ai dim={failed} />
         <div className="flex-1 min-w-0">
           <div className={`pop-label ${done ? 'text-neon-green' : failed ? 'text-red-300' : 'text-[#d9a8ff]'}`}>
             {done ? t('search.generate.done') : failed ? t(`chartJob.reason.${reasonKey(job)}`) : t('search.generate.making')}
           </div>
-          <div className={`mt-1 text-white font-semibold leading-snug tracking-[-0.01em] line-clamp-2 break-words ${compact ? 'text-sm' : ''}`}>{title}</div>
-          {job?.artist && <div className={`${compact ? 'text-xs' : 'text-sm'} text-white/55 truncate`}>{job.artist}</div>}
+          <div className="mt-1 text-white text-sm font-semibold leading-snug tracking-[-0.01em] line-clamp-2 break-words">{title}</div>
+          {job?.artist && <div className="text-xs text-white/55 truncate">{job.artist}</div>}
         </div>
         {!making && (
           <button type="button" onClick={onDismiss} title={t('chartJob.pill.dismiss')} aria-label={t('chartJob.pill.dismiss')} className="btn-icon w-8 h-8 -mt-1 -mr-1 self-start text-white/50">
@@ -283,7 +277,7 @@ export const ChartMaking = ({ tracked, job, onSingNow, onDismiss, doneLabel, com
         <button
           type="button"
           onClick={onSingNow}
-          className={`btn btn-primary ${compact ? 'btn-sm mt-3 w-full' : 'mt-4 w-full sm:w-auto sm:px-6'}`}
+          className="btn btn-primary btn-sm mt-3 w-full"
         >
           {doneLabel
             ? <>+ {doneLabel}</>

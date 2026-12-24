@@ -1,13 +1,14 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import { PauseIcon, PlayIcon, Spinner } from "./Icons";
 import StarRating from "./StarRating";
 import { useAuth } from "../logic/AuthContext";
 import { useSongNames } from "../logic/useSongNames";
 import { achievementInfo } from "../logic/achievements";
 import { completionText } from "../logic/scoreScale";
 import { loadSaveRecordings } from "../logic/takes";
-import { loadRecap, nightSummary, takeSource, type PartyRecapData } from "../logic/partyRecap";
+import { loadRecap, takeSource, type PartyRecapData } from "../logic/partyRecap";
 
 /** Why the party page sent the joiner home (party:closed), and from which party */
 export interface PartyRecapInfo {
@@ -40,16 +41,14 @@ type PlayerNow = { id: string; state: 'loading' | 'playing' | 'paused' | 'error'
  */
 const LOOK_AGAIN_MS = 3000;
 
-const PlayIcon = () => <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z" /></svg>;
-const PauseIcon = () => <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="4.5" width="4" height="15" rx="1" /><rect x="14" y="4.5" width="4" height="15" rx="1" /></svg>;
-const Spinner = () => <span aria-hidden="true" className="block w-3.5 h-3.5 rounded-full border-2 border-current border-t-transparent animate-spin" />;
-
 /** One <audio> for the night's takes: toggle(take) plays, pauses or switches; now = { id, state } */
 function useTakePlayer(partyId: string, keptBy: PartyRecapData['keptBy'] | undefined) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const sourceRef = useRef<{ src: string; revoke: () => void } | null>(null);
+  const turnRef = useRef(0); // counts the stops: a take fetched before the last one is not played any more
   const [now, setNow] = useState<PlayerNow | null>(null);
   const stop = useCallback(() => {
+    turnRef.current++;
     audioRef.current?.pause();
     sourceRef.current?.revoke();
     sourceRef.current = null;
@@ -60,9 +59,11 @@ function useTakePlayer(partyId: string, keptBy: PartyRecapData['keptBy'] | undef
     if (now?.id === id && now.state === 'playing') { audio.pause(); setNow({ id, state: 'paused' }); return; }
     if (now?.id === id && now.state === 'paused') { audio.play().then(() => setNow({ id, state: 'playing' }), () => setNow({ id, state: 'error' })); return; }
     stop();
+    const turn = turnRef.current;
     setNow({ id, state: 'loading' });
     try {
       const source = await takeSource(partyId, id, { keptBy }); // (takes show once the night is loaded)
+      if (turnRef.current !== turn) { source.revoke(); return; } // another take was picked meanwhile, or the card closed
       sourceRef.current = source;
       audio.src = source.src;
       audio.onended = () => setNow(n => (n?.id === id ? null : n));
@@ -101,7 +102,8 @@ const PartyRecap = ({ recap, onClose }: PartyRecapProps) => {
     return () => { active = false; clearTimeout(timer); }; // (null clears nothing: types/browser.d.ts)
   }, [recap.partyId]);
 
-  const summary = nightSummary(night);
+  const sung = night?.songs?.length ?? 0;
+  const best = night?.best;
   const notice = recap.reason === 'ended' ? t('party.endedNotice') : recap.reason === 'removed' ? t('party.removedNotice') : t('party.hostLeftNotice');
   const fmt = (n: number) => Number(n).toLocaleString(i18n.language);
   const guest = night?.keptBy === 'guest' || (!night && !user);
@@ -126,18 +128,18 @@ const PartyRecap = ({ recap, onClose }: PartyRecapProps) => {
 
       {loading ? (
         <div className="mt-5 h-24 rounded-2xl bg-white/[0.05] animate-pulse" aria-hidden="true" />
-      ) : night && summary.sung > 0 && (
+      ) : night && sung > 0 && (
         <>
           <div className="mt-5 grid grid-cols-2 gap-2">
             <div className="rounded-2xl bg-white/[0.05] border border-white/[0.08] px-4 py-3">
-              <div className="text-2xl font-semibold text-white tabular-nums">{summary.sung}</div>
+              <div className="text-2xl font-semibold text-white tabular-nums">{sung}</div>
               <div className="text-xs text-white/55">{t('party.recap.songs')}</div>
             </div>
             <div className="rounded-2xl bg-white/[0.05] border border-white/[0.08] px-4 py-3">
-              {summary.best ? (
+              {best ? (
                 <>
-                  <div className="text-2xl font-semibold text-white tabular-nums">{fmt(summary.best.score)}</div>
-                  <StarRating stars={summary.best.stars} size={14} className="mt-0.5" />
+                  <div className="text-2xl font-semibold text-white tabular-nums">{fmt(best.score)}</div>
+                  <StarRating stars={best.stars} size={14} className="mt-0.5" />
                   <div className="text-xs text-white/55 mt-0.5">{t('party.recap.best')}</div>
                 </>
               ) : (
@@ -204,7 +206,7 @@ const PartyRecap = ({ recap, onClose }: PartyRecapProps) => {
           {t('party.recap.host')}
         </button>
         <p className="text-xs text-white/50 text-center text-pretty">{t('party.recap.hostHint')}</p>
-        {summary.sung > 0 && (guest ? (
+        {sung > 0 && (guest ? (
           <>
             <button type="button" onClick={() => navigate('/register?next=%2Fme')} className="btn btn-ghost btn-lg w-full mt-2" data-recap-keep="">{t('party.recap.keep')}</button>
             <p className="text-xs text-white/50 text-center text-pretty">{t('party.recap.keepHint')}</p>

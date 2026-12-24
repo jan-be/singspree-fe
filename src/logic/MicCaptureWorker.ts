@@ -9,8 +9,8 @@
 // read loop, ~1.5 ms for receiving the chunks from here instead.
 //
 // Messages in:
-//   { type: 'start', readable, options }     the track processor's stream; options for createChunker
-//                                            (nativeRate, targetRate, windowSamples, hopSamples)
+//   { type: 'start', readable, options }     the track processor's stream; options for createMicCapture
+//                                            (nativeRate, and those of the display chunks)
 //   { type: 'active', active, gen }          the song paused / runs again: `gen` tags everything sent after
 // Out:
 //   { audio, volume, fric, pos, gen }        a chunk (audio transferred)
@@ -67,6 +67,6 @@ self.onmessage = ({ data }) => {
   if (data.type === 'start') read(data.readable, data.options);
   else if (data.type === 'active') {
     gen = data.gen;
-    capture?.setActive(!!data.active);
+    capture?.setActive(data.active);
   }
 };

@@ -6,18 +6,26 @@ import { useAuth } from "../logic/AuthContext";
 import { blockKey, useBlocked } from "../logic/blocks";
 import { timeAgo } from "../logic/timeAgo";
 import {
-  clock, compactNumber, deleteComment, fetchComment, fetchComments, fetchReplies, likesAfter, nextVote, postComment, reportComment, resamplePeaks, SocialError, voteComment,
-  type SongComment, type Vote,
+  clock, compactNumber, deleteComment, fetchComment, fetchComments, fetchReplies, postComment, reportComment, resamplePeaks, SocialError, voteComment,
+  type SongComment, type Votes,
 } from "../logic/songSocial";
+import { useVote } from "../logic/useVote";
 import { recordVoiceNote, voiceNotesSupported, type VoiceNote, type VoiceNoteRecorder } from "../logic/voiceNote";
 import Avatar from "./Avatar";
 import VoicePlayer from "./VoicePlayer";
 import { BlockedList, blockError } from "./BlockedPeople";
 import { BlockIcon, FlagIcon, MicIcon, MoreIcon, ThumbIcon } from "./Icons";
+import { TrashIcon } from "./ProfileParts";
 
 const ERRORS = new Set(['failed', 'rate_limited', 'too_short', 'not_audio', 'too_large', 'mic', 'unauthorized', 'no_comment']);
 
 type Limits = { chars: number; voiceSeconds: number };
+
+/** The list with a page's comments it has not got yet at its end */
+const append = (list: SongComment[] | null, page: SongComment[]) => {
+  const had = list ?? [];
+  return [...had, ...page.filter(n => !had.some(o => o.id === n.id))];
+};
 
 /** A recording made here, not posted yet */
 interface Draft {
@@ -25,6 +33,10 @@ interface Draft {
   url: string;
   peaks: number[];
 }
+
+const CROSS = (
+  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+);
 
 /** The last levels the meter read, as bars that scroll by while recording */
 const LiveLevels = ({ levels }: { levels: readonly number[] }) => (
@@ -64,11 +76,13 @@ const Composer = ({ songId, limits, onPosted, parent, initialText = '', onCancel
   const [error, setError] = useState<string | null>(null);
   const [canRecord] = useState(voiceNotesSupported);
   const recorderRef = useRef<VoiceNoteRecorder | null>(null);
+  const recordingNo = useRef(0); // which recording is wanted: the browser's question about the microphone may be answered after it was discarded
   const draftRef = useRef<Draft | null>(null);
   draftRef.current = draft;
 
   // Leaving the page ends a recording and frees a draft's audio
   useEffect(() => () => {
+    recordingNo.current++;
     recorderRef.current?.cancel();
     if (draftRef.current) URL.revokeObjectURL(draftRef.current.url);
   }, []);
@@ -88,13 +102,16 @@ const Composer = ({ songId, limits, onPosted, parent, initialText = '', onCancel
     setError(null);
     discard();
     setRecording({ seconds: 0, levels: [] });
+    const no = ++recordingNo.current;
     try {
-      recorderRef.current = await recordVoiceNote({
+      const recorder = await recordVoiceNote({
         maxSeconds: limits.voiceSeconds,
         onLevel: (level, seconds) => setRecording(r => (r ? { seconds, levels: [...r.levels.slice(-80), level] } : r)),
         onLimit: keep,
       });
+      if (no === recordingNo.current) recorderRef.current = recorder; else recorder.cancel();
     } catch {
+      if (no !== recordingNo.current) return;
       setRecording(null);
       setError('mic');
     }
@@ -106,6 +123,7 @@ const Composer = ({ songId, limits, onPosted, parent, initialText = '', onCancel
   };
 
   const cancelRecording = () => {
+    recordingNo.current++;
     recorderRef.current?.cancel();
     recorderRef.current = null;
     setRecording(null);
@@ -158,7 +176,7 @@ const Composer = ({ songId, limits, onPosted, parent, initialText = '', onCancel
             </span>
             <LiveLevels levels={recording.levels} />
             <button type="button" onClick={cancelRecording} className="btn-icon w-8 h-8 text-white/60" aria-label={t('watch.discard')} title={t('watch.discard')}>
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+              {CROSS}
             </button>
             <button type="button" onClick={stop} className="btn btn-sm btn-primary h-8 gap-1.5 px-3.5">
               <span className="w-2.5 h-2.5 rounded-[3px] bg-white" aria-hidden="true" />
@@ -171,7 +189,7 @@ const Composer = ({ songId, limits, onPosted, parent, initialText = '', onCancel
               <div className="flex items-center gap-1.5 mb-2">
                 <VoicePlayer src={draft.url} seconds={draft.note.seconds} peaks={draft.peaks} />
                 <button type="button" onClick={discard} className="btn-icon w-8 h-8 text-white/55" aria-label={t('watch.discard')} title={t('watch.discard')}>
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+                  {CROSS}
                 </button>
               </div>
             )}
@@ -215,11 +233,6 @@ const Composer = ({ songId, limits, onPosted, parent, initialText = '', onCancel
 /** What came of reporting a comment */
 type Reported = null | 'sending' | 'done' | 'failed' | 'limited' | 'gone';
 
-const TRASH = (
-  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" />
-  </svg>
-);
 // Faint, there when the pointer is over the comment (always where there is no pointer to hover with)
 const FAINT = 'text-white/30 hover:text-white hover:bg-white/10 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100';
 
@@ -243,34 +256,12 @@ const Comment = ({ comment, mine, admin, small = false, onDeleted, onBlock, onRe
   onReply: () => void;
 }) => {
   const { t, i18n } = useTranslation();
-  const { user } = useAuth();
   const location = useLocation();
-  const [vote, setVote] = useState<Vote>(comment.vote);
-  const [likes, setLikes] = useState(comment.likes);
-  const [askSignIn, setAskSignIn] = useState(false);
-  const voting = useRef(false);
+  const [votes, setVotes] = useState<Votes>(comment);
   // (read again, a comment comes with the server's numbers)
-  useEffect(() => { setVote(comment.vote); setLikes(comment.likes); }, [comment.vote, comment.likes]);
-  useEffect(() => { if (user) setAskSignIn(false); }, [user]);
-  const cast = async (pressed: 'up' | 'down') => {
-    if (!user) { setAskSignIn(a => !a); return; }
-    if (voting.current) return;
-    voting.current = true;
-    const before = vote;
-    const after = nextVote(before, pressed);
-    setVote(after);
-    setLikes(n => likesAfter(n, before, after));
-    try {
-      const now = await voteComment(comment.id, after);
-      setVote(now.vote);
-      setLikes(now.likes);
-    } catch {
-      setVote(before);
-      setLikes(n => likesAfter(n, after, before));
-    } finally {
-      voting.current = false;
-    }
-  };
+  useEffect(() => { setVotes({ vote: comment.vote, likes: comment.likes }); }, [comment.vote, comment.likes]);
+  const { vote, likes } = votes;
+  const { cast, askSignIn } = useVote(votes, setVotes, v => voteComment(comment.id, v));
   const [armed, setArmed] = useState(false);
   const [gone, setGone] = useState(false);
   const [reported, setReported] = useState<Reported>(null);
@@ -387,7 +378,7 @@ const Comment = ({ comment, mine, admin, small = false, onDeleted, onBlock, onRe
           aria-label={t('watch.delete')}
           title={t('watch.delete')}
         >
-          {armed ? t('watch.deleteConfirm') : TRASH}
+          {armed ? t('watch.deleteConfirm') : <TrashIcon size={14} />}
         </button>
       ) : (
         <div ref={menuRef} className="relative flex-shrink-0">
@@ -418,7 +409,7 @@ const Comment = ({ comment, mine, admin, small = false, onDeleted, onBlock, onRe
               </button>
               {admin && (
                 <button type="button" role="menuitem" onClick={confirmDelete} className={`menu-item ${armed ? 'bg-red-500/20 text-red-200 hover:bg-red-500/25' : ''}`} data-comment-action="delete">
-                  <span className="flex-shrink-0">{TRASH}</span>
+                  <span className="flex-shrink-0"><TrashIcon size={14} /></span>
                   {t(armed ? 'watch.deleteConfirm' : 'watch.delete')}
                 </button>
               )}
@@ -465,7 +456,6 @@ const Thread = ({ comment, songId, limits, admin, focus = false, blockedKeys, is
       const page = await fetchReplies(comment.id);
       setLoaded(page.comments);
       setMore(page.more);
-      setAdded(a => a.filter(x => !page.comments.some(c => c.id === x.id)));
     } catch { /* the button stays */ } finally {
       setBusy(false);
     }
@@ -477,7 +467,7 @@ const Thread = ({ comment, songId, limits, admin, focus = false, blockedKeys, is
     setBusy(true);
     try {
       const page = await fetchReplies(comment.id, last.id);
-      setLoaded(l => [...(l ?? []), ...page.comments.filter(n => !(l ?? []).some(o => o.id === n.id))]);
+      setLoaded(l => append(l, page.comments));
       setMore(page.more);
     } catch { /* the button stays */ } finally {
       setBusy(false);
@@ -523,7 +513,7 @@ const Thread = ({ comment, songId, limits, admin, focus = false, blockedKeys, is
     onTotalChange(-1);
   };
 
-  const all = [...(loaded ?? []), ...added.filter(a => !(loaded ?? []).some(l => l.id === a.id))];
+  const all = append(loaded, added);
   const shown = all.filter(r => !isBlocked(r.user.username));
   // (the count is the server's; what is hidden here of what it sent comes off it)
   const counted = Math.max(shown.length, count - (all.length - shown.length));
@@ -649,18 +639,22 @@ const SongComments = ({ songId, total, onTotalChange, limits, onBlocksChange, fo
     return () => { gone = true; };
   }, [blockedKeys, songId]);
 
-  const loadMore = useCallback(async () => {
+  // (the party may go on to another song while a page or a posted comment is on its way: not for that one's list)
+  const songNow = useRef(songId);
+  songNow.current = songId;
+  const loadMore = async () => {
     const last = comments?.[comments.length - 1];
     if (!last || loading) return;
     setLoading(true);
     try {
       const page = await fetchComments(songId, last.id);
-      setComments(c => [...(c ?? []), ...page.comments.filter(n => !(c ?? []).some(o => o.id === n.id))]);
+      if (songNow.current !== songId) return;
+      setComments(c => append(c, page.comments));
       setMore(page.more);
     } catch { /* the button stays */ } finally {
       setLoading(false);
     }
-  }, [comments, loading, songId]);
+  };
 
   const blockWriter = async (person: SongComment['user']) => {
     await block(person);
@@ -682,11 +676,11 @@ const SongComments = ({ songId, total, onTotalChange, limits, onBlocksChange, fo
   const blockedCount = blocked.length;
   useEffect(() => { if (blockedCount === 0) setShowBlocked(false); }, [blockedCount]);
   // (the comment a link named stands first, and not a second time where the list has it)
-  const listed = comments && pinned ? [pinned, ...comments.filter(c => c.id !== pinned.id)] : comments;
-  const shown = listed?.filter(c => !isBlocked(c.user.username)) ?? null;
+  const listed = comments && pinned ? append([pinned], comments) : comments ?? [];
+  const shown = listed.filter(c => !isBlocked(c.user.username));
   // The song's number is the server's: for an account without the blocked already, for anyone else with them. What
   // is hidden here of what was sent comes off it
-  const counted = Math.max(0, total - ((listed?.length ?? 0) - (shown?.length ?? 0)));
+  const counted = Math.max(0, total - (listed.length - shown.length));
 
   return (
     <section aria-label={t('watch.comments', { count: counted })} data-song-comments="">
@@ -694,7 +688,7 @@ const SongComments = ({ songId, total, onTotalChange, limits, onBlocksChange, fo
       <Composer
         songId={songId}
         limits={limits}
-        onPosted={(c) => { setComments(list => [c, ...(list ?? [])]); onTotalChange(1); }}
+        onPosted={(c) => { if (songNow.current === songId) { setComments(list => [c, ...(list ?? [])]); onTotalChange(1); } }}
       />
       {comments === null ? (
         <div className="mt-6 space-y-5" aria-hidden="true">
@@ -717,11 +711,11 @@ const SongComments = ({ songId, total, onTotalChange, limits, onBlocksChange, fo
               {undoFailed && <span role="alert" className="ml-2 text-[#ff8a97]">{t('block.failed')}</span>}
             </p>
           )}
-          {shown && shown.length === 0 ? (
+          {shown.length === 0 ? (
             <p className="mt-6 text-sm text-white/45">{t('watch.noComments')}</p>
           ) : (
             <ul className="mt-6 space-y-5">
-              {(shown ?? []).map(c => (
+              {shown.map(c => (
                 <Thread
                   key={c.id === pinned?.id ? `${c.id}:focus` : c.id}
                   focus={c.id === pinned?.id}

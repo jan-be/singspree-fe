@@ -1,12 +1,11 @@
 import React, { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import AppSignupForm from "./AppSignupForm";
+import { promptPlaceClass, usePromptMoments } from "./promptCard";
 import { GooglePlayIcon } from "./SocialLinks";
 import { ask, closePrompt, engage, markAnswered, moveOn, useAppTestPrompt } from "../logic/appTestPrompt";
 import { useCardRoom, type PromptPlace } from "../logic/songPrompt";
 
-/** The home page asks a moment after it has settled, not as it appears */
-const HOME_DELAY_MS = 2500;
 /** The thanks names the address, for checking it */
 const THANKS_MS = 6000;
 
@@ -34,21 +33,7 @@ const AppTestPrompt = ({ where, between = false }: AppTestPromptProps) => {
   const [form, setForm] = useState(false);
   const [signedUp, setSignedUp] = useState(false);
 
-  // The party page asks when the score screen comes up; the next song takes an untouched card away
-  useEffect(() => {
-    if (where !== 'party') return;
-    if (between) ask('party'); else moveOn();
-  }, [where, between]);
-
-  // The home page asks once it has settled
-  useEffect(() => {
-    if (where !== 'home') return undefined;
-    const timer = setTimeout(() => ask('home'), HOME_DELAY_MS);
-    return () => clearTimeout(timer);
-  }, [where]);
-
-  // Leaving the page takes the card along, touched or not
-  useEffect(() => () => moveOn(true), []);
+  usePromptMoments(where, between, { ask, moveOn });
 
   useEffect(() => {
     if (!signedUp) return undefined;
@@ -58,15 +43,11 @@ const AppTestPrompt = ({ where, between = false }: AppTestPromptProps) => {
 
   if (!open) return null;
 
-  const place = where === 'party'
-    ? 'z-[60] bottom-2 inset-x-2 mx-auto max-w-sm lg:bottom-4 lg:inset-x-auto lg:right-4 lg:mx-0 lg:w-80'
-    : 'z-50 bottom-14 inset-x-3 sm:inset-x-auto sm:right-4 sm:w-80';
-
   return (
     <section
       ref={room}
       aria-labelledby="app-test-title"
-      className={`pop fixed rounded-2xl p-3.5 shadow-[0_12px_40px_rgba(0,0,0,0.45)] animate-slide-up ${place}`}
+      className={`pop fixed rounded-2xl p-3.5 shadow-[0_12px_40px_rgba(0,0,0,0.45)] animate-slide-up ${promptPlaceClass(where)}`}
     >
       <div className="flex items-start gap-3">
         <span className="flex-shrink-0 w-10 h-10 grid place-items-center rounded-xl bg-white/10 text-white [&>svg]:w-[22px] [&>svg]:h-[22px]">{GooglePlayIcon}</span>

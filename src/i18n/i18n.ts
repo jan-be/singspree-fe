@@ -24,13 +24,8 @@ import vi from './locales/vi.json';
 import sv from './locales/sv.json';
 import tl from './locales/tl.json';
 
-export const supportedLanguages = [
-  'en', 'de', 'nl', 'ja', 'ko', 'es', 'pt',
-  'fr', 'it', 'tr', 'zh', 'zh-TW', 'th', 'id',
-  'pl', 'ru', 'ar', 'hi', 'vi', 'sv', 'tl',
-];
-
-export const languageNames = {
+/** language code -> its own name, in the order the lists show them */
+export const languageNames: Record<string, string> = {
   en: 'English',
   de: 'Deutsch',
   nl: 'Nederlands',
@@ -53,6 +48,7 @@ export const languageNames = {
   sv: 'Svenska',
   tl: 'Filipino',
 };
+export const supportedLanguages = Object.keys(languageNames);
 
 i18n
   .use(LanguageDetector)
@@ -87,10 +83,7 @@ i18n
       escapeValue: false, // React already escapes
     },
     detection: {
-      // 1. Check localStorage override (user explicitly picked a language)
-      // 2. Check browser language
-      // URL path detection is handled by the router, not by i18next detector,
-      // because we need it to work before i18n initializes.
+      // The language someone picked, else the browser's
       order: ['localStorage', 'navigator'],
       lookupLocalStorage: 'singspree-lang',
       caches: ['localStorage'],
@@ -105,10 +98,9 @@ const syncHtmlLang = (lng: string) => {
 syncHtmlLang(i18n.language);
 i18n.on('languageChanged', syncHtmlLang);
 
-/** The page in `lang` from now on, kept for the next visit (the detection above reads it first) */
+/** The page in `lang` from now on, kept for the next visit (the detector's cache above) */
 export function chooseLanguage(lang: string) {
   if (lang === (i18n.language || 'en')) return;
-  try { localStorage.setItem('singspree-lang', lang); } catch { /* private mode */ }
   void i18n.changeLanguage(lang);
 }
 

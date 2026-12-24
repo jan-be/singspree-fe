@@ -24,7 +24,7 @@
  * Chrome plays a remote WebRTC stream into Web Audio only while the stream is
  * also attached to a media element: each gets a muted <audio>.
  */
-import { countKind, newNotes, noteState, pairSummary, routeOf, tuneOpusAnswer, watchPairs } from './voiceLink';
+import { countKind, newNotes, noteState, pairSummary, peerConfig, routeOf, tryReport, tuneOpusAnswer, watchPairs } from './voiceLink';
 import { createHowlDetector, dbToGain, feedbackCap, gainToDb, HOWL_MEMORY_S } from './voiceGuard';
 import guardWorkletUrl from './VoiceGuardWorklet.ts?worker&url';
 import VoiceLoopWorker from './VoiceLoopWorker.ts?worker';
@@ -108,6 +108,8 @@ export interface VoiceMixer {
   handleSignal(from: string, signal: VoiceSignal): void;
   /** the singer left the party */
   drop(name: string): void;
+  /** the singer's account was renamed (player:renamed): their connection and level stay theirs */
+  rename(from: string, to: string): void;
   singers(): VoiceSingerView[];
   /** the voices together on their way to the speakers, for a meter; null while there are none */
   output(): AudioNode | null;
@@ -198,15 +200,12 @@ export function createVoiceMixer({ send, iceServers, relayOnly = false, onChange
   let bus: GainNode | null = null;
   let wet: GainNode | null = null;
   let echoNodes: AudioNode[] = [];
-  let workletReady: Promise<boolean> | null = null;
   let hasWorklet = false;
   let singersLevel = 0.8, master = 1, echo = false;
   let loopWorker: Worker | null = null;
   let tick: ReturnType<typeof setInterval> | null = null;
   let statsTick: ReturnType<typeof setInterval> | null = null;
-  let closed = false;
 
-  const changed = () => onChange();
   const onAir = () => [...singers.values()].filter(s => s.chain).length;
 
   // ── the bus: the singers' level × the page's volume, plus the echo effect ──
@@ -258,7 +257,7 @@ export function createVoiceMixer({ send, iceServers, relayOnly = false, onChange
         guardSay(s, { type: 'coupling', value: data.coupling });
         applyCaps();
         if (first) log(`voices: ${s.name} comes out ${Math.round(data.lag * 1000)} ms late, the speakers come back at ${gainToDb(data.coupling).toFixed(1)} dB (z=${data.z.toFixed(1)})`);
-        changed();
+        onChange();
       };
     } catch { loopWorker = null; }
     return loopWorker;
@@ -319,7 +318,7 @@ export function createVoiceMixer({ send, iceServers, relayOnly = false, onChange
     applyCaps();
     startTicks();
     log(`voices: ${s.name} on the speakers (${s.kind}${guard ? '' : ', no guard'})`);
-    changed();
+    onChange();
   };
   const dropChain = (s: Singer) => {
     const ch = s.chain;
@@ -376,17 +375,17 @@ export function createVoiceMixer({ send, iceServers, relayOnly = false, onChange
       const reading = s.detector.push(ch.spectrum, ch.ctx.sampleRate / FFT);
       // a howl long ago no longer holds the ceiling down
       const kept = s.howlTimes.filter(at => now - at < HOWL_MEMORY_S * 1000);
-      if (kept.length !== s.howlTimes.length) { s.howlTimes = kept; applyCaps(); changed(); }
+      if (kept.length !== s.howlTimes.length) { s.howlTimes = kept; applyCaps(); onChange(); }
       if (reading.howl) {
         s.howlTimes.push(now);
         s.duckUntil = now + DUCK_S * 1000;
         log(`voices: ${s.name} rang at ${Math.round(reading.freq)} Hz: turned down, ceiling now ${gainToDb(feedbackCap({ coupling: s.coupling, singers: onAir(), echo, howls: s.howlTimes.length })).toFixed(1)} dB`);
         applyCaps();
-        changed();
+        onChange();
       } else if (s.duckUntil && now >= s.duckUntil) {
         s.duckUntil = 0;
         applyCaps();
-        changed();
+        onChange();
       }
     }
     if (!any) stopTicks();
@@ -439,8 +438,7 @@ export function createVoiceMixer({ send, iceServers, relayOnly = false, onChange
     s.stopPairs?.();
     s.stopPairs = null;
     if (!notes || !link) return Promise.resolve();
-    const base = { link, singer: s.name, side: 'host' as const, result, ms: Math.round(performance.now() - notes.t0), answered: true,
-      local: notes.local, remote: notes.remote, states: notes.states.join(' '), peak: notes.peak };
+    const base = { link, singer: s.name, side: 'host' as const, result, ...tryReport(notes), answered: true };
     return pc.getStats().then(
       stats => report({ ...base, pairs: pairSummary(stats), ...(result === 'connected' ? routeOf(stats) : {}) }),
       () => report({ ...base, pairs: null }),
@@ -449,13 +447,7 @@ export function createVoiceMixer({ send, iceServers, relayOnly = false, onChange
   const endConnection = (s: Singer, bye: boolean) => {
     s.stopPairs?.();
     s.stopPairs = null;
-    if (s.pc) {
-      s.pc.onicecandidate = null;
-      s.pc.onconnectionstatechange = null;
-      s.pc.oniceconnectionstatechange = null;
-      s.pc.ontrack = null;
-      try { s.pc.close(); } catch { /* */ }
-    }
+    try { s.pc?.close(); } catch { /* */ }
     if (bye && s.link) send(s.name, { link: s.link, bye: true });
     s.pc = null;
     s.link = null;
@@ -483,18 +475,18 @@ export function createVoiceMixer({ send, iceServers, relayOnly = false, onChange
     s.copy = null;
     singers.delete(s.name);
     applyCaps();
-    changed();
+    onChange();
   };
 
-  const answer = async (s: Singer, from: string, signal: VoiceSignal & { description: NonNullable<VoiceSignal['description']> }) => {
+  const answer = async (s: Singer, signal: VoiceSignal & { description: NonNullable<VoiceSignal['description']> }) => {
     endConnection(s, false);
     setStream(s, null);
     const link = signal.link;
     s.link = link;
     let pc: MixerPeer;
-    try { pc = peer({ iceServers: iceServers(), bundlePolicy: 'max-bundle', ...(relayOnly ? { iceTransportPolicy: 'relay' as const } : {}) }); } catch (e) {
+    try { pc = peer(peerConfig(iceServers(), relayOnly)); } catch (e) {
       log(`voices: no RTCPeerConnection (${e instanceof Error ? e.message : e})`);
-      send(from, { link, bye: true });
+      remove(s, true);
       return;
     }
     s.pc = pc;
@@ -504,7 +496,7 @@ export function createVoiceMixer({ send, iceServers, relayOnly = false, onChange
     pc.onicecandidate = ({ candidate }) => {
       if (s.pc !== pc) return;
       if (candidate) countKind(notes.local, candidate.candidate);
-      send(from, { link, candidate: candidate ? candidate.toJSON() : null });
+      send(s.name, { link, candidate: candidate ? candidate.toJSON() : null });
     };
     pc.oniceconnectionstatechange = () => { if (s.pc === pc && pc.iceConnectionState) noteState(notes, pc.iceConnectionState); };
     pc.ontrack = ({ track, streams, receiver }) => {
@@ -528,7 +520,7 @@ export function createVoiceMixer({ send, iceServers, relayOnly = false, onChange
         return;
       }
       if (st === 'connected' && !was) reportOn(s, pc, 'connected');
-      if (was !== s.connected) changed();
+      if (was !== s.connected) onChange();
     };
     try {
       await pc.setRemoteDescription(signal.description);
@@ -539,29 +531,25 @@ export function createVoiceMixer({ send, iceServers, relayOnly = false, onChange
       const tuned = { type: 'answer' as const, sdp: tuneOpusAnswer(desc.sdp ?? '') };
       await pc.setLocalDescription(tuned);
       if (s.pc !== pc) return;
-      send(from, { link, description: tuned });
-      changed();
+      send(s.name, { link, description: tuned });
+      onChange();
     } catch (e) {
       if (s.pc !== pc) return;
-      log(`voices: ${from}'s offer failed (${e instanceof Error ? e.message : e})`);
-      send(from, { link, bye: true });
-      remove(s, false);
+      log(`voices: ${s.name}'s offer failed (${e instanceof Error ? e.message : e})`);
+      remove(s, true);
     }
   };
 
   return {
     attach(next, nextMusic) {
-      if (closed) return;
       if (next !== ctx) {
         for (const s of singers.values()) dropChain(s);
         dropBus();
         ctx = next;
         hasWorklet = false;
         buildBus(next);
-        const c = next;
-        workletReady = loadWorklet(c);
-        workletReady.then(ok => {
-          if (ctx !== c || !ok) return;
+        loadWorklet(next).then(ok => {
+          if (ctx !== next || !ok) return;
           hasWorklet = true;
           // the chains made meanwhile get their guard
           for (const s of singers.values()) { dropChain(s); buildChain(s); }
@@ -583,7 +571,7 @@ export function createVoiceMixer({ send, iceServers, relayOnly = false, onChange
       if (on === enabled) return;
       enabled = on;
       if (!on) for (const s of [...singers.values()]) remove(s, true);
-      changed();
+      onChange();
     },
     get enabled() { return enabled; },
     setLevels(level, volume) {
@@ -599,7 +587,7 @@ export function createVoiceMixer({ send, iceServers, relayOnly = false, onChange
       s.level = level;
       if (s.chain) s.chain.gain.gain.setTargetAtTime(level, s.chain.ctx.currentTime, 0.02);
       applyCaps();
-      changed();
+      onChange();
     },
     setEcho(on) {
       echo = on;
@@ -619,14 +607,13 @@ export function createVoiceMixer({ send, iceServers, relayOnly = false, onChange
       local.from = track;
       local.connected = true;
       setStream(local, new MediaStream([local.copy]));
-      changed();
+      onChange();
     },
     handleSignal(from, signal) {
-      if (closed) return;
       const s = singers.get(from);
       if (signal.description?.type === 'offer') {
         if (!enabled) { send(from, { link: signal.link, bye: true }); return; }
-        answer(singer(from, 'remote'), from, signal as VoiceSignal & { description: NonNullable<VoiceSignal['description']> });
+        answer(singer(from, 'remote'), signal as VoiceSignal & { description: NonNullable<VoiceSignal['description']> });
         return;
       }
       if (!s || s.link !== signal.link) return; // an older connection's
@@ -648,6 +635,16 @@ export function createVoiceMixer({ send, iceServers, relayOnly = false, onChange
       const s = singers.get(name);
       if (s) remove(s, s.kind === 'remote');
     },
+    rename(from, to) {
+      const level = levels.get(from);
+      if (level !== undefined) { levels.delete(from); levels.set(to, level); }
+      const s = singers.get(from);
+      if (s?.kind !== 'remote') return; // (this page's own microphones: usePartyVoices sets them anew under their name)
+      singers.delete(from);
+      s.name = to;
+      singers.set(to, s);
+      onChange();
+    },
     singers() {
       const now = performance.now();
       return [...singers.values()].map(s => ({
@@ -661,9 +658,10 @@ export function createVoiceMixer({ send, iceServers, relayOnly = false, onChange
     output: () => bus,
     close() {
       for (const s of [...singers.values()]) remove(s, true);
-      closed = true;
+      enabled = false;
       stopTicks();
       dropBus();
+      ctx = music = null; // (attach builds it all anew: React's dev mode closes and reuses it)
       loopWorker?.terminate();
       loopWorker = null;
     },

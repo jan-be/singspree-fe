@@ -1,12 +1,10 @@
 {
   "hero": {
-    "tagline": "Ubah layar apa pun jadi panggung karaoke, gratis.",
     "joinParty": "Gabung Pesta"
   },
   "search": {
     "placeholder": "Cari lagu atau tempel URL YouTube...",
     "lookingUp": "Mencari video...",
-    "noMatch": "Tidak ditemukan hasil untuk \"{{title}}\". Lagu ini belum ada di database kami.",
     "videoNotFound": "Video ini tidak dapat ditemukan.",
     "lookupFailed": "Gagal mencari video ini. Silakan coba lagi.",
     "matchesFor": "Hasil untuk \"{{title}}\"",
@@ -243,12 +241,7 @@
     "all": "Semua"
   },
   "activeSession": {
-    "label": "Pesta Aktif",
-    "asUser": "sebagai {{username}} ({{role}})",
-    "host": "tuan rumah",
-    "joiner": "peserta",
-    "rejoin": "Gabung Kembali",
-    "leave": "Keluar"
+    "host": "tuan rumah"
   },
   "join": {
     "title": "Gabung Pesta",
@@ -292,7 +285,6 @@
     "apiUnreachable": "Tidak dapat menghubungi singspree.com",
     "apiUnreachableHint": "Lagu gagal dimuat. Periksa koneksimu lalu coba lagi.",
     "retry": "Coba lagi",
-    "micNotActive": "Mikrofon tidak aktif",
     "defaultHost": "Tuan Rumah",
     "pickASong": "Pick a song to start the party",
     "browseSongs": "Browse Songs",
@@ -330,7 +322,6 @@
     "pickNextHint": "Pilih lagu berikutnya di bawah – semua ikut",
     "people": "Di pesta ini",
     "copyLink": "Salin tautan",
-    "enlargeQr": "Perbesar kode QR",
     "joiningSwitch": "Izinkan gabung lewat kode QR atau tautan",
     "joiningClosed": "Bergabung ditutup",
     "joiningClosedHint": "Hanya yang sudah ada di pesta yang bisa masuk lagi.",
@@ -387,7 +378,6 @@
     "popInHint": "Tutup jendela ini dan tampilkan antrean lagi di jendela pesta",
     "poppedOut": "Antrean terbuka di jendela tersendiri. Klik untuk membawanya ke depan.",
     "nowPlaying": "Sedang diputar",
-    "singing": "Sedang bernyanyi",
     "moreSingers": "+{{count}} lainnya",
     "searchOrPaste": "Cari lagu atau tempel tautan YouTube",
     "addSong": "Tambah lagu",
@@ -491,7 +481,6 @@
     "fixTiming": "Perbaiki waktu",
     "gapCorrection": "Koreksi Jeda",
     "ms": "md",
-    "save": "Simpan",
     "prevLine": "Prev line",
     "nextLine": "Next line",
     "lines": "lines",
@@ -500,8 +489,7 @@
     "localOnly": "Hanya di perangkat ini",
     "submitGlobal": "Kirim untuk semua",
     "submitted": "Terkirim, terima kasih!",
-    "submitFailed": "Gagal mengirim, coba lagi",
-    "signInToSubmit": "Masuk untuk mengirim penyesuaianmu ke semua orang"
+    "submitFailed": "Gagal mengirim, coba lagi"
   },
   "report": {
     "menu": "Laporkan masalah",
@@ -753,7 +741,6 @@
     "signIn": "Masuk",
     "signOut": "Keluar",
     "createAccount": "Buat akun",
-    "username": "Nama pengguna",
     "password": "Kata sandi",
     "newPassword": "Kata sandi baru",
     "passkeyHint": "Passkey adalah sidik jari, wajah, atau PIN perangkatmu: tidak perlu diingat, tidak bisa bocor.",
@@ -789,7 +776,6 @@
       "google_needed": "Tambahkan alamat e-mail terlebih dahulu"
     },
     "email": "Alamat email",
-    "emailHint": "Hanya untuk masuk. Tanpa buletin.",
     "codeSentTo": "Kami mengirim kode enam digit ke {{email}}.",
     "code": "Kode",
     "continue": "Lanjut",
@@ -835,7 +821,6 @@
     "recent": "Baru dinyanyikan",
     "stoppedAt": "Dihentikan di {{percent}}",
     "stoppedHint": "Tidak dihitung untuk skor terbaik atau bintang: lagu dihentikan sebelum selesai",
-    "noScores": "Belum ada skor tersimpan, ayo nyanyi!",
     "noScoresOther": "{{username}} belum menyimpan skor.",
     "notFound": "Tidak ada akun dengan nama itu.",
     "showMore": "Tampilkan lebih banyak",
@@ -1068,8 +1053,7 @@
     "aiChartsCount": "Sisa {{left}} dari {{daily}}",
     "aiChartsHint": "AI kami membuat karaoke untuk video YouTube yang belum ada di SingSpree. Kamu bisa membuat {{daily}} per hari, dan masing-masing dihitung selama 24 jam.",
     "aiChartsNext": "Kamu sudah memakai semua {{daily}}. Yang berikutnya tersedia pukul {{time}}.",
-    "aiChartsBonus": "{{count}} per hari sampai {{date}}: terima kasih kami karena sudah mampir di Product Hunt.",
-    "aiChartsOffer": "Mampir ke Product Hunt, dan sebagai ucapan terima kasih kamu bisa membuat {{count}} per hari selama {{days}} hari."
+    "aiChartsBonus": "{{count}} per hari sampai {{date}}: terima kasih kami karena sudah mampir di Product Hunt."
   },
   "camera": {
     "title": "Kamera",
@@ -1155,14 +1139,5 @@
     "picture": "Foto",
     "name": "Nama",
     "behaviour": "Perilaku"
-  },
-  "productHunt": {
-    "title": "SingSpree baru saja meluncur di Product Hunt",
-    "text": "Mampir dan sapa kami! Sebagai ucapan terima kasih, kamu bisa membuat {{count}} karaoke buatan AI per hari selama sebulan.",
-    "visit": "Sapa kami",
-    "thanks": "Terima kasih! Kamu bisa membuat {{count}} karaoke buatan AI per hari sampai {{date}}.",
-    "thanksShort": "Terima kasih!",
-    "thanksSignIn": "Terima kasih! {{count}} karaoke buatan AI per hari menunggumu:",
-    "close": "Tutup"
   }
 }

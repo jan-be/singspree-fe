@@ -1,12 +1,10 @@
 {
   "hero": {
-    "tagline": "Gör vilken skärm som helst till en karaokescen – gratis.",
     "joinParty": "Gå med i fest"
   },
   "search": {
     "placeholder": "Sök låtar eller klistra in en YouTube-URL...",
     "lookingUp": "Söker upp video...",
-    "noMatch": "Ingen träff hittades för \"{{title}}\". Den här låten finns inte i vår databas ännu.",
     "videoNotFound": "Videon kunde inte hittas.",
     "lookupFailed": "Kunde inte slå upp videon. Försök igen.",
     "matchesFor": "Träffar för \"{{title}}\"",
@@ -245,12 +243,7 @@
     "all": "Alla"
   },
   "activeSession": {
-    "label": "Aktiv fest",
-    "asUser": "som {{username}} ({{role}})",
-    "host": "värd",
-    "joiner": "deltagare",
-    "rejoin": "Gå med igen",
-    "leave": "Lämna"
+    "host": "värd"
   },
   "join": {
     "title": "Gå med i fest",
@@ -294,7 +287,6 @@
     "apiUnreachable": "Kan inte nå singspree.com",
     "apiUnreachableHint": "Låten kunde inte laddas. Kontrollera din anslutning och försök igen.",
     "retry": "Försök igen",
-    "micNotActive": "Mikrofon inte aktiv",
     "defaultHost": "Värd",
     "pickASong": "Pick a song to start the party",
     "browseSongs": "Browse Songs",
@@ -332,7 +324,6 @@
     "pickNextHint": "Välj nästa låt nedan – alla följer med",
     "people": "På den här festen",
     "copyLink": "Kopiera länk",
-    "enlargeQr": "Förstora QR-koden",
     "joiningSwitch": "Tillåt att gå med via QR-kod eller länk",
     "joiningClosed": "Stängt för nya",
     "joiningClosedHint": "Bara de som redan är med i festen kan komma tillbaka.",
@@ -389,7 +380,6 @@
     "popInHint": "Stäng det här fönstret och visa kön i festfönstret igen",
     "poppedOut": "Kön är öppen i ett eget fönster. Klicka för att ta fram det.",
     "nowPlaying": "Spelas nu",
-    "singing": "Sjunger",
     "moreSingers": "+{{count}} till",
     "searchOrPaste": "Sök låtar eller klistra in en YouTube-länk",
     "addSong": "Lägg till en låt",
@@ -493,7 +483,6 @@
     "fixTiming": "Fixa timing",
     "gapCorrection": "Gapkorrigering",
     "ms": "ms",
-    "save": "Spara",
     "prevLine": "Prev line",
     "nextLine": "Next line",
     "lines": "lines",
@@ -502,8 +491,7 @@
     "localOnly": "Bara på den här enheten",
     "submitGlobal": "Skicka in för alla",
     "submitted": "Skickat, tack!",
-    "submitFailed": "Kunde inte skicka, försök igen",
-    "signInToSubmit": "Logga in för att skicka in din timing för alla"
+    "submitFailed": "Kunde inte skicka, försök igen"
   },
   "report": {
     "menu": "Rapportera ett problem",
@@ -755,7 +743,6 @@
     "signIn": "Logga in",
     "signOut": "Logga ut",
     "createAccount": "Skapa konto",
-    "username": "Användarnamn",
     "password": "Lösenord",
     "newPassword": "Nytt lösenord",
     "passkeyHint": "En nyckel (passkey) är din enhets fingeravtryck, ansikte eller PIN – inget att komma ihåg, inget som kan läcka.",
@@ -791,7 +778,6 @@
       "google_needed": "Lägg till en e-postadress först"
     },
     "email": "E-postadress",
-    "emailHint": "Används bara för att logga in. Inga nyhetsbrev.",
     "codeSentTo": "Vi har skickat en sexsiffrig kod till {{email}}.",
     "code": "Kod",
     "continue": "Fortsätt",
@@ -838,7 +824,6 @@
     "recent": "Nyligen sjungna",
     "stoppedAt": "Stoppad vid {{percent}}",
     "stoppedHint": "Räknas inte till bästa poäng eller stjärnor: låten stoppades före slutet",
-    "noScores": "Inga sparade poäng än – gå och sjung något!",
     "noScoresOther": "{{username}} har inte sparat några poäng än.",
     "notFound": "Inget konto med det namnet.",
     "showMore": "Visa fler",
@@ -1073,8 +1058,7 @@
     "aiChartsCount": "{{left}} av {{daily}} kvar",
     "aiChartsHint": "Vår AI gör karaoke till YouTube-videor som SingSpree inte har än. Du kan göra {{daily}} om dagen, och varje räknas i 24 timmar.",
     "aiChartsNext": "Du har gjort alla {{daily}}. Nästa blir ledig kl. {{time}}.",
-    "aiChartsBonus": "{{count}} om dagen till den {{date}}: vårt tack för att du tittade förbi på Product Hunt.",
-    "aiChartsOffer": "Titta förbi på Product Hunt, så kan du som tack göra {{count}} om dagen i {{days}} dagar."
+    "aiChartsBonus": "{{count}} om dagen till den {{date}}: vårt tack för att du tittade förbi på Product Hunt."
   },
   "camera": {
     "title": "Kamera",
@@ -1165,14 +1149,5 @@
     "picture": "Bild",
     "name": "Namn",
     "behaviour": "Beteende"
-  },
-  "productHunt": {
-    "title": "SingSpree har precis lanserats på Product Hunt",
-    "text": "Kom förbi och säg hej! Som tack för besöket kan du göra {{count}} AI-karaokelåtar om dagen i en månad.",
-    "visit": "Säg hej",
-    "thanks": "Tack! Du kan göra {{count}} AI-karaokelåtar om dagen till den {{date}}.",
-    "thanksShort": "Tack!",
-    "thanksSignIn": "Tack! Dina {{count}} AI-karaokelåtar om dagen väntar på dig:",
-    "close": "Stäng"
   }
 }

@@ -174,6 +174,15 @@ describe('an extra microphone as a singer', () => {
     singer.close();
   });
 
+  test('switched off while its microphone still opens: that one is let go of as it comes', async () => {
+    const { singer, mic, states } = setup();
+    const opening = singer.openMic();
+    singer.closeMic();
+    await opening;
+    expect(mic.stopMicInput).toHaveBeenCalledTimes(1);
+    expect(states.at(-1)?.phase).toBe('off');
+  });
+
   test('sings at its own level: joins with it, changes it once, and a rejoin keeps it', () => {
     let open: SingerSocketOptions['onOpen'] = () => {};
     const keep = vi.fn((options: SingerSocketOptions) => { open = options.onOpen; return { close: vi.fn() }; });

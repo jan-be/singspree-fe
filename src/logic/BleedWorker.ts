@@ -4,7 +4,7 @@
 //
 // Messages in (each tagged with the song's `epoch`; anything from an older
 // song is dropped):
-//   { type: 'reset', epoch, options }                  a new song (estimator options, see createBleedEstimator)
+//   { type: 'reset', epoch }                           a new song
 //   { type: 'reference', epoch, samples, rate }        the instrumental stem, mono, at `rate`
 //   { type: 'audio', epoch, samples, posEnds }         mic hops at 16 kHz, HOP samples each, and the capture clock
 //                                                      at the end of each
@@ -21,7 +21,7 @@ let lastChunks = -1;
 self.onmessage = ({ data }: MessageEvent<BleedWorkerRequest>) => {
   if (data.type === 'reset') {
     epoch = data.epoch;
-    est = createBleedEstimator(data.options);
+    est = createBleedEstimator();
     lastChunks = -1;
     return;
   }

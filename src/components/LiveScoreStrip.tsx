@@ -50,7 +50,7 @@ const LiveScoreStrip = ({ store, scores, colors, avatars, me, parts, difficultie
   );
   const [view, setView] = useState(read);
   const keyRef = useRef(view.key);
-  const numbers = useRef(new Map<string, { el: HTMLSpanElement; score: number }>()); // username -> { el, score } of the number on screen
+  const numbers = useRef(new Map<string, { el: HTMLSpanElement; score: number }>()); // username -> the number's element and the score last written there (NaN after a render: React may have left an older one)
   const meters = useRef(new Map<string, HTMLSpanElement>()); // username -> their stars
 
   useEffect(() => {
@@ -91,7 +91,7 @@ const LiveScoreStrip = ({ store, scores, colors, avatars, me, parts, difficultie
               <span className={`text-xs font-medium text-white/90 truncate ${list ? 'flex-1 min-w-0' : 'max-w-[7rem]'}`}>{r.username}</span>
               {duet && <span className="text-[10px] font-semibold text-white/60">P{parts?.[r.username] ?? 1}</span>}
               <span
-                ref={el => { if (el) numbers.current.set(r.username, { el, score: r.score }); else numbers.current.delete(r.username); }}
+                ref={el => { if (el) numbers.current.set(r.username, { el, score: NaN }); else numbers.current.delete(r.username); }}
                 className="text-xs font-bold tabular-nums"
               >
                 {r.score.toLocaleString()}

@@ -94,7 +94,7 @@ describe('createFrameGovernor', () => {
   });
 
   it('undoes a step down that does not hold, and waits longer before the next', () => {
-    const g = createFrameGovernor({ maxDivisor: 2, probationMs: 2000 });
+    const g = createFrameGovernor({ levels: [{ divisor: 1 }, { divisor: 2 }], probationMs: 2000 });
     const clock = { now: 0 };
     run(g, clock, 1000 / 60, 500);
     until(g, clock, 50, () => g.divisor === 2, 3000);

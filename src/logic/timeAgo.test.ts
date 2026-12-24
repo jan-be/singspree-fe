@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { timeAgo } from './timeAgo';
 
 const now = Date.UTC(2026, 8, 19, 12, 0, 0);
-const ago = (ms: number) =>timeAgo(new Date(now - ms), { now, lang: 'en' });
+const ago = (ms: number) => timeAgo(new Date(now - ms), { now, lang: 'en' });
 
 describe('timeAgo', () => {
   it('picks the unit that fits the distance', () => {
@@ -16,6 +16,11 @@ describe('timeAgo', () => {
     expect(ago(60 * 24 * 3600_000)).toBe('2 mo. ago');
     expect(ago(400 * 24 * 3600_000)).toBe('last yr.');
     expect(ago(800 * 24 * 3600_000)).toBe('2 yr. ago');
+  });
+
+  it('never shows a full unit as sixty of the smaller one', () => {
+    expect(ago(59_700)).toBe('1 min. ago');
+    expect(ago(3590_000)).toBe('1 hr. ago');
   });
 
   it('works forwards, from ISO strings and epoch numbers, and shrugs at garbage', () => {

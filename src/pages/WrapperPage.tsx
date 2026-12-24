@@ -8,9 +8,8 @@ import AppMenu from "../components/AppMenu";
 import SideMenu from "../components/SideMenu";
 import { inOurApp } from "../logic/androidApp";
 
-export interface WrapperPageProps {
+interface WrapperPageProps {
   children?: React.ReactNode;
-  hideFooter?: boolean;
   /** extra buttons in the top bar, left of the account (the front page's Join Party) */
   navActions?: React.ReactNode;
 }
@@ -43,9 +42,16 @@ const WrapperPage = (props: WrapperPageProps) => {
         {props.children}
       </main>
 
-      {!props.hideFooter && !inApp && <Footer />}
+      {!inApp && <Footer />}
     </div>
   );
 };
+
+/** A page of text: its words on one panel */
+export const TextPage = ({ children }: { children: React.ReactNode }) => (
+  <WrapperPage>
+    <div className="max-w-3xl mx-auto rounded-3xl bg-panel border border-white/10 px-5 py-8 sm:px-12 sm:py-12">{children}</div>
+  </WrapperPage>
+);
 
 export default WrapperPage;

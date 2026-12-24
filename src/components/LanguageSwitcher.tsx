@@ -1,9 +1,7 @@
-import React, { useState, useRef, useEffect } from "react";
+import React, { useState, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { supportedLanguages, languageNames, chooseLanguage } from "../i18n/i18n";
-
-/** language code -> its own name; i18next's language may be one without a name here */
-const NAMES: Record<string, string | undefined> = languageNames;
+import { useCloseOnPressOutside } from "../logic/useCloseOnPressOutside";
 
 /**
  * Compact language switcher dropdown.
@@ -16,15 +14,7 @@ const LanguageSwitcher = () => {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
-  // Close on outside click
-  useEffect(() => {
-    if (!open) return;
-    const handler = (e: MouseEvent) => {
-      if (ref.current && !(e.target instanceof Node && ref.current.contains(e.target))) setOpen(false);
-    };
-    document.addEventListener("mousedown", handler);
-    return () => document.removeEventListener("mousedown", handler);
-  }, [open]);
+  useCloseOnPressOutside(open, setOpen, ref);
 
   const currentLang = i18n.language || "en";
 
@@ -45,7 +35,7 @@ const LanguageSwitcher = () => {
           <path d="M2 12h20" />
           <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
         </svg>
-        {NAMES[currentLang] || currentLang}
+        {languageNames[currentLang] || currentLang}
         <svg className={`w-3 h-3 transition-transform ${open ? "rotate-180" : ""}`} viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="2">
           <path d="M3 5l3 3 3-3" />
         </svg>
@@ -63,7 +53,7 @@ const LanguageSwitcher = () => {
                   : ""
               }`}
             >
-              {NAMES[sl] || sl}
+              {languageNames[sl]}
             </button>
           ))}
         </div>

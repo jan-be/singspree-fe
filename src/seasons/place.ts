@@ -52,11 +52,14 @@ export function zonePlace(zone: string): Place {
   return { country, south: SOUTH.test(zone) };
 }
 
-/** Where this visitor is, by their device's time zone */
-export function visitorPlace(): Place {
+/** The time zone this device is set to, '' where the browser cannot say */
+export function deviceZone(): string {
   try {
-    return zonePlace(Intl.DateTimeFormat().resolvedOptions().timeZone ?? '');
+    return Intl.DateTimeFormat().resolvedOptions().timeZone ?? '';
   } catch {
-    return { country: null, south: false };
+    return '';
   }
 }
+
+/** Where this visitor is, by their device's time zone */
+export const visitorPlace = () => zonePlace(deviceZone());

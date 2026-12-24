@@ -1,7 +1,8 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../logic/AuthContext';
+import { useCloseOnPressOutside } from '../logic/useCloseOnPressOutside';
 import Avatar from './Avatar';
 import NotificationBell from './NotificationBell';
 
@@ -37,12 +38,7 @@ const AccountMenu = () => {
   const navigate = useNavigate();
   const location = useLocation();
 
-  useEffect(() => {
-    if (!open) return;
-    const handler = (e: MouseEvent) => { if (ref.current && !(e.target instanceof Node && ref.current.contains(e.target))) setOpen(false); };
-    document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
-  }, [open]);
+  useCloseOnPressOutside(open, setOpen, ref);
 
   if (loading) return <div className="w-7 h-7" aria-hidden="true" />;
 

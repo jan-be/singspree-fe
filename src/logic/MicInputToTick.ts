@@ -28,7 +28,7 @@ export interface HitNote {
   at?: number;
 }
 
-/** The chart timing a player's notes are scored against (calcScore reads these four) */
+/** The chart timing a player's notes are scored against (scoreNotes reads these four) */
 export interface ScoringChart {
   bpm: number;
   gap: number;
@@ -36,7 +36,7 @@ export interface ScoringChart {
   lyricLines: readonly LyricLine[];
 }
 
-/** Every singer's notes by username (getAndSetHitNotesByPlayer, applyRemoteNotes) */
+/** Every singer's notes by username, in a map without a prototype (a name can be "constructor": liveStore.ts) */
 export type HitNotesByPlayer = Record<string, PlayerNotes>;
 
 /** A batch entry of others' notes from the server */
@@ -55,26 +55,17 @@ export interface RemoteNote extends HitNote {
  * number is the one scoring every note gave.
  */
 class PlayerNotes {
-  declare notes: HitNote[];
-  declare judgedBy: ScoringChart;
-  declare tolerance: number;
-  declare unscored: boolean;
-  declare scored: number;
+  notes: HitNote[] = [];
+  // What the newest local note was judged against (gap is copied, the host's
+  // timing fix moves it in place), and whether the score over the notes as
+  // they are now is still to be worked out (nothing is scored before the first
+  // judge(), which sets them all)
+  judgedBy: ScoringChart = { bpm: 0, gap: 0, lyricRefs: [], lyricLines: [] };
+  tolerance = DEFAULT_TOLERANCE;
+  unscored = false;
+  scored = 0;
   /** a link brings this singer's notes too (noteLink.ts), so they can come twice and out of order */
-  declare direct: boolean;
-
-  constructor() {
-    this.notes = [];
-    this.direct = false;
-    // What the newest local note was judged against (calcScore reads these
-    // four; gap is copied, the host's timing fix moves it in place), and
-    // whether the score over the notes as they are now is still to be worked out
-    // (nothing is scored before the first judge(), which sets them all)
-    this.judgedBy = { bpm: 0, gap: 0, lyricRefs: [], lyricLines: [] };
-    this.tolerance = DEFAULT_TOLERANCE;
-    this.unscored = false;
-    this.scored = 0;
-  }
+  direct = false;
 
   /** The notes now are the ones the newest local note was judged with. */
   judge({ bpm, gap, lyricRefs, lyricLines }: ScoringChart, tolerance: number) {
@@ -90,6 +81,17 @@ class PlayerNotes {
       this.unscored = false;
     }
     return this.scored;
+  }
+
+  /** Before a note at `videoTime` goes in: keep ~30 s, MusicBars walks every stored note per frame */
+  prune(videoTime: number) {
+    while (this.notes.length > 0 && this.notes[0].videoTime < videoTime - 30) this.notes.shift();
+  }
+
+  /** The same for a note that is not judged here: a local score not worked out yet is over the notes as they are, so it is settled first */
+  pruneForRemote(videoTime: number) {
+    void this.score;
+    this.prune(videoTime);
   }
 }
 
@@ -110,19 +112,11 @@ const DEFAULT_TOLERANCE = TOLERANCE[DEFAULT_DIFFICULTY];
  * @returns Updated hitNotesByPlayer (same reference, mutated)
  */
 export const getAndSetHitNotesByPlayer = (tickData: { lyricData: ScoringChart },hitNotesByPlayer: HitNotesByPlayer, freq: number, player: string, videoTime: number, tolerance = DEFAULT_TOLERANCE): HitNotesByPlayer => {
-  if (!hitNotesByPlayer) hitNotesByPlayer = {};
-  if (!hitNotesByPlayer[player]) hitNotesByPlayer[player] = new PlayerNotes();
-
-  const pData = hitNotesByPlayer[player];
-
-  // Prune old notes (keep ~30s window to cover any display needs)
-  const pruneTime = videoTime - 30;
-  while (pData.notes.length > 0 && pData.notes[0].videoTime < pruneTime) {
-    pData.notes.shift();
-  }
+  const pData = hitNotesByPlayer[player] ??= new PlayerNotes();
+  pData.prune(videoTime);
 
   // Store raw frequency — no conversion or octave adjustment.
-  // MusicBars and calcScore do Hz → semitone conversion when needed.
+  // MusicBars and scoreNotes do Hz → semitone conversion when needed.
   pData.notes.push({ videoTime, freq });
 
   // Time-proportional score over these notes, worked out when read
@@ -132,17 +126,12 @@ export const getAndSetHitNotesByPlayer = (tickData: { lyricData: ScoringChart },
 };
 
 /**
- * Time-proportional scoring.
+ * Time-proportional scoring: the score of `notes` against `lyricData`.
  * Each consecutive pair of notes defines a duration. If the note matches
  * the expected tone (within `tolerance` after octave adjustment), score is
  * accumulated proportional to the time held: dt * (bpm/60) * multiplier.
  */
-export const calcScore = (lyricData: ScoringChart, playerData: { notes: readonly HitNote[], score: number }, tolerance = DEFAULT_TOLERANCE): void => {
-  playerData.score = scoreNotes(lyricData, playerData.notes, tolerance);
-};
-
-/** calcScore's sum: the score of `notes` against `lyricData` ({ bpm, gap, lyricRefs, lyricLines }). */
-const scoreNotes = (lyricData: ScoringChart, notes: readonly HitNote[], tolerance: number): number => {
+export const scoreNotes = (lyricData: ScoringChart, notes: readonly HitNote[], tolerance = DEFAULT_TOLERANCE): number => {
   if (notes.length < 2) return 0;
 
   const { bpm, gap, lyricRefs, lyricLines } = lyricData;
@@ -214,11 +203,7 @@ export const placeNote = (pData: PlayerNotes, note: HitNote): HitNote | null => 
 export const applyDirectNote = (hitNotesByPlayer: HitNotesByPlayer, username: string, freq: number, videoTime: number, at: number): boolean => {
   const pData = hitNotesByPlayer[username] ??= new PlayerNotes();
   pData.direct = true;
-  if (pData.unscored) void pData.score;
-  const pruneTime = videoTime - 30;
-  while (pData.notes.length > 0 && pData.notes[0].videoTime < pruneTime) {
-    pData.notes.shift();
-  }
+  pData.pruneForRemote(videoTime);
   return placeNote(pData, { videoTime, freq, at }) !== null;
 };
 
@@ -229,19 +214,9 @@ export const applyDirectNote = (hitNotesByPlayer: HitNotesByPlayer, username: st
  * `seen`: told of each note, with the same note if the short way brought it first (noteLink.ts).
  */
 export const applyRemoteNotes = (hitNotesByPlayer: HitNotesByPlayer, notes: Iterable<RemoteNote>, seen?: (username: string, there: HitNote | null) => void): HitNotesByPlayer => {
-  if (!hitNotesByPlayer) hitNotesByPlayer = Object.create(null) as HitNotesByPlayer; // (a name can be "constructor")
   for (const { username, freq, videoTime } of notes) {
-    if (!hitNotesByPlayer[username]) hitNotesByPlayer[username] = new PlayerNotes();
-    const pData = hitNotesByPlayer[username];
-    // A local score not worked out yet is over the notes as they are: settle
-    // it before they change (only if this name was the local singer's before)
-    if (pData.unscored) void pData.score;
-    // Same 30s window as local notes — MusicBars walks every stored note per
-    // frame, so an unbounded array made each frame slower for the whole song.
-    const pruneTime = videoTime - 30;
-    while (pData.notes.length > 0 && pData.notes[0].videoTime < pruneTime) {
-      pData.notes.shift();
-    }
+    const pData = hitNotesByPlayer[username] ??= new PlayerNotes();
+    pData.pruneForRemote(videoTime);
     let there: HitNote | null = null;
     if (pData.direct) there = placeNote(pData, { videoTime, freq });
     else pData.notes.push({ videoTime, freq });

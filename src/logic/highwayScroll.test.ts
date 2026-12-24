@@ -197,7 +197,7 @@ describe('labelLayout', () => {
   const width = (text: string) => text.length * 10;
   const placed = (lines: LyricLine[], pxPerTick: number) => {
     const track = scrollTrack(lines);
-    const at = labelLayout(track, width, pxPerTick, { word: 6, join: 1 });
+    const at = labelLayout(track, width, pxPerTick);
     return track.notes.map((n, i) => {
       const label = at.tight[i] ? track.labels[i].slice(0, -1) : track.labels[i];
       return { label, from: n.start * pxPerTick + at.offsets[i], offset: at.offsets[i], row: at.rows[i], two: at.two[i], tone: at.tones[i] };

@@ -1,8 +1,9 @@
-import React from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import i18n from '../i18n/i18n';
 import { timeAgo } from '../logic/timeAgo';
 import { localizedHostNames, hostLabel } from '../logic/hostNames';
+import { appendPage, type LoadedRows } from '../logic/adminPlays';
 
 /**
  * The admin console's building blocks (tiles, sections, badges, thumbnails,
@@ -52,7 +53,7 @@ export const card = `${panel} p-4 min-w-0`;
 export const cardLabel = 'pop-label mb-3';
 
 /** Loading line, as the front page's */
-export const Loading = ({ children }: { children?: React.ReactNode }) => <div className="text-white/40 text-sm text-center py-6 animate-pulse">{children}</div>;
+export const Loading = () => <div className="text-white/40 text-sm text-center py-6 animate-pulse">{useTranslation().t('sections.loading')}</div>;
 
 /** A soft note under a heading: green when something worked, red when it did not */
 export const Notice = ({ tone = 'ok', className = '', children }: { tone?: 'ok' | 'error'; className?: string; children?: React.ReactNode }) => (
@@ -133,6 +134,113 @@ export const FilterButtons = <T extends string | number>({ options, value, onCha
     ))}
   </div>
 );
+
+/**
+ * A list read page by page: the loading line until the first is here, a line
+ * when there is nothing (`empty`), and "Show more" while there is more.
+ * `children` draws a row, with its key.
+ */
+export const PagedList = <T, P extends LoadedRows<T>>({ page, empty, busy, onMore, children }: {
+  page: (P & LoadedRows<T>) | null; empty: string; busy: boolean; onMore: (loaded: P) => void; children: (row: T) => React.ReactNode;
+}) => {
+  const { t } = useTranslation();
+  if (!page) return <Loading />;
+  return (
+    <>
+      <ul className={list}>
+        {page.rows.length === 0 && <li className="px-4 py-3 text-sm text-white/45">{empty}</li>}
+        {page.rows.map(children)}
+      </ul>
+      {page.hasMore && <button type="button" disabled={busy} onClick={() => onMore(page)} className={`${btn.quiet} mt-3`}>{t('admin.showMore')}</button>}
+    </>
+  );
+};
+
+/** A page of a list with a status filter, as the API answers it (without `hasMore`: all of it) */
+type StatusPage<R, S extends string> = { data: R[]; hasMore?: boolean; counts: Record<S, number> };
+const PAGE = 20;
+
+/**
+ * A list with a status filter (the inbox's reports and app addresses), at
+ * first with what waits (`waiting`). `count`: the overview's number of those,
+ * read every few seconds; when it differs from the list's, the list is read
+ * again, so new ones show up by themselves. `fetch` must stay the same function.
+ */
+export function useStatusList<R extends { id: string | number }, S extends string>(
+  fetch: (status: S, offset: number, limit: number) => Promise<StatusPage<R, S>>, waiting: S, count: number | undefined, { run, fail }: AdminActions,
+) {
+  const [status, setStatus] = useState(waiting);
+  const [page, setPage] = useState<(LoadedRows<R> & { counts: Record<S, number> }) | null>(null);
+  const statusNow = useRef(status);
+  statusNow.current = status;
+
+  const reload = useCallback(() => fetch(status, 0, PAGE).then(p => {
+    if (statusNow.current === status) setPage({ rows: p.data, hasMore: p.hasMore ?? false, counts: p.counts }); // (else another was picked meanwhile)
+  }).catch(fail), [fetch, status, fail]);
+  useEffect(() => { setPage(null); reload(); }, [reload]);
+  useEffect(() => {
+    if (count != null && page && page.counts[waiting] !== count) reload();
+  }, [count]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const more = (loaded: LoadedRows<R>) => run(async () => {
+    const p = await fetch(status, loaded.rows.length, PAGE);
+    setPage(s => (s === loaded ? { ...appendPage(loaded, { data: p.data, hasMore: p.hasMore ?? false }), counts: p.counts } : s));
+  });
+  return { status, setStatus, page, reload, more };
+}
+
+/** The section of a useStatusList; `texts` has its title and hint, `label` names a status */
+export const StatusSection = <R extends { id: string | number }, S extends string>({ texts, label, statuses, of, busy, children }: {
+  texts: string; label: (status: S) => string; statuses: S[]; of: ReturnType<typeof useStatusList<R, S>>; busy: boolean; children: (row: R) => React.ReactNode;
+}) => {
+  const { t } = useTranslation();
+  return (
+    <Section
+      title={t(`${texts}.title`)}
+      aside={<FilterButtons options={statuses} value={of.status} onChange={of.setStatus} label={label} counts={of.page?.counts} />}
+    >
+      <Hint>{t(`${texts}.hint`)}</Hint>
+      <PagedList page={of.page} empty={t('admin.reports.none')} busy={busy} onMore={of.more}>{children}</PagedList>
+    </Section>
+  );
+};
+
+/** A row of a BarList: `n` sizes its bar, `text` stands at its end; `hot` a magenta bar, `inferred` in italics, `hint` on hover */
+export interface BarRow { key: string; label: string; n: number; text: React.ReactNode; hot?: boolean; hint?: string; inferred?: boolean }
+
+/** Rows with a bar each, the bar being the share of the longest */
+export const BarList = ({ rows, empty }: { rows: BarRow[]; empty: string }) => {
+  if (rows.length === 0) return <p className="text-sm text-white/45">{empty}</p>;
+  const max = Math.max(1, ...rows.map(r => r.n));
+  return (
+    <ul className="space-y-1">
+      {rows.map(r => (
+        <li key={r.key} className="relative rounded-lg overflow-hidden px-2.5 py-1.5">
+          <div className={`absolute inset-y-0 left-0 rounded-lg ${r.hot ? 'bg-hot/20' : 'bg-violet-300/[0.13]'}`} style={{ width: `${(r.n / max) * 100}%` }} aria-hidden="true" />
+          <div className="relative flex items-center justify-between gap-3 text-sm" title={r.hint}>
+            <span className={`truncate min-w-0 ${r.inferred ? 'text-white/55 italic' : 'text-white/90'}`}>{r.label}</span>
+            <span className="text-xs text-white/70 flex-shrink-0 tabular-nums whitespace-nowrap">{r.text}</span>
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+};
+
+/** For a chart's tooltip: centred on `x`, kept inside the chart's `width` */
+export const useTooltipPlace = (x: number, width: number) => {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const tip = ref.current;
+    if (!tip) return;
+    const w = tip.offsetWidth;
+    tip.style.left = `${Math.min(Math.max(x - w / 2, 0), Math.max(0, width - w))}px`;
+  });
+  return ref;
+};
+
+/** A chart's line through some points, as an SVG path */
+export const linePath = (run: [number, number][]) => run.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`).join('');
 
 /** A two-letter country code's flag; Cloudflare's XX (unknown) and T1 (Tor) have none, so they stay as they are. */
 export const countryFlag = (code: string) => (!/^[A-Z]{2}$/.test(code) || code === 'XX' || code === 'T1'

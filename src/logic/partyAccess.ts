@@ -56,13 +56,8 @@ export function createPartyAccess(): PartyAccess {
       if (ready) return Promise.resolve(true);
       if (failed) return Promise.resolve(false);
       return new Promise<boolean>((resolve) => {
-        const done = (v: boolean) => { clearTimeout(timer); resolve(v); };
-        const timer = setTimeout(() => {
-          const i = waiters.indexOf(done);
-          if (i >= 0) waiters.splice(i, 1);
-          resolve(false);
-        }, timeoutMs);
-        waiters.push(done);
+        const timer = setTimeout(() => resolve(false), timeoutMs);
+        waiters.push(v => { clearTimeout(timer); resolve(v); });
       });
     },
   };

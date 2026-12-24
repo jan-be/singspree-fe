@@ -121,12 +121,12 @@ export function scrollTrack(lyricLines: readonly (readonly LyricElement[])[]): S
   return track;
 }
 
-/** The first index of `values` (never falling) with a value above `x` (or `orEqual`: at or above it); its length for none. */
-function firstAbove(values: readonly number[], x: number, orEqual = false): number {
-  let lo = 0, hi = values.length;
+/** The first index below `count` that is `past` a point every later one is past too; `count` for none. */
+function firstPast(count: number, past: (i: number) => boolean): number {
+  let lo = 0, hi = count;
   while (lo < hi) {
     const mid = (lo + hi) >> 1;
-    if (values[mid] > x || (orEqual && values[mid] === x)) hi = mid;
+    if (past(mid)) hi = mid;
     else lo = mid + 1;
   }
   return lo;
@@ -137,22 +137,14 @@ function firstAbove(values: readonly number[], x: number, orEqual = false): numb
  * [first, end) of its lists: those that end after `from` and start before `to`.
  */
 export function notesBetween(track: ScrollTrack, from: number, to: number): [first: number, end: number] {
-  const first = firstAbove(track.ends, from);
+  const first = firstPast(track.ends.length, i => track.ends[i] > from);
   let end = first;
   while (end < track.notes.length && track.notes[end].start < to) end++;
   return [first, end];
 }
 
 /** The index of the first note that starts at `tick` or later (the track's length for none). */
-export function nextNote(track: ScrollTrack, tick: number): number {
-  let lo = 0, hi = track.notes.length;
-  while (lo < hi) {
-    const mid = (lo + hi) >> 1;
-    if (track.notes[mid].start >= tick) hi = mid;
-    else lo = mid + 1;
-  }
-  return lo;
-}
+export const nextNote = (track: ScrollTrack, tick: number): number => firstPast(track.notes.length, i => track.notes[i].start >= tick);
 
 /** The lowest and highest tone among notes [first, end) of the track, widening `span` if one is given; null for no notes. */
 export function toneSpan(track: ScrollTrack, first: number, end: number, span: ToneSpan | null = null): ToneSpan | null {
@@ -225,15 +217,10 @@ export function trackGrace(track: ScrollTrack, graceTicks: number): TickInterval
 
 /** Of sorted, merged intervals, the ones that reach into [from, to]. */
 export function intervalsBetween(intervals: readonly TickInterval[], from: number, to: number): TickInterval[] {
-  let lo = 0, hi = intervals.length;
-  while (lo < hi) {
-    const mid = (lo + hi) >> 1;
-    if (intervals[mid][1] >= from) hi = mid;
-    else lo = mid + 1;
-  }
-  let end = lo;
+  const first = firstPast(intervals.length, i => intervals[i][1] >= from);
+  let end = first;
   while (end < intervals.length && intervals[end][0] <= to) end++;
-  return intervals.slice(lo, end);
+  return intervals.slice(first, end);
 }
 
 /** Where the words of a part stand (labelLayout). */
@@ -250,6 +237,8 @@ export interface LabelLayout {
   tight: Uint8Array;
 }
 
+/** px between two words, and between the parts of one */
+const WORD_GAP = 6, JOIN_GAP = 1;
 /** px a word may stand off its note before its stretch is set in two rows (about a letter and a half) */
 const ROW_SHIFT = 14;
 /** px of words that stay together in one row before the other one's turn: a few words read better than every other one */
@@ -291,8 +280,8 @@ function setInRow(index: readonly number[], starts: readonly number[], taking: r
 }
 
 /**
- * Where each label stands, so that no word runs into another: `widthOf(text)` pixels wide each, `word` px
- * between two words, a tick `pxPerTick` wide.
+ * Where each label stands, so that no word runs into another: `widthOf(text)` pixels wide each,
+ * a tick `pxPerTick` wide.
  *
  * One row does for most songs (setInRow). A rap has more words a second than a row has room for, and there the
  * row would fall behind without end: 38 s in "Rap God". So where words stand noticeably off their notes the
@@ -300,7 +289,7 @@ function setInRow(index: readonly number[], starts: readonly number[], taking: r
  * A word split over notes stays in one row. Both rows of such a stretch are straight, over its highest note:
  * words that each stood over their own note would run into the other row's.
  */
-export function labelLayout(track: ScrollTrack, widthOf: (text: string) => number, pxPerTick: number, { word = 6, join = 1 }: { word?: number; join?: number } = {}): LabelLayout {
+export function labelLayout(track: ScrollTrack, widthOf: (text: string) => number, pxPerTick: number): LabelLayout {
   const { notes, labels, joins } = track;
   const layout: LabelLayout = { offsets: new Float32Array(notes.length), rows: new Uint8Array(notes.length), two: new Uint8Array(notes.length), tones: Float32Array.from(notes, n => n.tone), tight: new Uint8Array(notes.length) };
   const { offsets, rows, two, tones, tight } = layout;
@@ -311,7 +300,7 @@ export function labelLayout(track: ScrollTrack, widthOf: (text: string) => numbe
     index.push(i);
     return widthOf(joins[i] ? label.slice(0, -1) : label);
   });
-  const taking = widths.map((w, i) => w + (joins[i] ? join : word));
+  const taking = widths.map((w, i) => w + (joins[i] ? JOIN_GAP : WORD_GAP));
   setInRow(index, starts, taking, offsets);
 
   // Whole words, by the places in `index` of their first label and of the one after their last

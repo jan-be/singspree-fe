@@ -27,8 +27,8 @@ export interface LineNote {
 export interface VisibleNote {
   tf: number;
   videoTime: number;
+  /** its semitone as sung */
   raw: number;
-  rawSemitone: number;
   /** the chart tone it aims at; undefined in a quiet stretch */
   target: number | undefined;
 }
@@ -131,7 +131,7 @@ export function singerNotesOnLine(notes: readonly LineNote[], { chart, grace, li
       n.tt = tick;
       n.tg = targetToneNear(chart, tf, graceTicks);
     }
-    visible.push({ tf, videoTime: n.videoTime, raw, rawSemitone: raw, target: n.tg });
+    visible.push({ tf, videoTime: n.videoTime, raw, target: n.tg });
   }
   return visible.reverse();
 }

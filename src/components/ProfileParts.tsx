@@ -14,6 +14,9 @@ import { useTranslation } from 'react-i18next';
 
 /** A line under a panel: what worked, or `error` */
 export type Note = { text: string; error?: boolean };
+export const NoteLine = ({ note, className = 'mt-1.5' }: { note: Note | null; className?: string }) => (note
+  ? <p className={`text-xs ${className} ${note.error ? 'text-red-300' : 'text-emerald-200'}`} role={note.error ? 'alert' : 'status'}>{note.text}</p>
+  : null);
 
 export const useDate = () => {
   const { i18n } = useTranslation();
@@ -41,8 +44,8 @@ export const hint = 'text-xs text-white/60';
 /** The picture in the page's header, in px */
 export const HEADER_PICTURE = 72;
 
-export const TrashIcon = () => (
-  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+export const TrashIcon = ({ size = 15 }: { size?: number }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" />
   </svg>
 );

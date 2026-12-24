@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import WrapperPage from './WrapperPage';
@@ -153,7 +153,7 @@ const AdminConsole = ({ myId, tab }: { myId: number; tab: Tab }) => {
         {tab === 'features' && <AdminFeatures onError={fail} />}
         {tab === 'inbox' && <AdminInbox openReports={overview?.reportsOpen} openAvatarReports={overview?.avatarReportsOpen} openCommentReports={overview?.commentReportsOpen} openUserReports={overview?.userReportsOpen} waitingTesters={overview?.androidTestersWaiting} iosSignups={overview?.iosSignups} actions={actions} />}
         {tab === 'comments' && <AdminComments actions={actions} />}
-        {tab === 'charts' && <AdminChartJobs active={overview?.chartJobsActive} />}
+        {tab === 'charts' && <AdminChartJobs active={overview?.chartJobsActive} actions={actions} />}
         {tab === 'accounts' && <AdminAccounts myId={myId} overview={overview} actions={actions} />}
         {tab === 'sites' && <AdminSites onError={fail} />}
       </div>

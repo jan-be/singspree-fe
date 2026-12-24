@@ -30,7 +30,7 @@ describe('isPrivateProfile', () => {
 
 describe('privacyOf', () => {
   it('reads each part from /auth/me, and starts a missing one where a new account starts', () => {
-    expect(PRIVACY_SECTIONS.map(s => s.key)).toEqual(['stats', 'best', 'achievements', 'recent', 'recordings']);
+    expect(PRIVACY_SECTIONS).toEqual(['stats', 'best', 'achievements', 'recent', 'recordings']);
     expect(privacyOf(null)).toEqual({ stats: 'public', best: 'public', achievements: 'public', recent: 'friends', recordings: 'private' });
     expect(privacyOf({ privacy: { best: 'friends', recordings: 'public', recent: 'everyone' } }))
       .toEqual({ stats: 'public', best: 'friends', achievements: 'public', recent: 'friends', recordings: 'public' });

@@ -1,12 +1,10 @@
 {
   "hero": {
-    "tagline": "Her ekranı ücretsiz bir karaoke sahnesine dönüştür.",
     "joinParty": "Partiye Katıl"
   },
   "search": {
     "placeholder": "Şarkı ara veya bir YouTube URL'si yapıştır...",
     "lookingUp": "Video aranıyor...",
-    "noMatch": "\"{{title}}\" için eşleşme bulunamadı. Bu şarkı henüz veritabanımızda yok.",
     "videoNotFound": "Bu video bulunamadı.",
     "lookupFailed": "Bu video aranamadı. Lütfen tekrar deneyin.",
     "matchesFor": "\"{{title}}\" için eşleşmeler",
@@ -245,12 +243,7 @@
     "all": "Tümü"
   },
   "activeSession": {
-    "label": "Aktif Parti",
-    "asUser": "{{username}} olarak ({{role}})",
-    "host": "ev sahibi",
-    "joiner": "katılımcı",
-    "rejoin": "Yeniden Katıl",
-    "leave": "Ayrıl"
+    "host": "ev sahibi"
   },
   "join": {
     "title": "Partiye Katıl",
@@ -294,7 +287,6 @@
     "apiUnreachable": "singspree.com'e ulaşılamıyor",
     "apiUnreachableHint": "Şarkı yüklenemedi. Bağlantını kontrol edip tekrar dene.",
     "retry": "Tekrar dene",
-    "micNotActive": "Mikrofon aktif değil",
     "defaultHost": "Ev Sahibi",
     "pickASong": "Pick a song to start the party",
     "browseSongs": "Browse Songs",
@@ -332,7 +324,6 @@
     "pickNextHint": "Aşağıdan sıradaki şarkıyı seç, herkes takip eder",
     "people": "Bu partide",
     "copyLink": "Bağlantıyı kopyala",
-    "enlargeQr": "QR kodunu büyüt",
     "joiningSwitch": "QR kod veya bağlantıyla katılıma izin ver",
     "joiningClosed": "Katılım kapalı",
     "joiningClosedHint": "Yalnızca zaten partide olanlar geri dönebilir.",
@@ -389,7 +380,6 @@
     "popInHint": "Bu pencereyi kapat ve sırayı yeniden parti penceresinde göster",
     "poppedOut": "Sıra kendi penceresinde açık. Öne getirmek için tıkla.",
     "nowPlaying": "Şimdi çalıyor",
-    "singing": "Söyleyenler",
     "moreSingers": "+{{count}} kişi daha",
     "searchOrPaste": "Şarkı ara veya YouTube bağlantısı yapıştır",
     "addSong": "Şarkı ekle",
@@ -493,7 +483,6 @@
     "fixTiming": "Zamanlamayı düzelt",
     "gapCorrection": "Boşluk Düzeltme",
     "ms": "ms",
-    "save": "Kaydet",
     "prevLine": "Prev line",
     "nextLine": "Next line",
     "lines": "lines",
@@ -502,8 +491,7 @@
     "localOnly": "Yalnızca bu cihazda",
     "submitGlobal": "Herkes için gönder",
     "submitted": "Gönderildi, teşekkürler!",
-    "submitFailed": "Gönderilemedi, lütfen tekrar dene",
-    "signInToSubmit": "Zamanlamanı herkes için göndermek üzere giriş yap"
+    "submitFailed": "Gönderilemedi, lütfen tekrar dene"
   },
   "report": {
     "menu": "Sorun bildir",
@@ -755,7 +743,6 @@
     "signIn": "Giriş yap",
     "signOut": "Çıkış yap",
     "createAccount": "Hesap oluştur",
-    "username": "Kullanıcı adı",
     "password": "Şifre",
     "newPassword": "Yeni şifre",
     "passkeyHint": "Geçiş anahtarı, cihazının parmak izi, yüzü veya PIN’idir: hatırlanacak ya da sızacak bir şey yok.",
@@ -791,7 +778,6 @@
       "google_needed": "Önce bir e-posta adresi ekleyin"
     },
     "email": "E-posta adresi",
-    "emailHint": "Yalnızca giriş için. Bülten yok.",
     "codeSentTo": "{{email}} adresine altı haneli bir kod gönderdik.",
     "code": "Kod",
     "continue": "Devam",
@@ -838,7 +824,6 @@
     "recent": "Son söylenenler",
     "stoppedAt": "Durduruldu: {{percent}}",
     "stoppedHint": "En iyi skorlara ve yıldızlara sayılmaz: şarkı bitmeden durduruldu",
-    "noScores": "Henüz kayıtlı puan yok; hadi bir şey söyle!",
     "noScoresOther": "{{username}} henüz puan kaydetmedi.",
     "notFound": "Bu isimde bir hesap yok.",
     "showMore": "Daha fazla göster",
@@ -1073,8 +1058,7 @@
     "aiChartsCount": "{{daily}} haktan {{left}} kaldı",
     "aiChartsHint": "Yapay zekâmız, SingSpree'de henüz olmayan YouTube videoları için karaoke oluşturur. Günde {{daily}} tane oluşturabilirsin; her biri 24 saat boyunca sayılır.",
     "aiChartsNext": "{{daily}} hakkın hepsini kullandın. Sıradaki şu saatte açılır: {{time}}.",
-    "aiChartsBonus": "{{date}} tarihine kadar günde {{count}}: Product Hunt'a uğradığın için teşekkürümüz.",
-    "aiChartsOffer": "Product Hunt'a uğra; teşekkür olarak {{days}} gün boyunca günde {{count}} tane oluşturabilirsin."
+    "aiChartsBonus": "{{date}} tarihine kadar günde {{count}}: Product Hunt'a uğradığın için teşekkürümüz."
   },
   "camera": {
     "title": "Kamera",
@@ -1165,14 +1149,5 @@
     "picture": "Fotoğraf",
     "name": "Ad",
     "behaviour": "Davranış"
-  },
-  "productHunt": {
-    "title": "SingSpree Product Hunt'ta yeni yayında",
-    "text": "Gelip merhaba de! Ziyaretin için teşekkür olarak bir ay boyunca günde {{count}} yapay zekâ karaokesi oluşturabilirsin.",
-    "visit": "Merhaba de",
-    "thanks": "Teşekkürler! {{date}} tarihine kadar günde {{count}} yapay zekâ karaokesi oluşturabilirsin.",
-    "thanksShort": "Teşekkürler!",
-    "thanksSignIn": "Teşekkürler! Günde {{count}} yapay zekâ karaokesi seni bekliyor:",
-    "close": "Kapat"
   }
 }

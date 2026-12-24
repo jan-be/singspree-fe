@@ -5,9 +5,6 @@ import { supportedLanguages, languageNames, chooseLanguage } from '../i18n/i18n'
 import SocialLinks from './SocialLinks';
 import { CupIcon, SUPPORT_URL, supportShown } from './SupportLink';
 
-/** language code -> its own name; i18next's language may be one without a name here */
-const NAMES: Record<string, string | undefined> = languageNames;
-
 const PAGES = [
   { to: '/privacy-policy', label: 'footer.privacyPolicy' },
   { to: '/tos', label: 'footer.termsOfService' },
@@ -51,7 +48,7 @@ const FooterMenuItems = ({ onNavigate, out }: { onNavigate: () => void; out?: st
         </span>
         {' '/* (a screen reader's "Language English", not one word; a flex box drops it) */}
         <span className="flex items-center gap-1 text-white/55">
-          {NAMES[current] || current}
+          {languageNames[current] || current}
           <svg className={`w-3 h-3 transition-transform ${languages ? 'rotate-180' : ''}`} viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
             <path d="M3 5l3 3 3-3" />
           </svg>
@@ -72,7 +69,7 @@ const FooterMenuItems = ({ onNavigate, out }: { onNavigate: () => void; out?: st
               aria-current={lang === current ? 'true' : undefined}
               className={`menu-item py-1.5 ${lang === current ? 'bg-white/10 text-white' : ''}`}
             >
-              {NAMES[lang] || lang}
+              {languageNames[lang]}
             </button>
           ))}
         </div>

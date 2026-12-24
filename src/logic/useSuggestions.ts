@@ -14,8 +14,6 @@ import type { BrowseSong, SongFilters } from './songFilters';
  * picker and the score screen's tiles ask for the same party (PartyPage).
  */
 
-export type SuggestedSong = BrowseSong;
-
 /** The backend's most (routes/similar.ts MAX_LIMIT is 40) */
 const LIMIT = 24;
 /** The list's songs sent at most: the first ones are the ones asked about */
@@ -25,15 +23,17 @@ const HISTORY_SEEDS = 10;
 const KEEP_MS = 60_000;
 const KEEP_MAX = 30;
 
-const cache = new Map<string, { at: number; songs: Promise<SuggestedSong[]> }>();
+const cache = new Map<string, { at: number; songs: Promise<BrowseSong[]> }>();
+
+type TagFilters = Pick<SongFilters, 'duet' | 'language' | 'voice'>;
 
 /** The tag filters as /songs/browse reads them (the text and the order are not for suggestions) */
-const tagFilters = (f: Pick<SongFilters, 'duet' | 'language' | 'voice'> | null | undefined) =>
+const tagFilters = (f: TagFilters | null | undefined) =>
   f && (f.duet || f.language || f.voice)
     ? { duet: f.duet, language: f.language, voice: f.voice ? writeVoiceWindow(f.voice) : null }
     : null;
 
-export function fetchSuggestions(list: string[], filters?: Pick<SongFilters, 'duet' | 'language' | 'voice'> | null): Promise<SuggestedSong[]> {
+function fetchSuggestions(list: string[], filters?: TagFilters | null): Promise<BrowseSong[]> {
   const given = [...new Set(list.filter(Boolean))].slice(0, MAX_LIST);
   const body = JSON.stringify({
     list: given.length ? given : historySongIds().slice(0, HISTORY_SEEDS),
@@ -44,7 +44,7 @@ export function fetchSuggestions(list: string[], filters?: Pick<SongFilters, 'du
   if (kept && Date.now() - kept.at < KEEP_MS) return kept.songs;
   const songs = fetch(`${apiUrl}/similar`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body })
     .then(r => r.json())
-    .then(j => (Array.isArray(j.data) ? j.data as SuggestedSong[] : []))
+    .then(j => (Array.isArray(j.data) ? j.data as BrowseSong[] : []))
     .catch(() => { cache.delete(body); return []; });
   cache.delete(body);
   cache.set(body, { at: Date.now(), songs });
@@ -58,9 +58,9 @@ export function fetchSuggestions(list: string[], filters?: Pick<SongFilters, 'du
  * list keeps the songs shown until its own arrive (no empty flash after each
  * add); `loading` says they are on their way.
  */
-export function useSuggestions(list: string[] | null, filters?: Pick<SongFilters, 'duet' | 'language' | 'voice'> | null) {
+export function useSuggestions(list: string[] | null, filters?: TagFilters | null) {
   const key = list ? JSON.stringify([list, tagFilters(filters)]) : null;
-  const [shown, setShown] = useState<{ key: string; songs: SuggestedSong[] } | null>(null);
+  const [shown, setShown] = useState<{ key: string; songs: BrowseSong[] } | null>(null);
   useEffect(() => {
     if (!list || !key) return undefined;
     let gone = false;

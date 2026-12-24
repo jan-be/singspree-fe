@@ -30,8 +30,7 @@ export interface BrowseSong extends SongNamesSource {
  * until December 2026 and is part of 'recommended' now: an old link's sort=popular reads as that.
  */
 export type Sort = 'recommended' | 'new';
-export const SORTS: Sort[] = ['recommended', 'new'];
-export const readSort = (v: string | null): Sort => SORTS.find(s => s === v) ?? 'recommended';
+const readSort = (v: string | null): Sort => (v === 'new' ? 'new' : 'recommended');
 
 export interface SongFilters {
   q: string | null;
@@ -96,14 +95,20 @@ export function listContext(query: string): ListContext {
  */
 const SHUFFLE = Math.floor(Math.random() * 1_000_000);
 
+/** An answer's JSON; a failed one throws (a restarting backend's 503 is JSON too, and would read as an empty list) */
+const getJson = async (path: string) => {
+  const r = await fetch(`${apiUrl}${path}`);
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  return r.json();
+};
+
 /** One page of /songs/browse; match: how well the first page answers a search ('weak' when nothing answers it well) */
 export async function fetchPage(query: string, offset: number, limit: number): Promise<{ songs: BrowseSong[]; hasMore: boolean; match: string | null }> {
   const params = new URLSearchParams(query);
   params.set('offset', String(offset));
   params.set('limit', String(limit));
   params.set('v', String(SHUFFLE));
-  const r = await fetch(`${apiUrl}/songs/browse?${params}`);
-  const j = await r.json();
+  const j = await getJson(`/songs/browse?${params}`);
   return { songs: j.data || [], hasMore: j.hasMore ?? false, match: j.match ?? null };
 }
 
@@ -115,8 +120,7 @@ export interface CatalogueLanguage {
 
 let languages: Promise<CatalogueLanguage[]> | null = null;
 /** The catalogue's languages, asked for once */
-export const loadLanguages = () => (languages ??= fetch(`${apiUrl}/songs/languages`)
-  .then(r => r.json())
+export const loadLanguages = () => (languages ??= getJson('/songs/languages')
   .then(j => (j.data || []) as CatalogueLanguage[])
   .catch(() => { languages = null; return []; }));
 

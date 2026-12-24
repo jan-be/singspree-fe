@@ -89,7 +89,6 @@ export interface HighwayPainter {
   fillRect(x: number, y: number, w: number, h: number, color: string): void;
   circle(x: number, y: number, r: number, color: string): void;
   fade(width: number): void;
-  box(x: number, y: number, w: number, h: number, r: number, fill: string, stroke: string, alpha: number): void;
   text(text: string, x: number, y: number, style: TextStyle): void;
   measure(text: string, font: string): number;
   image(picture: Picture, x: number, y: number, w: number, h: number, alpha?: number): void;

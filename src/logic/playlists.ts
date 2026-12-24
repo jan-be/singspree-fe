@@ -23,7 +23,7 @@
  */
 import { useSyncExternalStore } from 'react';
 import { apiUrl } from '../GlobalConsts';
-import { songOf, type HistorySong, type HistorySongInput } from './partyHistory';
+import { songOf, storedChanges, type HistorySong, type HistorySongInput } from './partyHistory';
 import { planUrl } from './partyPlan';
 
 const KEY = 'singspree_playlists';
@@ -338,18 +338,10 @@ const newId = () => {
 /** The lists, the one changed last first */
 export const loadPlaylists = (): Playlist[] => read();
 
+const onListChange = storedChanges(CHANGED);
+
 /** The lists, kept current while they change (here or in another window) */
-export function usePlaylists(): Playlist[] {
-  return useSyncExternalStore(
-    (onChange) => {
-      window.addEventListener(CHANGED, onChange);
-      window.addEventListener('storage', onChange);
-      return () => { window.removeEventListener(CHANGED, onChange); window.removeEventListener('storage', onChange); };
-    },
-    read,
-    () => EMPTY,
-  );
-}
+export const usePlaylists = (): Playlist[] => useSyncExternalStore(onListChange, read, () => EMPTY);
 
 /** A new list, first; null when there is no room for another (MAX_PLAYLISTS) or nothing could be kept */
 export function createPlaylist(name: string, songs: readonly HistorySongInput[], now = Date.now()): Playlist | null {

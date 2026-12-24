@@ -1,5 +1,6 @@
 import React from "react";
 import { Email } from "react-obfuscate-email";
+import { Section, link } from "./parts";
 
 /**
  * The page body on its own, without the navigation and footer, so the build
@@ -15,24 +16,21 @@ const ContactContent = ({ email = true }: { email?: boolean }) => (
     <div className="max-w-[65ch] text-[15px] sm:text-base leading-[1.7] text-white/75 space-y-9">
       <h1 className="text-3xl sm:text-4xl font-semibold tracking-[-0.025em] leading-tight text-white">Contact</h1>
 
-      <section className="space-y-3">
-        <h2 className="text-lg sm:text-xl font-semibold tracking-[-0.015em] text-white">Operator</h2>
+      <Section title="Operator">
         <p>
           SingSpree is operated by Jan Beckschewe.
         </p>
-      </section>
+      </Section>
 
       {email && (
-        <section className="space-y-3">
-          <h2 className="text-lg sm:text-xl font-semibold tracking-[-0.015em] text-white">Email</h2>
+        <Section title="Email">
           <p>
-            <Email email="info@singspree.com" className="text-[#ff8ae6] hover:text-white underline underline-offset-4 decoration-white/25 hover:decoration-white/60 transition-colors">info@singspree.com</Email>
+            <Email email="info@singspree.com" className={link}>info@singspree.com</Email>
           </p>
-        </section>
+        </Section>
       )}
 
-      <section className="space-y-3">
-        <h2 className="text-lg sm:text-xl font-semibold tracking-[-0.015em] text-white">Links</h2>
+      <Section title="Links">
         <div className="flex flex-wrap gap-3">
           <a
             href="https://github.com/jan-be"
@@ -57,7 +55,7 @@ const ContactContent = ({ email = true }: { email?: boolean }) => (
             <span>LinkedIn</span>
           </a>
         </div>
-      </section>
+      </Section>
     </div>
   </>
 );

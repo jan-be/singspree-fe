@@ -5,6 +5,8 @@
 // audio code leaves behind (a rejected play(), a stem that failed to decode)
 // land in a ring buffer that DebugOverlay shows and copies to the clipboard.
 
+import { isFlagOn, syncFlagFromUrl } from './urlFlag';
+
 const KEY = 'singspree_debug';
 const MAX_ENTRIES = 200;
 
@@ -23,16 +25,11 @@ let hooksInstalled = false;
 
 /** Call once at startup: a ?debug= parameter updates the stored choice. */
 export function syncDebugFlagFromUrl() {
-  try {
-    const v = new URLSearchParams(window.location.search).get('debug');
-    if (v === null) return;
-    if (v === '0' || v === 'false' || v === 'off') localStorage.removeItem(KEY);
-    else localStorage.setItem(KEY, '1');
-  } catch { /* */ }
+  syncFlagFromUrl('debug', KEY);
 }
 
 export function isDebugEnabled() {
-  try { return localStorage.getItem(KEY) === '1'; } catch { return false; }
+  return isFlagOn(KEY);
 }
 
 /** One line for the log: an Error by name and message, an object as JSON. */

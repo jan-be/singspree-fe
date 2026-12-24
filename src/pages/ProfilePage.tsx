@@ -11,8 +11,8 @@ import { useAvatarEditor } from '../components/AvatarEditor';
 import ReportPerson from '../components/ReportPerson';
 import { BlockPerson } from '../components/BlockedPeople';
 import { useBlocked } from '../logic/blocks';
-import { LockIcon, DuetIcon as FriendsIcon } from '../components/Icons';
-import { HEADER_PICTURE, PageHeader, Section, TrashIcon, btn, hint, input, label as fieldLabel, listBox, panel, rowBox, sm, useDate, useSecondClick, type Note } from '../components/ProfileParts';
+import { LockIcon, DuetIcon as FriendsIcon, PauseIcon, PlayIcon, Spinner } from '../components/Icons';
+import { HEADER_PICTURE, NoteLine, PageHeader, Section, TrashIcon, btn, hint, input, label as fieldLabel, listBox, panel, rowBox, sm, useDate, useSecondClick, type Note } from '../components/ProfileParts';
 import { useNotifications } from '../logic/NotificationsContext';
 import { statsVisibilityOf, isPrivateProfile } from '../logic/statsPrivacy';
 import { useAuth } from '../logic/AuthContext';
@@ -101,10 +101,6 @@ const SongRow = ({ row, date, actions = null }: { row: ListedSong; date?: string
 };
 
 // ── Your recordings ────────────────────────────────────────────────────
-
-const PlayIcon = () => <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z" /></svg>;
-const PauseIcon = () => <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="4.5" width="4" height="15" rx="1" /><rect x="14" y="4.5" width="4" height="15" rx="1" /></svg>;
-const Spinner = () => <span aria-hidden="true" className="block w-3.5 h-3.5 rounded-full border-2 border-current border-t-transparent animate-spin" />;
 
 /**
  * One player for the page's recordings, one play at a time: a play's takes
@@ -347,11 +343,12 @@ const TakeActions = ({ takes, player, onDeleted }: { takes: Take[]; player: Take
   // (the delete button, there only with onDeleted, passes it)
   const remove = async (deleted: (ids: string[]) => void) => {
     setBusy(true);
-    const ids = takes.map(tk => tk.id);
     try {
-      for (const id of ids) await deleteTake(id);
-      player.stop(ids);
-      deleted(ids);
+      for (const { id } of takes) { // (each off the page once it is gone: were one to fail, the next try starts at it)
+        await deleteTake(id);
+        player.stop([id]);
+        deleted([id]);
+      }
     } catch {
       setBusy(false);
     }
@@ -373,13 +370,8 @@ const TakeActions = ({ takes, player, onDeleted }: { takes: Take[]; player: Take
   );
 };
 
-/** Rows without the takes `ids` (deleted; null: all of them) */
-const withoutTakes = (rows: ScoreRow[], ids: string[] | null) => rows.map((r): ScoreRow => {
-  if (!r.takes?.some(tk => ids === null || ids.includes(tk.id))) return r;
-  const takes = ids === null ? [] : r.takes.filter(tk => !ids.includes(tk.id));
-  const { takes: _, ...rest } = r;
-  return takes.length ? { ...rest, takes } : rest;
-});
+/** Rows without the takes `ids` (deleted) */
+const withoutTakes = (rows: ScoreRow[], ids: string[]) => rows.map(r => (r.takes ? { ...r, takes: r.takes.filter(tk => !ids.includes(tk.id)) } : r));
 
 /** Add / accept / cancel / remove, depending on the relation seen from the viewer. */
 const FriendButton = ({ username, relation, onChange, compact = false }: { username: string; relation: Relation; onChange: (relation: Relation) => void; compact?: boolean }) => {
@@ -514,12 +506,13 @@ const FriendsSection = () => {
   }, []);
   useEffect(() => { reload(); }, [reload, requestsKey]);
 
-  // (a newer term clears the older one's timer: the effect's cleanup)
   useEffect(() => {
     const term = q.trim();
     if (!term) { setResults(null); return; }
-    const timer = setTimeout(() => searchUsers(term).then(setResults).catch(() => setResults([])), 250);
-    return () => clearTimeout(timer);
+    let active = true; // (an older term's answer may come in after a newer one's)
+    const show = (found: UserSearchResult[]) => { if (active) setResults(found); };
+    const timer = setTimeout(() => searchUsers(term).then(show).catch(() => show([])), 250);
+    return () => { active = false; clearTimeout(timer); };
   }, [q]);
 
   const changed = (username: string) => (relation: Relation) => {
@@ -677,11 +670,17 @@ const GearIcon = () => (
   </svg>
 );
 
+/** Anew for each profile and viewer: what was unfolded, loaded or playing on one is not the next one's */
 const ProfilePage = () => {
+  const { username = '' } = useParams(); // the route's own segment: always there
+  const { user } = useAuth();
+  return <ProfileOf key={`${username} ${user?.id}`} username={username} />;
+};
+
+const ProfileOf = ({ username }: { username: string }) => {
   const { t, i18n } = useTranslation();
   const { isBlocked } = useBlocked();
   const fmt = useDate();
-  const { username = '' } = useParams(); // the route's own segment: always there
   const { user, loading: authLoading, refresh: refreshMe } = useAuth();
   const [data, setData] = useState<Profile | null>(null);
   // Your own picture: the header shows the new one at once, the account menu after /auth/me
@@ -693,10 +692,11 @@ const ProfilePage = () => {
   });
   const [error, setError] = useState<unknown>(null);
   const [history, setHistory] = useState<{ rows: ScoreRow[]; hasMore: boolean } | null>(null); // own profile: paged full history
+  const [loadingMore, setLoadingMore] = useState(false);
   const player = useTakePlayer();
   const [share, setShare] = useState<DialogShare | null>(null); // a play shared from here, in ShareDialog
-  // Takes deleted (ids, or null for all of them): out of every list on the page
-  const dropTakes = useCallback((ids: string[] | null) => {
+  // Takes deleted: out of every list on the page
+  const dropTakes = useCallback((ids: string[]) => {
     // (your own profile: a public one)
     setData(d => (d && !isPrivateProfile(d)
       ? { ...d, topSongs: d.topSongs && withoutTakes(d.topSongs, ids), recent: d.recent && withoutTakes(d.recent, ids) }
@@ -706,10 +706,9 @@ const ProfilePage = () => {
 
   useEffect(() => {
     let active = true;
-    setError(null);
     getProfile(username).then(d => { if (active) setData(d); }).catch(e => { if (active) setError(e); });
     return () => { active = false; };
-  }, [username, user?.id]);
+  }, [username]);
 
   useEffect(() => { document.title = `${username} | SingSpree`; }, [username]);
 
@@ -751,9 +750,11 @@ const ProfilePage = () => {
   const hasMore = history ? history.hasMore : (isMe && recentRows.length >= 10);
   // (the button is on a loaded profile of your own)
   const loadMore = async () => {
-    const offset = history?.rows.length ?? data.recent?.length ?? 0;
-    const page = await getMyScores(offset, 20);
-    setHistory(h => ({ rows: [...(h?.rows ?? data.recent ?? []), ...page.data], hasMore: page.hasMore }));
+    setLoadingMore(true);
+    try {
+      const page = await getMyScores(recentRows.length, 20);
+      setHistory(h => ({ rows: [...(h?.rows ?? data.recent ?? []), ...page.data], hasMore: page.hasMore }));
+    } catch { /* offline: the button stays, for another try */ } finally { setLoadingMore(false); }
   };
   // Scores, songs played without a score yet, or nothing (logic/profileStats.ts); unknown without the numbers
   const { kind, played } = stats ? profileView(stats) : { kind: null, played: 0 };
@@ -810,7 +811,7 @@ const ProfilePage = () => {
           )}
         </div>
         {/* Your picture changed from here, or why not */}
-        {isMe && avatarNote && <p className={`text-xs mt-1.5 ${avatarNote.error ? 'text-red-300' : 'text-emerald-200'}`} role={avatarNote.error ? 'alert' : 'status'}>{avatarNote.text}</p>}
+        {isMe && <NoteLine note={avatarNote} />}
       </PageHeader>
 
       {/* Numbers */}
@@ -859,7 +860,7 @@ const ProfilePage = () => {
           <div className={listBox}>
             {recentRows.map(r => <SongRow key={r.id ?? `${r.songId}-${r.sungAt}`} row={r} date={fmt(r.sungAt)} actions={takeActions(r)} />)}
           </div>
-          {hasMore && <button type="button" onClick={loadMore} className={`${sm(btn.quiet)} mt-3`}>{t('profile.showMore')}</button>}
+          {hasMore && <button type="button" onClick={loadMore} disabled={loadingMore} className={`${sm(btn.quiet)} mt-3`}>{t('profile.showMore')}</button>}
         </Section>
       )}
 

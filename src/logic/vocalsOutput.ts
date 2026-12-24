@@ -240,7 +240,7 @@ export function createVocalsOutput(ctx: AudioContext, { vocals, karaoke, music }
       if (stale()) return;
       if (!id) throw new DOMException('not in the list', 'NotFoundError');
       target = id;
-      making ??= make();
+      making ??= make().catch(e => { making = null; throw e; }); // (the next try makes it anew)
       const made = await making;
       if (closed) { made.ctx.close().catch(() => {}); return; }
       other = made;
@@ -258,7 +258,6 @@ export function createVocalsOutput(ctx: AudioContext, { vocals, karaoke, music }
       else void settle(made);
     } catch (e) {
       if (stale()) return;
-      if (!other) making = null; // (the next try makes it anew)
       const name = (e as Error | null)?.name;
       log(`vocals output: ${name ?? e} ${(e as Error | null)?.message ?? ''}`);
       if (other) other.sink = null;

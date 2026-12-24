@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { appendPlays, refreshPlays } from './adminPlays';
+import { appendPage, refreshPlays } from './adminPlays';
 
 const row = (id: string, score: number | null = null) => ({ id, score });
 const ids = (rows: { id: string }[]) => rows.map(r => r.id);
@@ -29,9 +29,9 @@ describe('refreshPlays', () => {
   });
 });
 
-describe('appendPlays', () => {
+describe('appendPage', () => {
   it('leaves out what new plays pushed onto the next page', () => {
-    const next = appendPlays({ rows: [row('4'), row('3')], hasMore: true }, { rows: [row('3'), row('2')], hasMore: false });
+    const next = appendPage({ rows: [row('4'), row('3')], hasMore: true }, { data: [row('3'), row('2')], hasMore: false });
     expect(ids(next.rows)).toEqual(['4', '3', '2']);
     expect(next.hasMore).toBe(false);
   });

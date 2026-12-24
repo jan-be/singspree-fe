@@ -22,12 +22,6 @@ export function starFill(score: number, i: number): number {
   return Math.min(1, Math.max(0, (score - from) / (to - from)));
 }
 
-/** Points still missing for the next star, or 0 with all stars earned. */
-export function toNextStar(score: number): number {
-  const next = STAR_THRESHOLDS.find(t => score < t);
-  return next === undefined ? 0 : next - score;
-}
-
 /**
  * How far a play stopped before the song's end got (scores.completion, 0–1)
  * as the language writes a percentage: "62%", "62 %", "%62". Rounded down,

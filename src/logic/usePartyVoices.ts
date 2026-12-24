@@ -144,7 +144,7 @@ export function usePartyVoices({ isHost, partyId, partyVoices, socket, myName, p
   const iceRef = useRef<RTCIceServer[]>(DEFAULT_ICE);
   // the servers for a party with voices on are in (with the relay), or waited for long enough
   const [iceReady, setIceReady] = useState(false);
-  const relayOnly = useMemo(() => { try { return new URLSearchParams(window.location.search).has('voicerelay'); } catch { return false; } }, []);
+  const [relayOnly] = useState(() => new URLSearchParams(window.location.search).has('voicerelay'));
   const socketRef = useRef(socket);
   socketRef.current = socket;
   const pageAudioRef = useRef(pageAudio);
@@ -176,27 +176,26 @@ export function usePartyVoices({ isHost, partyId, partyVoices, socket, myName, p
 
   // The host's page: the mixer, and what it shows
   const singers = useMemo(() => (isHost ? createValueStore<VoiceSingerView[]>([]) : null), [isHost]);
-  const mixer = useMemo<VoiceMixer | null>(() => (isHost ? createVoiceMixer({
-    send: (to, signal) => send({ ...signal, to }),
-    iceServers: () => iceRef.current,
-    relayOnly,
-    onChange: () => { if (singers && mixerRef.current) singers.set(mixerRef.current.singers()); },
-    log,
-    report,
-  }) : null), [isHost, send, log, report, singers, relayOnly]);
-  const mixerRef = useRef(mixer);
-  mixerRef.current = mixer;
+  const mixer = useMemo(() => {
+    if (!singers) return null;
+    const m: VoiceMixer = createVoiceMixer({
+      send: (to, signal) => send({ ...signal, to }),
+      iceServers: () => iceRef.current, relayOnly, log, report,
+      onChange: () => singers.set(m.singers()),
+    });
+    return m;
+  }, [send, log, report, singers, relayOnly]);
   useEffect(() => () => mixer?.close(), [mixer]);
 
   // The mixer takes the page's AudioContext (made for it, if the song has no stems) when a voice comes, not before
   const attachedRef = useRef(false);
   const attachMixer = useCallback(() => {
-    const audio = mixerRef.current ? pageAudioRef.current() : null;
+    const audio = mixer && pageAudioRef.current();
     if (!audio) return;
     attachedRef.current = true;
-    mixerRef.current?.attach(audio.ctx, audio.music);
+    mixer.attach(audio.ctx, audio.music);
     if (audio.ctx.state === 'suspended') audio.ctx.resume().catch(() => {});
-  }, []);
+  }, [mixer]);
 
   // The short way for the notes (noteLink.ts): a phone only answers, the host's page starts it
   const onDirectNoteRef = useRef(onDirectNote);
@@ -231,6 +230,7 @@ export function usePartyVoices({ isHost, partyId, partyVoices, socket, myName, p
     if (local && voiceOut && trackRef.current) attachMixer();
     mixer.setEnabled(partyVoices);
     if (local) mixer.setLocal(myName, voiceOut ? trackRef.current : null);
+    return () => mixer.setLocal(myName, null); // (renamed mid-party: not under both names)
   }, [mixer, partyVoices, localDirect, myName, voiceOut, attachMixer]);
   // Voices are on from the start, with no tap on the party's switch to wake a suspended
   // context, and a song without stems never asks for one: the next tap or key does
@@ -260,12 +260,11 @@ export function usePartyVoices({ isHost, partyId, partyVoices, socket, myName, p
   const setMicTrack = useCallback((track: MediaStreamTrack | null) => {
     trackRef.current = track;
     link?.setTrack(track);
-    const m = mixerRef.current;
-    if (m && localDirect && m.enabled) {
+    if (localDirect && mixer?.enabled) {
       if (track && wantedRef.current) attachMixer();
-      m.setLocal(myName, wantedRef.current ? track : null);
+      mixer.setLocal(myName, wantedRef.current ? track : null);
     }
-  }, [link, localDirect, myName, attachMixer]);
+  }, [link, mixer, localDirect, myName, attachMixer]);
 
   const onMessage = useCallback((msg: PartyServerMessage) => {
     if (msg.type === 'rtc:ice' && Array.isArray(msg.data?.iceServers)) {
@@ -276,9 +275,9 @@ export function usePartyVoices({ isHost, partyId, partyVoices, socket, myName, p
       if (isNoteLink(signal.link)) {
         if (noteReceiver) noteReceiver.handleSignal(from, signal);
         else noteSender?.handleSignal(signal);
-      } else if (mixerRef.current) {
-        if (signal.description?.type === 'offer' && mixerRef.current.enabled) attachMixer();
-        mixerRef.current.handleSignal(from, signal);
+      } else if (mixer) {
+        if (signal.description?.type === 'offer' && mixer.enabled) attachMixer();
+        mixer.handleSignal(from, signal);
       } else link?.handleSignal(signal);
     } else if (msg.type === 'party:host_status' && link) {
       // the host's page came back: the connection it had went with the old one
@@ -287,17 +286,18 @@ export function usePartyVoices({ isHost, partyId, partyVoices, socket, myName, p
       if (!up) noteSender?.hostGone();
       hostUpRef.current = up;
     } else if (msg.type === 'party:player_left' && msg.data?.username) {
-      mixerRef.current?.drop(msg.data.username);
+      mixer?.drop(msg.data.username);
       noteReceiver?.drop(msg.data.username);
     } else if (msg.type === 'player:renamed' && msg.data?.from && msg.data?.to) {
+      mixer?.rename(msg.data.from, msg.data.to);
       noteReceiver?.rename(msg.data.from, msg.data.to);
     }
-  }, [link, noteReceiver, noteSender, attachMixer]);
+  }, [link, mixer, noteReceiver, noteSender, attachMixer]);
 
   const extraVoice = useCallback((name: string): ExtraVoice => (isHost
-    ? { onTrack: track => { if (!localDirect) return; if (track) attachMixer(); mixerRef.current?.setLocal(name, track); } }
+    ? { onTrack: track => { if (!localDirect) return; if (track) attachMixer(); mixer?.setLocal(name, track); } }
     : { link: (sendSignal, onState) => createVoiceLink({ send: sendSignal, iceServers: () => iceRef.current, relayOnly, onState, log: line => log(`${name}: ${line}`), report: r => report({ ...r, mic: name }) }) }
-  ), [isHost, localDirect, log, report, relayOnly, attachMixer]);
+  ), [isHost, mixer, localDirect, log, report, relayOnly, attachMixer]);
 
   return {
     voiceOut,
@@ -313,9 +313,9 @@ export function usePartyVoices({ isHost, partyId, partyVoices, socket, myName, p
     setSingersLevel: useCallback((level: number) => { setSingersLevelState(level); write(LEVEL_KEY, String(level)); }, []),
     echo,
     setEcho: useCallback((on: boolean) => { setEchoState(on); write(ECHO_KEY, on ? '1' : '0'); }, []),
-    setSingerLevel: useCallback((name: string, level: number) => mixerRef.current?.setSingerLevel(name, level), []),
-    readSingers: useCallback(() => mixerRef.current?.singers() ?? [], []),
-    singersOut: useCallback(() => mixerRef.current?.output() ?? null, []),
+    setSingerLevel: useCallback((name: string, level: number) => mixer?.setSingerLevel(name, level), [mixer]),
+    readSingers: useCallback(() => mixer?.singers() ?? [], [mixer]),
+    singersOut: useCallback(() => mixer?.output() ?? null, [mixer]),
     setMicTrack,
     setActive: useCallback((on: boolean) => link?.setActive(on), [link]),
     onSocketOpen: useCallback((ws: Pick<PartySocket, 'sendObj'>) => sendRtcIce(ws), []),
@@ -325,16 +325,15 @@ export function usePartyVoices({ isHost, partyId, partyVoices, socket, myName, p
     noteOut: useCallback((freq: number, videoTime: number) => noteSender?.note(freq, videoTime), [noteSender]),
     socketNote: noteReceiver?.socketNote,
     debugLines: useCallback(() => {
-      const m = mixerRef.current;
       const notes = noteReceiver?.debugLines() ?? [];
-      if (m) {
-        if (!m.enabled) return ['voices: off', ...notes];
-        const list = m.singers();
+      if (mixer) {
+        if (!mixer.enabled) return ['voices: off', ...notes];
+        const list = mixer.singers();
         if (!list.length) return ['voices: on, nobody yet', ...notes];
         return [...notes, ...list.map(s => `voice ${s.name}: ${s.kind} ${s.phase}${s.route ? ` ${s.route}` : ''} lag=${s.lagMs ?? '?'}ms back=${s.couplingDb ?? '?'}dB gain=${s.gainDb.toFixed(1)}dB${s.capped ? ' capped' : ''} jitter=${s.jitterMs ?? '?'}ms loss=${s.lossPct ?? '?'}% pkt=${s.packetsPerSec ?? '?'}/s${s.howls ? ` howls=${s.howls}` : ''}${s.ducked ? ' ducked' : ''} rms=${s.rms.toFixed(4)}${s.open ? ' open' : ''}`)];
       }
       const st = link?.state;
       return [`voice: ${wantedRef.current ? st?.phase ?? 'off' : 'not wanted'}${st?.route ? ` ${st.route}` : ''}${st?.rttMs != null ? ` rtt=${st.rttMs}ms` : ''}${st?.reason ? ` last failure: ${st.reason}` : ''}`];
-    }, [link, noteReceiver]),
+    }, [link, mixer, noteReceiver]),
   };
 }

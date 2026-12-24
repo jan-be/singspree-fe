@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import StarRating from './StarRating';
@@ -6,7 +6,8 @@ import { getAdminFeedback, type AdminFeedback as Answer, type FeedbackFilter, ty
 import { timeAgo } from '../logic/timeAgo';
 import { deviceLabel } from '../logic/deviceLabel';
 import { DEVICE_KINDS } from '../logic/deviceRows';
-import { FilterButtons, Hint, Loading, Section, StatTile, btn, card, cardLabel, countryLabel, list } from './AdminParts';
+import { appendPage, type LoadedRows } from '../logic/adminPlays';
+import { FilterButtons, Hint, Loading, PagedList, Section, StatTile, card, cardLabel, countryLabel } from './AdminParts';
 
 /**
  * The admin page's feedback (backend feedback.ts, GET /admin/feedback): how
@@ -20,8 +21,6 @@ import { FilterButtons, Hint, Loading, Section, StatTile, btn, card, cardLabel, 
 const DAYS = [30, 365, 0];
 const FILTERS: FeedbackFilter[] = ['all', 'comments', '5', '4', '3', '2', '1'];
 const PAGE = 20;
-
-type Loaded = { rows: Answer[]; hasMore: boolean };
 
 /** A language code's name in the page's language ("de" → "Deutsch") */
 const languageName = (code: string, lang: string) => {
@@ -86,11 +85,11 @@ const AnswerRow = ({ answer: a }: { answer: Answer }) => {
   );
 };
 
-const AdminFeedback = ({ onError = () => {} }: { onError?: (e: unknown) => void }) => {
+const AdminFeedback = ({ onError }: { onError: (e: unknown) => void }) => {
   const { t, i18n } = useTranslation();
   const [days, setDays] = useState(0);
   const [filter, setFilter] = useState<FeedbackFilter>('all');
-  const [data, setData] = useState<Loaded | null>(null);
+  const [data, setData] = useState<LoadedRows<Answer> | null>(null);
   const [s, setSummary] = useState<FeedbackSummary | null>(null); // (kept while another filter of the list loads)
   const [busy, setBusy] = useState(false);
 
@@ -102,13 +101,13 @@ const AdminFeedback = ({ onError = () => {} }: { onError?: (e: unknown) => void 
       .then(p => { if (active) { setData({ rows: p.data, hasMore: p.hasMore }); setSummary(p.summary); } })
       .catch(e => { if (active) onError(e); });
     return () => { active = false; };
-  }, [days, filter]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [days, filter, onError]);
 
-  const more = async (loaded: Loaded) => {
+  const more = async (loaded: LoadedRows<Answer>) => {
     setBusy(true);
     try {
       const p = await getAdminFeedback(days, filter, loaded.rows.length, PAGE);
-      setData(d => d && { ...d, rows: [...d.rows, ...p.data], hasMore: p.hasMore });
+      setData(d => (d === loaded ? appendPage(loaded, p) : d)); // (else other days or another filter were picked meanwhile)
     } catch (e) { onError(e); } finally { setBusy(false); }
   };
 
@@ -127,7 +126,7 @@ const AdminFeedback = ({ onError = () => {} }: { onError?: (e: unknown) => void 
       aside={<FilterButtons options={DAYS} value={days} onChange={setDays} label={d => (d ? t('admin.origins.days', { count: d }) : t('admin.feedback.allTime'))} />}
     >
       <Hint>{t('admin.feedback.hint')}</Hint>
-      {!s ? <Loading>{t('sections.loading')}</Loading> : (
+      {!s ? <Loading /> : (
         <>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3">
             <StatTile label={t('admin.feedback.answers')} value={fmt(s.count)} accent="text-hot" />
@@ -184,14 +183,11 @@ const AdminFeedback = ({ onError = () => {} }: { onError?: (e: unknown) => void 
           counts={counts}
         />
       </div>
-      {s && !data && <Loading>{t('sections.loading')}</Loading>}
-      {data && (
-        <ul className={list}>
-          {data.rows.length === 0 && <li className="px-4 py-3 text-sm text-white/45">{t('admin.feedback.none')}</li>}
-          {data.rows.map(a => <AnswerRow key={a.id} answer={a} />)}
-        </ul>
+      {(s || data) && (
+        <PagedList page={data} empty={t('admin.feedback.none')} busy={busy} onMore={more}>
+          {a => <AnswerRow key={a.id} answer={a} />}
+        </PagedList>
       )}
-      {data?.hasMore && <button type="button" disabled={busy} onClick={() => more(data)} className={`${btn.quiet} mt-3`}>{t('admin.showMore')}</button>}
     </Section>
   );
 };

@@ -82,21 +82,21 @@ export interface MicStats {
 
 /** A fresh pipeline's stats, nothing counted yet */
 export const createMicStats = (provider: string): MicStats => ({
-  provider,          // 'wasm-min' | 'webgpu'
-  active: true,      // false while the song is paused (pipeline idle)
+  provider,
+  active: true,
   totalChunks: 0,
   chunksPerSec: 0,
-  totalNotes: 0,     // non-zero frequencies detected
+  totalNotes: 0,
   notesPerSec: 0,
   gatedChunks: 0,
-  droppedChunks: 0,  // skipped because the worker was still busy (a slow device)
-  displayWindows: 0, // windows the provisional pitch ran on (provisionalPitch.ts)
-  provisionals: 0,   // ...and the pitches it gave the highway
-  inputGain: 1,      // the level calibration's boost of the model's input
+  droppedChunks: 0,
+  displayWindows: 0,
+  provisionals: 0,
+  inputGain: 1,
   lastFreq: 0,
   lastVolume: 0,
-  inferMs: 0,        // mean inference time over the last second
-  inferMsMax: 0,     // slowest inference in the last second
+  inferMs: 0,
+  inferMsMax: 0,
   inferErrors: 0,
   _secChunks: 0,
   _secNotes: 0,
@@ -129,7 +129,6 @@ const HOP_SECONDS = HOP_SAMPLES / TARGET_SAMPLE_RATE;
 // The chunk clock jumps this far on a resume, so nothing from before a pause
 // counts as "just now" for the voicing tracker (see createVoicingTracker)
 const PAUSE_CLOCK_JUMP_S = 10;
-const IDLE_LEVELS_PER_SEC = 10;   // input level updates while the song is paused
 const SAME_POS_S = 0.002;         // a display chunk this near a chunk's end comes out of the same frame
 
 /**
@@ -188,14 +187,10 @@ async function initViaTrackProcessor(stream: MediaStream, display: DisplayOption
   // same chunks as PitchFinderWorklet.ts, see micChunker.ts)
   const options: MicCaptureWorkerOptions = {
     nativeRate: nativeSampleRate,
-    targetRate: TARGET_SAMPLE_RATE,
-    windowSamples: WINDOW_SAMPLES,
-    hopSamples: HOP_SAMPLES,
     ...display,
-    levelsPerSec: IDLE_LEVELS_PER_SEC,
   };
 
-  let onChunk: ((chunk: CaptureOutput) => void) | null = null; // callback: ({audio, volume, fric, pos}) => void
+  let onChunk: ((chunk: CaptureOutput) => void) | null = null;
   let frameAge: FrameAge | null = null;
   let active = true;
   let stopped = false;
@@ -216,9 +211,9 @@ async function initViaTrackProcessor(stream: MediaStream, display: DisplayOption
   const readHere = (readable: ReadableStream<AudioData>) => {
     mainCapture = createMicCapture({
       ...options,
-      onChunk: chunk => { if (onChunk) onChunk(chunk); },
-      onDisplay: chunk => { if (onChunk) onChunk(Object.assign(chunk, { display: 1 as const })); },
-      onLevel: volume => { if (onChunk) onChunk({ volume }); },
+      onChunk: chunk => onChunk?.(chunk),
+      onDisplay: chunk => onChunk?.(Object.assign(chunk, { display: 1 as const })),
+      onLevel: volume => onChunk?.({ volume }),
     });
     mainCapture.setActive(active);
     stopReading = readOnMainThread(readable, mainCapture, mainAge);
@@ -237,7 +232,7 @@ async function initViaTrackProcessor(stream: MediaStream, display: DisplayOption
       if (data.type === 'failed') { takeOver(); return; }
       if (data.type === 'frameAge') { frameAge = data.age; return; }
       heard = true;
-      if (data.gen === gen && onChunk) onChunk(data);
+      if (data.gen === gen) onChunk?.(data);
     };
     worker.onerror = takeOver;
     worker.postMessage({ type: 'start', readable: processor.readable, options } satisfies MicCaptureRequest, [processor.readable]);
@@ -286,22 +281,21 @@ async function initViaAudioWorklet(stream: MediaStream, display: DisplayOptions 
   else if (context.state === 'suspended') await context.resume();
   const source = context.createMediaStreamSource(stream);
 
-  await context.audioWorklet.addModule(pitchFinderWorkletUrl);
+  try {
+    await context.audioWorklet.addModule(pitchFinderWorkletUrl);
+  } catch (e) { // (the file could not be loaded)
+    context.close();
+    throw e;
+  }
   const workletNode = new AudioWorkletNode(context, 'pitch-finder-worklet', {
-    processorOptions: {
-      nativeSampleRate: context.sampleRate,
-      targetSampleRate: TARGET_SAMPLE_RATE,
-      ...display,
-    } satisfies PitchWorkletOptions,
+    processorOptions: display satisfies PitchWorkletOptions,
   });
 
   source.connect(workletNode);
   // Do NOT connect to destination — worklet sends data via postMessage
 
   let onChunk: ((chunk: CaptureOutput) => void) | null = null;
-  workletNode.port.onmessage = ({ data }: MessageEvent<CaptureOutput>) => {
-    if (onChunk) onChunk(data);
-  };
+  workletNode.port.onmessage = ({ data }: MessageEvent<CaptureOutput>) => onChunk?.(data);
 
   return {
     kind: 'worklet',
@@ -425,26 +419,13 @@ export const initMicInput = async ({ deviceId, onDeviceGone, gpu = false, provis
   const secondNetwork = provider !== 'webgpu';
   const modelWindows = secondNetwork ? createModelWindows() : null;
 
-  // Callback that the consumer sets via setOnProcessing
+  // The consumer's callbacks (setOnProcessing, setOnProvisional, setOnAudio)
   let processingCallback: PitchCallback | null = null;
-  // ...and via setOnProvisional
   let provisionalCallback: ProvisionalCallback | null = null;
-  // ...and via setOnAudio: every hop of 16 kHz audio with its capture position
   let audioCallback: MicAudioCallback | null = null;
 
   // --- Debug stats ---
   const stats = createMicStats(provider);
-  const statsInterval = setInterval(() => {
-    stats.chunksPerSec = stats._secChunks;
-    stats.notesPerSec = stats._secNotes;
-    stats.inferMs = stats._secInferN ? stats._secInferSum / stats._secInferN : 0;
-    stats.inferMsMax = stats._secInferMax;
-    stats._secChunks = 0;
-    stats._secNotes = 0;
-    stats._secInferSum = 0;
-    stats._secInferN = 0;
-    stats._secInferMax = 0;
-  }, 1000);
 
   // One inference at a time, the newest window next: a device slower than
   // real time skips windows instead of falling ever further behind
@@ -495,10 +476,7 @@ export const initMicInput = async ({ deviceId, onDeviceGone, gpu = false, provis
         if (data.ms > stats._secInferMax) stats._secInferMax = data.ms;
       }
       if (data.error) stats.inferErrors++;
-      if (processingCallback) {
-        // hzFirst/hzLast: the model's first and last frame of the window, whatever the voicing said (singingGate.ts)
-        processingCallback({ data: { freq, volume: data.volume, fric: data.fric ? 1 : 0, pos: data.pos, hzFirst: data.firstHz ?? 0, hzLast: data.rawHz ?? 0 } });
-      }
+      processingCallback?.({ data: { freq, volume: data.volume, fric: data.fric ? 1 : 0, pos: data.pos, hzFirst: data.firstHz ?? 0, hzLast: data.rawHz ?? 0 } });
     }
   };
 
@@ -506,16 +484,24 @@ export const initMicInput = async ({ deviceId, onDeviceGone, gpu = false, provis
   // Use MediaStreamTrackProcessor on mobile to avoid AudioContext call-mode.
   // Fall back to AudioWorklet on desktop / older browsers.
   const display: DisplayOptions = displayWorker ? { displaySamples: PROVISIONAL.samples, displayHopSamples: PROVISIONAL.hopSamples } : {};
-  const capture = hasTrackProcessor
-    ? await initViaTrackProcessor(stream, display)
-    : await initViaAudioWorklet(stream, display, earlyAudioContext);
+  let capture: MicCaptureHandle;
+  try {
+    capture = hasTrackProcessor
+      ? await initViaTrackProcessor(stream, display)
+      : await initViaAudioWorklet(stream, display, earlyAudioContext);
+  } catch (e) {
+    stream.getTracks().forEach(t => t.stop()); // no capture: let go of the microphone and the workers
+    onnxWorker.terminate();
+    displayWorker?.terminate();
+    throw e;
+  }
 
   // Where the capture is in its audio (seconds taken in while active), for
   // the recording to place each pitch in what it recorded: the newest
   // chunk's end, plus the time since it arrived while running
-  let lastPos = 0, lastPosAt: number | null = null, captureActive = true;
+  let lastPos = 0, lastPosAt: number | null = null, active = true;
   const capturePosition = () =>
-    lastPosAt === null || !captureActive ? lastPos : lastPos + (performance.now() - lastPosAt) / 1000;
+    lastPosAt === null || !active ? lastPos : lastPos + (performance.now() - lastPosAt) / 1000;
 
   const track = stream.getAudioTracks()[0];
   const captureFacts: RecordingCapture = {
@@ -541,6 +527,17 @@ export const initMicInput = async ({ deviceId, onDeviceGone, gpu = false, provis
     if (trackStats) captureFacts.trackLatency = { last: trackStats.latency, average: trackStats.averageLatency, min: trackStats.minimumLatency, max: trackStats.maximumLatency };
   };
 
+  const statsInterval = setInterval(() => {
+    stats.chunksPerSec = stats._secChunks;
+    stats.notesPerSec = stats._secNotes;
+    stats.inferMs = stats._secInferN ? stats._secInferSum / stats._secInferN : 0;
+    stats.inferMsMax = stats._secInferMax;
+    stats._secChunks = 0;
+    stats._secNotes = 0;
+    stats._secInferSum = 0;
+    stats._secInferN = 0;
+    stats._secInferMax = 0;
+  }, 1000);
   const ageInterval = setInterval(captureAge, 5000);
 
   const noiseGate = createNoiseGate({ stepSeconds: HOP_SECONDS });
@@ -581,9 +578,7 @@ export const initMicInput = async ({ deviceId, onDeviceGone, gpu = false, provis
     if (noiseGate.shouldGate(volume, gateCeiling())) {
       stats.gatedChunks++;
       modelWindows?.skip(audio);
-      if (processingCallback) {
-        processingCallback({ data: { freq: 0, volume, fric, pos } });
-      }
+      processingCallback?.({ data: { freq: 0, volume, fric, pos } });
       return;
     }
 
@@ -595,23 +590,20 @@ export const initMicInput = async ({ deviceId, onDeviceGone, gpu = false, provis
 
   // Song playing → full pipeline; song paused → capture idles (level only),
   // no inference, and the recording pauses with it.
-  let active = true;
   const setActive = (value: boolean) => {
-    const next = !!value;
-    if (next === active) return;
-    active = next;
-    stats.active = next;
-    if (next) chunkClock += PAUSE_CLOCK_JUMP_S;
+    if (value === active) return;
+    // the capture position stands still while paused, like the recording
+    lastPos = capturePosition();
+    lastPosAt = null;
+    active = value;
+    stats.active = value;
+    if (value) chunkClock += PAUSE_CLOCK_JUMP_S;
     else scheduler.clear();
     modelWindows?.reset();
     fast.reset();
     lagWatch.restart();
-    // the capture position stands still while paused, like the recording
-    lastPos = capturePosition();
-    lastPosAt = null;
-    captureActive = next;
-    capture.setActive(next);
-    recorder.setPaused(!next);
+    capture.setActive(value);
+    recorder.setPaused(!value);
   };
 
   return {

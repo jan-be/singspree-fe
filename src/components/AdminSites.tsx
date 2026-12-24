@@ -176,7 +176,7 @@ const AdminSites = ({ onError }: { onError: (e: unknown) => void }) => {
     return () => { active = false; };
   }, []);
 
-  if (data === undefined) return <Loading>{t('sections.loading')}</Loading>;
+  if (data === undefined) return <Loading />;
   if (data === null) return <p className="text-sm text-white/45">{t('admin.sites.oneSite')}</p>;
 
   const home = data.sites.find(s => s.home);

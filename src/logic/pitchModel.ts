@@ -10,7 +10,7 @@ export const WINDOW_SAMPLES = 960; // 60 ms at 16 kHz, the window MicrophoneInpu
 // A new window every 30 ms. How often the voice is sampled does not change the
 // score (each note counts for the time since the previous one), so this is the
 // cheapest rate that keeps scores steady: half the model calls of the 15 ms it
-// used to be. PitchFinderWorklet.ts keeps its own copy of the constant.
+// used to be.
 export const HOP_SAMPLES = 480;
 // What the WASM worker's model reads: each window with the 320 samples before
 // it (80 ms). The second network judges a frame from the frames around it and
@@ -110,14 +110,11 @@ export const VOICING = {
   bridgeS: 0.07, // s: a window below `hi` needs an accepted window this recently: it may bridge a
                  // miss or two but never start a note (a consonant or breath drawn as the note's
                  // start, early; lone low-confidence windows drawn as dots)
-  phraseS: 2,    // s: the phrase window (0 turns the phrase rule off)
+  phraseS: 2,    // s: the phrase window
   phraseAnchorS: 0.6, // s of anchor windows within phraseS that make a phrase
   phraseMin: 0.5, // confidence accepted inside a phrase
   spanCapS: 0.05, // s: an anchor counts for the time since the previous window, at most this
 };
-
-/** The voicing rules' knobs (VOICING); createVoicingTracker takes any of them as overrides. */
-export type VoicingOptions = Partial<typeof VOICING>;
 
 /** One pitch stream's voicing decision (createVoicingTracker). */
 export interface VoicingTracker {
@@ -188,8 +185,8 @@ const inRange = (p: number) => p >= MIN_PITCH_HZ && p <= MAX_PITCH_HZ;
  * (MicrophoneInput's chunk clock), not performance.now(): windows reach the
  * worker in bursts.
  */
-export function createVoicingTracker(options: VoicingOptions = {}): VoicingTracker {
-  const P = { ...VOICING, ...options };
+export function createVoicingTracker(): VoicingTracker {
+  const P = VOICING;
   let anchorT = -Infinity, anchorSt = 0; // last anchor window
   let lastT = -Infinity, lastSt = 0;     // last accepted window
   let prevT: number | null = null;       // previous window seen
@@ -198,16 +195,13 @@ export function createVoicingTracker(options: VoicingOptions = {}): VoicingTrack
   let anchorSum = 0;
 
   return {
-    /** swift-f0's frames for one window (last = newest) → Hz, or 0 for no pitch. */
     pick(pitchHz, confidence, t) {
       const n = pitchHz.length;
       if (!n) return 0;
       const span = prevT === null ? P.spanCapS : Math.min(t - prevT, P.spanCapS);
       prevT = t;
-      if (P.phraseS) {
-        while (head < anchors.length && t - anchors[head][0] > P.phraseS) anchorSum -= anchors[head++][1];
-        if (head > 512) { anchors = anchors.slice(head); head = 0; }
-      }
+      while (head < anchors.length && t - anchors[head][0] > P.phraseS) anchorSum -= anchors[head++][1];
+      if (head > 512) { anchors = anchors.slice(head); head = 0; }
       const p = pitchHz[n - 1];
       const c = confidence[n - 1];
       if (!inRange(p)) return 0;
@@ -230,7 +224,7 @@ export function createVoicingTracker(options: VoicingOptions = {}): VoicingTrack
         d -= Math.round(d / 12) * 12;
         ok = Math.abs(d) <= P.holdSt;
       }
-      if (!ok && bridges && P.phraseS && c >= P.phraseMin && anchorSum >= P.phraseAnchorS - 1e-9) ok = true; // 3. phrase
+      if (!ok && bridges && c >= P.phraseMin && anchorSum >= P.phraseAnchorS - 1e-9) ok = true; // 3. phrase
       if (!ok) return 0;
 
       lastT = t;
@@ -238,7 +232,8 @@ export function createVoicingTracker(options: VoicingOptions = {}): VoicingTrack
       if (c >= P.anchor) {
         anchorT = t;
         anchorSt = st;
-        if (P.phraseS) { anchors.push([t, span]); anchorSum += span; }
+        anchors.push([t, span]);
+        anchorSum += span;
       }
       return p;
     },

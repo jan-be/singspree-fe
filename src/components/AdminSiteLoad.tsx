@@ -1,7 +1,7 @@
-import React, { memo, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { memo, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import useMeasure from 'react-use-measure';
-import { list, panel } from './AdminParts';
+import { linePath, list, panel, useTooltipPlace } from './AdminParts';
 import { bucketMiddle, formatPeople, hourIn, hourTime, loadRows, loadSummary, loadTotals, niceTop, siteColour, timeMarks } from '../logic/siteLoad';
 import type { SiteHours, SiteLoad } from '../logic/authApi';
 
@@ -26,7 +26,9 @@ interface Line { name: string; colour: string; players: number[]; note: string; 
 /** A labelled place on the axis: `at` from 0 to 1 across; `strong` for a day's start */
 interface Mark { at: number; label: string; strong: boolean }
 
-const path = (run: [number, number][]) => run.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`).join('');
+const BASE = HEIGHT - 0.5;
+/** Where a value sits: the baseline at the bottom, `top` at the top gridline */
+const heightOf = (v: number, top: number) => BASE - (Math.min(v, top) / top) * (BASE - LABEL_BAND);
 
 /**
  * The gridlines, the marks of the axis and the lines. Drawn once per data and size, not on every pointer move.
@@ -35,8 +37,6 @@ const path = (run: [number, number][]) => run.map(([x, y], i) => `${i ? 'L' : 'M
 const Plot = memo(({ lines, xs, width, top, topLabel, midLabel, marks, wrap }: {
   lines: Line[]; xs: number[]; width: number; top: number; topLabel: string; midLabel: string; marks: { x: number; strong: boolean }[]; wrap: boolean;
 }) => {
-  const base = HEIGHT - 0.5;
-  const y = (v: number) => base - (Math.min(v, top) / top) * (base - LABEL_BAND);
   // A site nobody sings at lies on the baseline for hours; three colours drawn there are only a striped baseline.
   // So a line is drawn where its site has people, and the points next to that, where it leaves and reaches the ground.
   const runs = (players: number[]) => {
@@ -51,22 +51,22 @@ const Plot = memo(({ lines, xs, width, top, topLabel, midLabel, marks, wrap }: {
     points.forEach(([px, v], i) => {
       if (!lively(i)) { run = null; return; }
       if (!run) out.push(run = []);
-      run.push([px, y(v)]);
+      run.push([px, heightOf(v, top)]);
     });
     return out;
   };
-  const mid = Math.round(y(top / 2)) + 0.5;
+  const mid = Math.round(heightOf(top / 2, top)) + 0.5;
   return (
     <g>
-      {marks.map(m => <line key={m.x} x1={m.x} x2={m.x} y1={LABEL_BAND} y2={base} className={m.strong ? 'stroke-white/[0.09]' : 'stroke-white/[0.05]'} />)}
+      {marks.map(m => <line key={m.x} x1={m.x} x2={m.x} y1={LABEL_BAND} y2={BASE} className={m.strong ? 'stroke-white/[0.09]' : 'stroke-white/[0.05]'} />)}
       <line x1={0} x2={width} y1={LABEL_BAND + 0.5} y2={LABEL_BAND + 0.5} className="stroke-white/10" />
       <line x1={0} x2={width} y1={mid} y2={mid} className="stroke-white/[0.07]" />
-      <line x1={0} x2={width} y1={base} y2={base} className="stroke-white/20" />
+      <line x1={0} x2={width} y1={BASE} y2={BASE} className="stroke-white/20" />
       <text x={0} y={LABEL_BAND - 3} className="fill-white/40 tabular-nums" fontSize={9.5}>{topLabel}</text>
       <text x={0} y={mid - 3} className="fill-white/30 tabular-nums" fontSize={9.5}>{midLabel}</text>
       {lines.map(l => runs(l.players).map(run => (run.length === 1
         ? <circle key={`${l.name}:${run[0][0]}`} cx={run[0][0]} cy={run[0][1]} r={1.5} fill={l.colour} />
-        : <path key={`${l.name}:${run[0][0]}`} d={path(run)} fill="none" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" stroke={l.colour} />)))}
+        : <path key={`${l.name}:${run[0][0]}`} d={linePath(run)} fill="none" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" stroke={l.colour} />)))}
     </g>
   );
 });
@@ -76,13 +76,7 @@ const Tooltip = ({ when, lines, index, total, running, x, width }: {
   when: string; lines: Line[]; index: number; total: number; running: boolean; x: number; width: number;
 }) => {
   const { t, i18n } = useTranslation();
-  const ref = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    const tip = ref.current;
-    if (!tip) return;
-    const w = tip.offsetWidth;
-    tip.style.left = `${Math.min(Math.max(x - w / 2, 0), Math.max(0, width - w))}px`;
-  });
+  const ref = useTooltipPlace(x, width);
   return (
     <div ref={ref} role="tooltip" className="pop absolute z-20 pointer-events-none rounded-xl px-3 py-2 text-xs leading-snug whitespace-nowrap" style={{ bottom: 'calc(100% + 6px)', left: 0 }}>
       <div className="text-white/55">{when}{running && <span className="text-white/40"> · {t('admin.sites.load.soFar')}</span>}</div>
@@ -135,9 +129,6 @@ const SiteLines = ({ lines, totals, positions, marks, wrap = false, when, runnin
     e.preventDefault();
     setMarked(Math.min(n - 1, Math.max(0, (index ?? first) + moves[e.key])));
   };
-  const base = HEIGHT - 0.5;
-  const y = (v: number) => base - (Math.min(v, top) / top) * (base - LABEL_BAND);
-
   return (
     <div className={`${panel} px-3.5 sm:px-4 pt-3 pb-2.5 min-w-0`}>
       <ul className="flex flex-wrap gap-x-5 gap-y-1">
@@ -171,8 +162,8 @@ const SiteLines = ({ lines, totals, positions, marks, wrap = false, when, runnin
             />
             {index !== null && (
               <g pointerEvents="none">
-                <line x1={xs[index]} x2={xs[index]} y1={LABEL_BAND} y2={base} className="stroke-white/30" />
-                {lines.map(l => <circle key={l.name} cx={xs[index]} cy={y(l.players[index] ?? 0)} r={4} strokeWidth={2} fill={l.colour} stroke={PANEL} />)}
+                <line x1={xs[index]} x2={xs[index]} y1={LABEL_BAND} y2={BASE} className="stroke-white/30" />
+                {lines.map(l => <circle key={l.name} cx={xs[index]} cy={heightOf(l.players[index] ?? 0, top)} r={4} strokeWidth={2} fill={l.colour} stroke={PANEL} />)}
               </g>
             )}
           </svg>
@@ -278,6 +269,7 @@ const AdminSiteLoad = ({ load, sites }: { load: SiteLoad; sites: SiteNumbers }) 
 
 const HOURS = Array.from({ length: 24 }, (_, h) => h);
 const HOUR_POSITIONS = HOURS.map(h => (h + 0.5) / 24);
+const hourSpan = (h: number, lang: string) => `${hourTime(h, lang)} – ${hourTime(h + 1, lang)}`;
 
 /**
  * People in a song at once per hour of the day, in the time zone the hours came in: when each site is busy. Beside
@@ -286,11 +278,10 @@ const HOUR_POSITIONS = HOURS.map(h => (h + 0.5) / 24);
 export const AdminSiteHours = ({ hours, sites }: { hours: SiteHours; sites: SiteNumbers }) => {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
-  const hourSpan = (h: number) => `${hourTime(h, lang)} – ${hourTime(h + 1, lang)}`;
 
   const lines = useMemo<Line[]>(() => hours.sites.map((s) => {
     const { peak, peakIndex } = loadSummary(s.players, HOUR, HOUR);
-    const numbers = { site: s.site, hour: peakIndex === null ? '' : `${hourTime(peakIndex, lang)} – ${hourTime(peakIndex + 1, lang)}`, peak: formatPeople(peak, lang) };
+    const numbers = { site: s.site, hour: peakIndex === null ? '' : hourSpan(peakIndex, lang), peak: formatPeople(peak, lang) };
     return {
       name: s.site, colour: colourOf(sites, s.site), players: s.players,
       note: peakIndex === null ? t('admin.sites.hours.nobody') : t('admin.sites.hours.busiest', numbers),
@@ -300,12 +291,12 @@ export const AdminSiteHours = ({ hours, sites }: { hours: SiteHours; sites: Site
   const totals = useMemo(() => loadTotals(hours), [hours]);
   const marks = useMemo<Mark[]>(() => HOURS.filter(h => h % 3 === 0).map(h => ({ at: h / 24, label: hourTime(h, lang), strong: h % 12 === 0 })), [lang]);
   const rows = useMemo(() => HOURS.map(h => ({
-    key: h, label: `${hourTime(h, lang)} – ${hourTime(h + 1, lang)}`, players: hours.sites.map(s => s.players[h] ?? 0),
+    key: h, label: hourSpan(h, lang), players: hours.sites.map(s => s.players[h] ?? 0),
   })), [hours, lang]);
 
   return (
     <>
-      <SiteLines lines={lines} totals={totals} positions={HOUR_POSITIONS} marks={marks} wrap when={hourSpan} first={hourIn(hours.zone)} />
+      <SiteLines lines={lines} totals={totals} positions={HOUR_POSITIONS} marks={marks} wrap when={h => hourSpan(h, lang)} first={hourIn(hours.zone)} />
       <SiteTable lines={lines} rows={rows} />
     </>
   );

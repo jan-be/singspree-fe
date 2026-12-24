@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSongNames } from "../logic/useSongNames";
 import { MAX_SECONDS } from "../logic/songListener";
+import { formatTime } from "../logic/songRegions";
 import type { SongNamesSource } from "../logic/lyricsScripts";
 
 /** A song the server recognised (recognize/recognizer.ts): the song and where in it the room is, s */
@@ -10,8 +11,6 @@ export interface ListenResult extends SongNamesSource {
   videoId?: string | null;
   offset: number;
 }
-
-export type ListenPhase = ListenState['phase'];
 
 /** What the panel shows (SearchBar keeps it) */
 export type ListenState =
@@ -41,16 +40,8 @@ export interface ListenPanelProps {
  * microphone listens, a level meter, how long it has listened and Stop; then
  * the song (or songs: two charts of one video) with "Sing from 1:23" and
  * "From the start", or why nothing came back.
- *
- * state: { phase: 'starting' | 'listening' | 'looking' | 'found' | 'none' | 'error', heard, results, error }
- * meter: a ref the panel puts its level setter in (songListener's onLevel, ~30 a second)
  */
 const CARD = 'mt-3 rounded-2xl bg-panel border border-white/10 p-3 sm:p-4 animate-slide-up';
-
-export const formatTime = (s: number) => {
-  const v = Math.max(0, Math.floor(s));
-  return `${Math.floor(v / 60)}:${String(v % 60).padStart(2, '0')}`;
-};
 
 // Five bars that follow the microphone's level (a voice or music near it moves them)
 const LevelBars = ({ meter }: { meter: ListenMeter }) => {

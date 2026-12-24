@@ -1,7 +1,8 @@
-import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
-import { markPopoverClosed } from '../logic/popoverGuard';
 import { footage } from '../logic/cameraClip';
+import { useCloseOnPressOutside } from '../logic/useCloseOnPressOutside';
+import { useSecondClick } from './ProfileParts';
 import type { MicErrorKind } from '../logic/MicrophoneInput';
 
 /** Why the camera cannot film now, though it is on: no microphone, or recordings not saved */
@@ -39,21 +40,11 @@ const CameraButton = ({ on, live, opening, error, supported, blocked, onChange, 
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   useEffect(() => { onOpenChange?.(open); }, [open, onOpenChange]);
-  const [armed, setArmed] = useState(false); // "Delete footage" waits for a second click
+  const { armed, press } = useSecondClick(); // "Delete footage"
   const ref = useRef<HTMLDivElement>(null);
   const kept = useSyncExternalStore(footage.subscribe, () => footage.count());
 
-  useEffect(() => {
-    if (!open) return;
-    const handler = (e: PointerEvent) => { if (ref.current && !(e.target instanceof Node && ref.current.contains(e.target))) { setOpen(false); markPopoverClosed(); } };
-    document.addEventListener('pointerdown', handler);
-    return () => document.removeEventListener('pointerdown', handler);
-  }, [open]);
-  useEffect(() => {
-    if (!armed) return;
-    const id = setTimeout(() => setArmed(false), 3000);
-    return () => clearTimeout(id);
-  }, [armed]);
+  useCloseOnPressOutside(open, setOpen, ref);
 
   const state = live ? t('camera.live') : on ? t('camera.waiting') : t('camera.off');
   return (
@@ -111,7 +102,7 @@ const CameraButton = ({ on, live, opening, error, supported, blocked, onChange, 
             {kept > 0 && (
               <button
                 type="button"
-                onClick={() => { if (armed) { setArmed(false); footage.clear(); } else setArmed(true); }}
+                onClick={() => press(() => footage.clear())}
                 aria-pressed={armed}
                 data-camera-delete=""
                 className={`btn btn-sm ${armed ? 'btn-stop animate-pulse' : 'btn-ghost hover:text-red-300'}`}

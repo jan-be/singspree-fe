@@ -17,6 +17,7 @@ import { DropdownChevron } from "./Dropdown";
 import { ToTopIcon, ToBottomIcon, MicIcon, GiveBackIcon } from "./Icons";
 import Avatar from "./Avatar";
 import PartyPeople from "./PartyPeople";
+import { useSecondClick } from "./ProfileParts";
 
 /** An entry of the party's queue (party:state, party:queue_updated): a song, or one still being charted */
 export type QueueEntry = ChartQueueEntry & SongNamesSource & { beta?: boolean };
@@ -149,6 +150,8 @@ const PlayedSongs = ({ played, queued, onAdd }: { played: readonly HistorySong[]
   );
 };
 
+const NO_NAMES: readonly string[] = [];
+
 /**
  * The party's queue: who sings what next. The first entry that can play is
  * marked "Up next"; a song still being charted (a pasted link, made by AI)
@@ -169,29 +172,11 @@ const PlayedSongs = ({ played, queued, onAdd }: { played: readonly HistorySong[]
  * members: who is in the party (usernames), shown as avatars under the title; playerAvatars: their pictures;
  * partyId: goes along when someone reports a picture from there.
  */
-const NO_NAMES: readonly string[] = [];
-
 const QueuePanel = ({ queue = [], canManage, currentUserName, playerColors, playerAvatars, members, partyId, onRemove, onReorder, onAssign, hosts = NO_NAMES, onAdd, onAddJob, onSkip, headerAction, suggestFrom, suggestions = true, played = [], box }: QueuePanelProps) => {
   const { t } = useTranslation();
   const namesOf = useSongNames();
-  const [skipArmed, setSkipArmed] = useState(false);
-
-  // A skip affects everyone in the party, so a stray tap should not do it:
-  // the button asks for a second click within 3 seconds.
-  useEffect(() => {
-    if (!skipArmed) return;
-    const id = setTimeout(() => setSkipArmed(false), 3000);
-    return () => clearTimeout(id);
-  }, [skipArmed]);
-
-  const handleSkipClick = () => {
-    if (skipArmed) {
-      setSkipArmed(false);
-      onSkip?.();
-    } else {
-      setSkipArmed(true);
-    }
-  };
+  // A skip affects everyone in the party, so a stray tap should not do it
+  const skip = useSecondClick();
 
   // A song dragged in from the search or the songs that fit (logic/songDrag.ts) lands where it is let go, for
   // those who order the queue; the row it became lights up for a moment
@@ -218,7 +203,7 @@ const QueuePanel = ({ queue = [], canManage, currentUserName, playerColors, play
   const [find, setFind] = useState('');
   const needle = find.trim().toLowerCase();
   const scrollRef = useRef<HTMLDivElement | null>(null);
-  // (the panel keeps the height it had when the search began: the box typed into stays where it is)
+  // (the panel keeps the height it had when the search began: the box typed into stays where it is. Null: no search)
   const panelRef = useRef<HTMLDivElement | null>(null);
   const [held, setHeld] = useState<number | null>(null);
   const showRow = (index: number) => {
@@ -266,8 +251,7 @@ const QueuePanel = ({ queue = [], canManage, currentUserName, playerColors, play
             // The arrow takes the name off again: your own, or for the host and co-hosts anyone's
             const canLetGo = !!onAssign && !open && (mine || canManage);
             const letGoLabel = mine ? t('queue.letGo') : t('queue.letGoOf', { name: item.addedBy });
-            const canDrag = canManage;
-            const arrows = canDrag && queue.length > 1;
+            const arrows = canManage && queue.length > 1;
             const pending = isPendingEntry(item);
             const failed = pending && FAILED.has(item.job.status);
             const isNext = index === nextIndex;
@@ -283,7 +267,7 @@ const QueuePanel = ({ queue = [], canManage, currentUserName, playerColors, play
                 className={`relative flex items-start gap-2.5 p-3 transition-colors ${
                   dragOverClass(index)
                 } ${isNext ? 'bg-white/[0.05]' : ''} ${pending && !failed ? 'bg-neon-purple/[0.08]' : ''} ${flash === index ? 'bg-[#ff5cd6]/20' : ''}`}
-                {...itemProps(index, canDrag)}
+                {...itemProps(index, canManage)}
               >
                 {isNext && <span aria-hidden="true" className="absolute left-0 inset-y-2 w-[3px] rounded-r-full bg-neon-green/80" />}
                 {/* Position, or the drag handle for the host: with the arrows straight to the top (plays next)
@@ -313,7 +297,7 @@ const QueuePanel = ({ queue = [], canManage, currentUserName, playerColors, play
                     </button>
                   </div>
                 ) : (
-                  <DragHandle enabled={canDrag} position={index + 1} className="pt-2" />
+                  <DragHandle enabled={canManage} position={index + 1} className="pt-2" />
                 )}
 
                 <SongThumb videoId={item.videoId} generated={item.generated} beta={item.beta} ai={pending} dim={pending} className="w-16" />
@@ -432,11 +416,11 @@ const QueuePanel = ({ queue = [], canManage, currentUserName, playerColors, play
         <PartyPeople members={members} playerAvatars={playerAvatars} playerColors={playerColors} currentUserName={currentUserName} partyId={partyId} />
         {onSkip && (
           <button
-            onClick={handleSkipClick}
+            onClick={() => skip.press(onSkip)}
             title={t('queue.skipHint')}
-            aria-pressed={skipArmed}
+            aria-pressed={skip.armed}
             className={`btn btn-sm w-full gap-1.5 ${
-              skipArmed
+              skip.armed
                 ? 'fill-hot animate-pulse'
                 : 'bg-white/[0.07] text-white/80 hover:text-white hover:bg-white/[0.12]'
             }`}
@@ -445,7 +429,7 @@ const QueuePanel = ({ queue = [], canManage, currentUserName, playerColors, play
               <polygon points="5 4 15 12 5 20 5 4" />
               <line x1="19" y1="5" x2="19" y2="19" />
             </svg>
-            {skipArmed ? t('queue.skipConfirm') : t('queue.skipSong')}
+            {skip.armed ? t('queue.skipConfirm') : t('queue.skipSong')}
           </button>
         )}
       </div>
@@ -456,7 +440,8 @@ const QueuePanel = ({ queue = [], canManage, currentUserName, playerColors, play
         <div ref={el => { listRef.current = el; scrollRef.current = el; }}>{items}</div>
       )}
 
-      {box ? queue.length >= FIND_MIN && (
+      {/* (a search under way keeps its box when the queue gets short: without it the songs it hides would stay hidden) */}
+      {box ? (queue.length >= FIND_MIN || held !== null) && (
         <section className="p-2.5 border-t border-white/[0.07] flex-shrink-0 flex items-center gap-2.5" aria-label={t('queue.find')}>
           <input
             type="search"

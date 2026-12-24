@@ -1,7 +1,7 @@
 # ONNX Runtime: WASM vs WebGPU for swift-f0
 
 Measures one inference of the pitch model on a 960-sample window (what
-`src/logic/PitchWorker.js` runs about 67 times a second) with onnxruntime-web's
+`src/logic/PitchWorkerGpu.ts` runs about 33 times a second) with onnxruntime-web's
 `wasm` and `webgpu` execution providers (the JSEP one from `onnxruntime-web/webgpu`
 and the native one from `onnxruntime-web/jspi`): back-to-back latency split into
 `session.run()` and output readback, main-thread CPU time per run (CDP
@@ -35,8 +35,8 @@ session creation, so the file stays 388 KB), the ±9-bin window around the
 argmax becomes a one-hot of the max convolved with a 19-wide box, and the
 input is fixed at 960 samples. It matches the original within 0.002 Hz and
 3e-5 confidence on 450 test frames, and costs the same as the original on
-WASM. The shipped copy is `public/model-gpu.onnx`; `PitchWorkerGpu.js` uses it
-behind the `?gpu=1` flag (see `src/logic/pitchGpuFlag.js`).
+WASM. The shipped copy is `public/model-gpu.onnx`; `PitchWorkerGpu.ts` uses it
+behind the `?gpu=1` flag (see `src/logic/pitchGpuFlag.ts`).
 
 ## Result, 2026-09-13 (desktop, NVIDIA Lovelace, Chrome 152, 400 runs)
 

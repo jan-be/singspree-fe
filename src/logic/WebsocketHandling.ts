@@ -4,11 +4,6 @@ import type { VoiceReport, VoiceSignal } from './voiceLink';
 import type { NoteCounts } from './noteLink';
 import { socketUrl } from './sites';
 
-// Same origin as the page (ws for http, wss for https), so the dev server,
-// `vite preview` and production all reach the backend through /api/ws. A
-// party's socket names its party, for the edge router (sites.ts socketUrl).
-const defaultUrl = () => socketUrl();
-
 // --- Binary protocol constants ---
 // High-frequency pitch messages use a compact binary format to reduce
 // JSON parse overhead and payload size (~9 bytes vs ~65 bytes per note).
@@ -34,8 +29,6 @@ export interface PartySocket extends WebSocket {
 
 /** What a sender that sends JSON needs of the socket */
 export type ObjSocket = Pick<PartySocket, 'sendObj'>;
-/** What a sender that writes the frame itself needs of the socket */
-export type RawSocket = Pick<WebSocket, 'send'>;
 
 /** Your own rank once the party outgrew its lanes (player:standing) */
 export interface Standing {
@@ -63,7 +56,7 @@ const OPEN = 1; // WebSocket.OPEN
  * happens a render later), so until then every message is kept in `backlog`;
  * the handler replays it when it takes over.
  */
-const createSocket = (url: string = defaultUrl()): PartySocket => {
+const createSocket = (url: string = socketUrl()): PartySocket => {
   const ws = new WebSocket(url);
   ws.binaryType = 'arraybuffer'; // receive binary as ArrayBuffer
   const backlog: MessageEvent[] = [];
@@ -77,8 +70,8 @@ const createSocket = (url: string = defaultUrl()): PartySocket => {
   return wss;
 };
 
-export const RECONNECT_FIRST_MS = 500;
-export const RECONNECT_MAX_MS = 10_000;
+const RECONNECT_FIRST_MS = 500;
+const RECONNECT_MAX_MS = 10_000;
 
 /**
  * The server closes a party's sockets with this when the party moved to another site (its own site is being
@@ -124,7 +117,6 @@ export interface KeepWebSocketOptions<S extends KeptSocket = PartySocket> {
   onDown?: () => void;
   /** the socket's address at the party's site (sites.ts socketUrl); the page's own /api/ws without one */
   url?: string;
-  create?: () => S;
   win?: KeptWindow | null;
   random?: () => number;
 }
@@ -143,9 +135,9 @@ export interface KeptWebSocket {
  * whenever one dropped or could not be opened. Nothing reconnects once
  * `close()` was called, nor while the page is going away (pagehide; a page
  * back from the back/forward cache connects again).
- * `create`, `win` and `random` are for tests (keepSocket keeps any socket `create` makes).
+ * `win` and `random` are for tests.
  */
-export const keepWebSocket = ({ create, url, ...options }: KeepWebSocketOptions): KeptWebSocket => keepSocket(create ?? (() => createSocket(url || undefined)), options);
+export const keepWebSocket = ({ url, ...options }: KeepWebSocketOptions): KeptWebSocket => keepSocket(() => createSocket(url), options);
 
 /** keepWebSocket with the sockets `create` makes (tests: fake ones) */
 export const keepSocket = <S extends KeptSocket>(create: () => S, {
@@ -153,7 +145,7 @@ export const keepSocket = <S extends KeptSocket>(create: () => S, {
   onDown = () => {},
   win = typeof window !== 'undefined' ? window : null,
   random = Math.random,
-}: Omit<KeepWebSocketOptions<S>, 'create'>): KeptWebSocket => {
+}: Omit<KeepWebSocketOptions<S>, 'url'>): KeptWebSocket => {
   let ws: S | null = null;       // the socket being opened, or open
   let opened = false;  // whether `ws` has opened
   let openedAt = 0;
@@ -307,12 +299,6 @@ export interface BatchNote {
   score?: number;
 }
 
-/** A binary player:notes_batch, decoded (parseBinaryBatch) */
-export interface NotesBatchMessage {
-  type: 'player:notes_batch';
-  data: { notes: BatchNote[] };
-}
-
 // The browser's guest id goes along: a guest's scores are saved under it until
 // this browser signs in and they become the account's (sessionId.ts). So does
 // the duet part this singer picked, so a rejoin keeps scoring them against it.
@@ -365,7 +351,7 @@ export const sendPlaybackControl = (ws: ObjSocket, { action, time, on, rate, key
  * (a bye always). Returns false while the socket is not open.
  */
 export const sendRtcSignal = (ws: Pick<PartySocket, 'sendObj' | 'readyState'>, signal: VoiceSignal & { to?: string }): boolean => {
-  if (ws.readyState !== 1) return false; // WebSocket.OPEN
+  if (ws.readyState !== OPEN) return false;
   ws.sendObj({ type: "rtc:signal", data: signal });
   return true;
 };
@@ -376,7 +362,7 @@ export const sendRtcSignal = (ws: Pick<PartySocket, 'sendObj' | 'readyState'>, s
  * host's page, whose connection.
  */
 export const sendRtcReport = (ws: Pick<PartySocket, 'sendObj' | 'readyState'>, report: VoiceReport & { mic?: string; singer?: string; notes?: NoteCounts }) => {
-  if (ws.readyState === 1) ws.sendObj({ type: "rtc:report", data: report });
+  if (ws.readyState === OPEN) ws.sendObj({ type: "rtc:report", data: report });
 };
 
 /** The host's page cannot keep up with its frames, or can again: the server sends it notes with the flush only (pageSpeed.ts). */
@@ -390,18 +376,18 @@ export const sendRtcIce = (ws: ObjSocket) => {
 };
 
 /** Leave the party for good (a closed socket alone counts as a reload). */
-export const sendPartyLeave = (ws: RawSocket) => {
-  ws.send(JSON.stringify({ type: "party:leave", data: {} }));
+export const sendPartyLeave = (ws: ObjSocket) => {
+  ws.sendObj({ type: "party:leave", data: {} });
 };
 
 /** Host: off to the menu — the party stays open, joiners are told to wait. */
-export const sendHostAway = (ws: RawSocket) => {
-  ws.send(JSON.stringify({ type: "party:host_away", data: {} }));
+export const sendHostAway = (ws: ObjSocket) => {
+  ws.sendObj({ type: "party:host_away", data: {} });
 };
 
 /** Host: end the party — everyone else is sent home. */
-export const sendPartyClose = (ws: RawSocket) => {
-  ws.send(JSON.stringify({ type: "party:close", data: {} }));
+export const sendPartyClose = (ws: ObjSocket) => {
+  ws.sendObj({ type: "party:close", data: {} });
 };
 
 export const sendPlayerColor = (ws: ObjSocket, { color }: { color: number }) => {
@@ -481,9 +467,8 @@ export const sendPlayerNote = (ws: Pick<WebSocket, 'send' | 'readyState'>, { fre
  * Decode a binary player:notes_batch message.
  * Format: [0x03][count u8][for each: usernameLen u8, username utf8, freq f32 LE, videoTime f32 LE, score u16 LE]
  *         [0x02] is the same without the score (a server from before it rode along).
- * Returns: { type: 'player:notes_batch', data: { notes: [{username, freq, videoTime, score?}, ...] } }
  */
-export const parseBinaryBatch = (buffer: ArrayBuffer): NotesBatchMessage => {
+export const parseBinaryBatch = (buffer: ArrayBuffer): BatchNote[] => {
   const view = new DataView(buffer);
   const withScore = view.getUint8(0) === BIN_NOTES_BATCH_V2;
   const count = view.getUint8(1);
@@ -500,7 +485,7 @@ export const parseBinaryBatch = (buffer: ArrayBuffer): NotesBatchMessage => {
     if (withScore) { note.score = view.getUint16(offset, true); offset += 2; }
     notes.push(note);
   }
-  return { type: 'player:notes_batch', data: { notes } };
+  return notes;
 };
 
 export const sendSongStart = (ws: ObjSocket, { songId, artist, title, videoId }: SongStart) => {
@@ -551,16 +536,13 @@ export const sendSongLyrics = (ws: ObjSocket, { lyrics, gap }: { lyrics: string;
   });
 };
 
-// Throttled video time sender (max 3/sec)
-let lastVideoTimeSent = 0;
 /** Host: the timing (gap, ms) changed — server scoring and joiners follow. */
-export const sendSongGap = (ws: RawSocket, { gap }: { gap: number }) => {
-  ws.send(JSON.stringify({
-    type: "song:gap",
-    data: { gap },
-  }));
+export const sendSongGap = (ws: ObjSocket, { gap }: { gap: number }) => {
+  ws.sendObj({ type: "song:gap", data: { gap } });
 };
 
+// Throttled video time sender (max 3/sec)
+let lastVideoTimeSent = 0;
 export const sendVideoTime = (ws: ObjSocket, { videoTime, isPlaying, duration, rate = 1, key = 0, mix }: { videoTime: number; isPlaying: boolean; duration?: number; rate?: number; key?: number; mix?: { v: number; i: number } }) => {
   const now = performance.now();
   if (now - lastVideoTimeSent < 333) return; // ~3/sec

@@ -52,22 +52,14 @@ export interface SearchBarProps {
   doneLabel?: string;
   /** the analytics' search session the box's searches belong to (logic/track.ts); null for none */
   searchScope?: string | null;
-  /** 'page': the entry page's big box; 'compact': a picker's (the queue, a playlist) */
-  size?: 'page' | 'compact';
   /** the microphone button that listens for the song playing in the room */
   canListen?: boolean;
   placeholder?: string;
 }
 
-/** Why starting a chart failed (logic/chartJobs.ts): a refused karaoke version names the original song */
-interface ChartStartError {
-  code?: string;
-  data?: { query?: string } | null;
-}
-
 /** The original song a refused karaoke version names, if that is why starting its chart failed */
 const karaokeOriginal = (e: unknown) => {
-  const err = e as ChartStartError; // what startChartJob throws: an ApiError, the refusal riding along as `data`
+  const err = e as { code?: string; data?: { query?: string } | null }; // what startChartJob throws: an ApiError, the refusal riding along as `data`
   return err.code === 'karaoke' ? err.data?.query : undefined;
 };
 
@@ -92,15 +84,15 @@ const karaokeOriginal = (e: unknown) => {
  */
 const SearchBar = forwardRef<SearchBarHandle, SearchBarProps>(({
   value = '', onChange, onLinkActive, onSong, onChartJob, chartHandedText, chartBlocked = null, signInNewTab = false, charts = true, doneLabel,
-  searchScope = 'entry', size = 'page', canListen: listenWanted = true, placeholder,
+  searchScope = 'entry', canListen: listenWanted = true, placeholder,
 }, ref) => {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [text, setText] = useState(value);
   const offerKind = useChartOffer();
-  const [status, setStatus] = useState<{ kind: 'loading' | 'info' | 'error'; message: string } | null>(null);
+  const [status, setStatus] = useState<{ kind: 'info' | 'error'; message: string } | null>(null);
   const [looking, setLooking] = useState(false); // a pasted link is being looked up
-  const [offer, setOffer] = useState<VideoOffer | null>(null);   // { videoId, videoTitle, kind: 'none' | 'title' }: a chart can be made
+  const [offer, setOffer] = useState<VideoOffer | null>(null); // a chart can be made
   const [starting, setStarting] = useState(false);
   const [offerError, setOfferError] = useState<string | null>(null); // why starting the chart failed
   const [jobId, setJobId] = useState<number | null>(null);   // the chart this bar started (followed by the tracker)
@@ -114,7 +106,6 @@ const SearchBar = forwardRef<SearchBarHandle, SearchBarProps>(({
   const listenRef = useRef<ReturnType<typeof listen> | null>(null);
   const meterRef = useRef<(level: number) => void>(null);
   const [canListen] = useState(() => listenWanted && !tvAppWithoutMic()); // the Fire TV app on a TV grants no microphone
-  const compact = size === 'compact';
 
   const startSession = () => { if (searchScope) { endSearch(searchScope); searchSession(searchScope, 'youtube'); } };
   const endSession = () => { if (searchScope) endSearch(searchScope); };
@@ -128,9 +119,14 @@ const SearchBar = forwardRef<SearchBarHandle, SearchBarProps>(({
     }
   }, [value]);
 
-  useEffect(() => () => {
+  /** What was typed or pasted last is no longer looked for */
+  const cancelPending = () => {
     clearTimeout(timerRef.current); // (null clears nothing: types/browser.d.ts)
-    if (abortRef.current) abortRef.current.abort();
+    abortRef.current?.abort();
+  };
+
+  useEffect(() => () => {
+    cancelPending();
     listenRef.current?.stop(); // leaving the page closes the microphone
   }, []);
 
@@ -141,17 +137,21 @@ const SearchBar = forwardRef<SearchBarHandle, SearchBarProps>(({
     onChange?.(trimmed);
   };
 
-  /** Back to an empty box: what it showed goes, the search ends */
-  const resetBox = () => {
-    clearTimeout(timerRef.current);
-    if (abortRef.current) abortRef.current.abort();
-    endSession();
-    setText('');
+  /** What the box shows under itself goes: a lookup, an offer, a chart, a word on them */
+  const clearCards = () => {
+    cancelPending();
     setStatus(null);
     setOffer(null);
     setOfferError(null);
     setLooking(false);
     setJobId(null);
+  };
+
+  /** Back to an empty box: what it showed goes, the search ends */
+  const resetBox = () => {
+    clearCards();
+    endSession();
+    setText('');
     push('');
   };
 
@@ -240,7 +240,7 @@ const SearchBar = forwardRef<SearchBarHandle, SearchBarProps>(({
         setOffer({ videoId, videoTitle: json.videoTitle, kind: 'none' });
         return;
       }
-      setStatus({ kind: 'error', message: json.error ?? t('search.videoNotFound') });
+      setStatus({ kind: 'error', message: t(resp.ok ? 'search.videoNotFound' : 'search.lookupFailed') });
     } catch (e) {
       if (thrownField(e, 'name') !== 'AbortError') { setLooking(false); setStatus({ kind: 'error', message: t('search.lookupFailed') }); }
     }
@@ -285,11 +285,7 @@ const SearchBar = forwardRef<SearchBarHandle, SearchBarProps>(({
   // The hint found the video on YouTube: make it right here, as if its link had been pasted
   useImperativeHandle(ref, () => ({
     makeChart(videoId: string, videoTitle: string) {
-      clearTimeout(timerRef.current);
-      if (abortRef.current) abortRef.current.abort();
-      setStatus(null);
-      setLooking(false);
-      setJobId(null);
+      clearCards();
       setOffer({ videoId, videoTitle, kind: 'none' });
       inputRef.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
       // (the party's limit on songs being made: the offer says so in place of its button, nothing starts)
@@ -300,13 +296,7 @@ const SearchBar = forwardRef<SearchBarHandle, SearchBarProps>(({
   const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const next = event.target.value;
     setText(next);
-    setStatus(null);
-    setOffer(null);
-    setOfferError(null);
-    setLooking(false);
-    setJobId(null);
-    clearTimeout(timerRef.current);
-    if (abortRef.current) abortRef.current.abort();
+    clearCards();
     if (!next.trim()) endSession(); // an emptied box ends the search session; the next letter starts one
 
     const videoId = extractYouTubeVideoId(next);
@@ -335,16 +325,14 @@ const SearchBar = forwardRef<SearchBarHandle, SearchBarProps>(({
   const linkActive = looking || Boolean(offer) || Boolean(tracked) || Boolean(listenState);
   useEffect(() => { onLinkActive?.(linkActive); }, [linkActive, onLinkActive]);
 
-  const statusColor = { loading: 'text-white/55', info: 'text-white/55', error: 'text-red-400' };
   const job = tracked?.job ? { ...tracked.job, receivedAt: tracked.receivedAt } : null;
   const shownOfferKind = charts ? offerKind : null;
-  const icon = compact ? 'w-4 h-4' : 'w-5 h-5';
 
   return (
     <div>
       <div className="relative">
-        <div className={`absolute ${compact ? 'left-3' : 'left-4'} top-1/2 -translate-y-1/2 text-white/40 pointer-events-none`}>
-          <svg className={icon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <div className="absolute left-3 top-1/2 -translate-y-1/2 text-white/40 pointer-events-none">
+          <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <circle cx="11" cy="11" r="8" />
             <line x1="21" y1="21" x2="16.65" y2="16.65" />
           </svg>
@@ -358,17 +346,17 @@ const SearchBar = forwardRef<SearchBarHandle, SearchBarProps>(({
           onChange={handleChange}
           onKeyDown={handleKeyDown}
           autoComplete="off"
-          className={`field ${compact ? 'h-10 rounded-xl pl-9 text-sm' : 'h-12 sm:h-14 rounded-2xl pl-12 text-base sm:text-[17px]'} ${canListen ? (text ? 'pr-[5.5rem]' : 'pr-14') : (text ? 'pr-12' : 'pr-4')} [&::-webkit-search-cancel-button]:hidden`}
+          className={`field h-10 rounded-xl pl-9 text-sm ${canListen ? (text ? 'pr-[5.5rem]' : 'pr-14') : (text ? 'pr-12' : 'pr-4')} [&::-webkit-search-cancel-button]:hidden`}
         />
         {text && (
           <button
             type="button"
             onClick={clearSearch}
-            className={`btn-icon absolute ${canListen ? 'right-12' : (compact ? 'right-1' : 'right-2')} top-1/2 -translate-y-1/2 ${compact ? 'w-8 h-8' : 'w-9 h-9'} text-white/50`}
+            className={`btn-icon absolute ${canListen ? 'right-12' : 'right-1'} top-1/2 -translate-y-1/2 w-8 h-8 text-white/50`}
             title={t('search.clear')}
             aria-label={t('search.clear')}
           >
-            <svg className={icon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
             </svg>
           </button>
@@ -400,16 +388,14 @@ const SearchBar = forwardRef<SearchBarHandle, SearchBarProps>(({
       )}
 
       {/* YouTube URL lookup: the card's shape while it is looked up, then a word on what was found */}
-      {looking && <ChartLookup compact={compact} />}
+      {looking && <ChartLookup />}
       {status && (
-        <div className={`mt-2 px-1 ${compact ? 'text-xs' : 'text-sm'} ${statusColor[status.kind]} ${status.kind === 'loading' ? 'animate-pulse' : ''}`}>
-          {status.message}
-        </div>
+        <div className={`mt-2 px-1 text-xs ${status.kind === 'error' ? 'text-red-400' : 'text-white/55'}`}>{status.message}</div>
       )}
       {/* A video no song is: the card, with the chart offered as the backend's switch says
           (admins while it is tested); for a title that found other songs, only where it can be made */}
-      {offer && !tracked && (offer.kind === 'none' || shownOfferKind === 'offer' || shownOfferKind === 'signIn') && (
-        <ChartOffer offer={offer} offerKind={shownOfferKind} onGenerate={() => generateFor(offer)} starting={starting} error={offerError} blocked={chartBlocked} signInNewTab={signInNewTab} compact={compact} />
+      {offer && !tracked && (offer.kind === 'none' || shownOfferKind) && (
+        <ChartOffer offer={offer} offerKind={shownOfferKind} onGenerate={() => generateFor(offer)} starting={starting} error={offerError} blocked={chartBlocked} signInNewTab={signInNewTab} />
       )}
 
       {/* The chart being made: progress here; the pill follows the user once they move on */}
@@ -418,7 +404,6 @@ const SearchBar = forwardRef<SearchBarHandle, SearchBarProps>(({
           tracked={tracked}
           job={job}
           doneLabel={doneLabel}
-          compact={compact}
           onSingNow={() => {
             forget(tracked.id);
             setJobId(null);

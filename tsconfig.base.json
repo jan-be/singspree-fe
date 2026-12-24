@@ -1,5 +1,5 @@
 {
-  // What the three projects share (tsconfig.json lists them)
+  // What the projects share (tsconfig.json lists them)
   "compilerOptions": {
     "target": "ES2023",
     "module": "ESNext",

@@ -1,12 +1,10 @@
 {
   "hero": {
-    "tagline": "어떤 화면이든 무료 노래방 무대로 바꿔 보세요.",
     "joinParty": "파티 참가"
   },
   "search": {
     "placeholder": "노래 검색 또는 YouTube URL 붙여넣기...",
     "lookingUp": "동영상 검색 중...",
-    "noMatch": "\"{{title}}\"에 대한 결과가 없습니다. 이 노래는 아직 데이터베이스에 없습니다.",
     "videoNotFound": "이 동영상을 찾을 수 없습니다.",
     "lookupFailed": "동영상 검색에 실패했습니다. 다시 시도해 주세요.",
     "matchesFor": "\"{{title}}\" 검색 결과",
@@ -243,12 +241,7 @@
     "all": "전체"
   },
   "activeSession": {
-    "label": "활성 파티",
-    "asUser": "{{username}} ({{role}})으로",
-    "host": "호스트",
-    "joiner": "참가자",
-    "rejoin": "다시 참가",
-    "leave": "나가기"
+    "host": "호스트"
   },
   "join": {
     "title": "파티 참가",
@@ -292,7 +285,6 @@
     "apiUnreachable": "singspree.com에 연결할 수 없습니다",
     "apiUnreachableHint": "노래를 불러오지 못했습니다. 연결을 확인한 뒤 다시 시도해 주세요.",
     "retry": "다시 시도",
-    "micNotActive": "마이크가 활성화되지 않았습니다",
     "defaultHost": "호스트",
     "pickASong": "Pick a song to start the party",
     "browseSongs": "Browse Songs",
@@ -330,7 +322,6 @@
     "pickNextHint": "아래에서 다음 곡을 고르면 모두 따라옵니다",
     "people": "이 파티에 있는 사람",
     "copyLink": "링크 복사",
-    "enlargeQr": "QR 코드 크게 보기",
     "joiningSwitch": "QR 코드·링크로 참가 허용",
     "joiningClosed": "참가 마감",
     "joiningClosedHint": "이미 파티에 있던 사람만 다시 들어올 수 있어요.",
@@ -387,7 +378,6 @@
     "popInHint": "이 창을 닫고 파티 창에서 대기열을 다시 표시합니다",
     "poppedOut": "대기열이 별도의 창에 열려 있습니다. 클릭하면 앞으로 가져옵니다.",
     "nowPlaying": "재생 중",
-    "singing": "부르는 중",
     "moreSingers": "외 {{count}}명",
     "searchOrPaste": "노래 검색 또는 YouTube 링크 붙여넣기",
     "addSong": "노래 추가",
@@ -491,7 +481,6 @@
     "fixTiming": "타이밍 조정",
     "gapCorrection": "갭 보정",
     "ms": "ms",
-    "save": "저장",
     "prevLine": "Prev line",
     "nextLine": "Next line",
     "lines": "lines",
@@ -500,8 +489,7 @@
     "localOnly": "이 기기에서만",
     "submitGlobal": "모두에게 제안",
     "submitted": "제출됐습니다, 감사합니다!",
-    "submitFailed": "제출하지 못했습니다. 다시 시도해 주세요",
-    "signInToSubmit": "모두에게 타이밍을 제안하려면 로그인하세요"
+    "submitFailed": "제출하지 못했습니다. 다시 시도해 주세요"
   },
   "report": {
     "menu": "문제 신고",
@@ -753,7 +741,6 @@
     "signIn": "로그인",
     "signOut": "로그아웃",
     "createAccount": "계정 만들기",
-    "username": "사용자 이름",
     "password": "비밀번호",
     "newPassword": "새 비밀번호",
     "passkeyHint": "패스키는 기기의 지문·얼굴·PIN입니다. 외울 것도, 유출될 것도 없습니다.",
@@ -789,7 +776,6 @@
       "google_needed": "먼저 이메일 주소를 추가하세요"
     },
     "email": "이메일 주소",
-    "emailHint": "로그인에만 사용합니다. 뉴스레터는 없습니다.",
     "codeSentTo": "{{email}} 으로 6자리 코드를 보냈습니다.",
     "code": "코드",
     "continue": "계속",
@@ -835,7 +821,6 @@
     "recent": "최근 부른 노래",
     "stoppedAt": "{{percent}}에서 중단됨",
     "stoppedHint": "곡이 끝나기 전에 중단되어 최고 점수와 별에 포함되지 않습니다",
-    "noScores": "저장된 점수가 아직 없어요. 노래를 불러보세요!",
     "noScoresOther": "{{username}} 님은 아직 점수를 저장하지 않았습니다.",
     "notFound": "해당 이름의 계정이 없습니다.",
     "showMore": "더 보기",
@@ -1068,8 +1053,7 @@
     "aiChartsCount": "{{daily}}곡 중 {{left}}곡 남음",
     "aiChartsHint": "SingSpree에 아직 없는 YouTube 영상으로 AI가 노래방을 만들어요. 하루 {{daily}}곡까지 만들 수 있고, 각각 24시간 동안 계산돼요.",
     "aiChartsNext": "{{daily}}곡을 모두 만들었어요. 다음 곡은 {{time}}에 만들 수 있어요.",
-    "aiChartsBonus": "{{date}}까지 하루 {{count}}곡: Product Hunt에 들러 주신 감사의 선물이에요.",
-    "aiChartsOffer": "Product Hunt에 들러 주시면 감사의 뜻으로 {{days}}일 동안 하루 {{count}}곡까지 만들 수 있어요."
+    "aiChartsBonus": "{{date}}까지 하루 {{count}}곡: Product Hunt에 들러 주신 감사의 선물이에요."
   },
   "camera": {
     "title": "카메라",
@@ -1155,14 +1139,5 @@
     "picture": "사진",
     "name": "이름",
     "behaviour": "행동"
-  },
-  "productHunt": {
-    "title": "SingSpree가 Product Hunt에 막 출시됐어요",
-    "text": "놀러 와서 인사해 주세요! 방문해 주신 감사의 뜻으로 한 달 동안 하루 {{count}}곡까지 AI 노래방을 만들 수 있어요.",
-    "visit": "인사하러 가기",
-    "thanks": "감사합니다! {{date}}까지 하루 {{count}}곡까지 AI 노래방을 만들 수 있어요.",
-    "thanksShort": "감사합니다!",
-    "thanksSignIn": "감사합니다! 하루 {{count}}곡의 AI 노래방이 기다리고 있어요:",
-    "close": "닫기"
   }
 }

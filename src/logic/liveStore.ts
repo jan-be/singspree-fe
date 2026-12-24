@@ -4,18 +4,15 @@ import type { getAndSetHitNotesByPlayer } from './MicInputToTick';
 import type { AvatarPaths } from './avatar';
 import type { ProvisionalLine } from './provisionalPitch';
 
-/** Where the song is in a frame (LyricsParser's getTickData). */
-export type LiveTickData = TickData;
-/** The second part's, in a duet (getP2TickData); null otherwise. */
-export type LiveP2TickData = TickData | null;
 /** Every player's recent notes: username -> their notes (MicInputToTick). */
 export type LiveNotes = ReturnType<typeof getAndSetHitNotesByPlayer>;
 
 /** One frame of the singing view. */
 export interface LiveFrame {
   /** {} before the first frame of a song */
-  tickData: Partial<LiveTickData>;
-  p2TickData: LiveP2TickData;
+  tickData: Partial<TickData>;
+  /** the second part's, in a duet (getP2TickData); null otherwise */
+  p2TickData: TickData | null;
   idle: boolean;
 }
 
@@ -55,7 +52,7 @@ export interface LiveStore {
   lanes: LiveLanes | null;
   standing: LiveStanding | null;
   avatars: AvatarPaths;
-  setFrame(tickData: LiveTickData, p2TickData?: LiveP2TickData, idle?: boolean): void;
+  setFrame(tickData: TickData, p2TickData?: TickData | null, idle?: boolean): void;
   resetNotes(): void;
   resetScores(): void;
   resetLanes(): void;
@@ -98,11 +95,6 @@ export function createLiveStore(): LiveStore {
     getFrame: () => store.frame,
   };
   return store;
-}
-
-/** Re-renders the caller on every frame. For Lyrics and MusicBars only. */
-export function useLiveFrame(store: LiveStore): LiveFrame {
-  return useSyncExternalStore(store.subscribe, store.getFrame, store.getFrame);
 }
 
 /** Re-renders the caller only when `select(frame)` returns a different value. */

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { reportAvatar, thrownField } from '../logic/authApi';
 import { FlagIcon } from './Icons';
@@ -17,7 +17,25 @@ export interface ReportPictureProps {
   className?: string;
 }
 
-type ReportState = null | 'asking' | 'sending' | 'done' | 'failed' | 'limited' | 'gone';
+/**
+ * How far a report has come: not asked for, asking, on its way, or how it
+ * went. `send(report)` sends it; it starts over for another `subject`.
+ */
+export const useReport = (subject: string) => {
+  const [state, setState] = useState<null | 'asking' | 'sending' | 'done' | 'failed' | 'limited' | 'gone'>(null);
+  useEffect(() => { setState(null); }, [subject]);
+  const send = async (report: () => Promise<unknown>) => {
+    setState('sending');
+    try {
+      await report();
+      setState('done');
+    } catch (e) {
+      const code = thrownField(e, 'code'); // (a failed call's ApiError, authApi.ts)
+      setState(code === 'rate_limited' ? 'limited' : code === 'no_avatar' ? 'gone' : 'failed');
+    }
+  };
+  return { state, setState, send };
+};
 
 /**
  * "Report picture": tells the admins that someone's profile picture should
@@ -30,19 +48,7 @@ type ReportState = null | 'asking' | 'sending' | 'done' | 'failed' | 'limited' |
  */
 const ReportPicture = ({ path, where, className = '' }: ReportPictureProps) => {
   const { t } = useTranslation();
-  const [state, setState] = useState<ReportState>(null); // null | 'asking' | 'sending' | 'done' | 'failed' | 'limited' | 'gone'
-  useEffect(() => { setState(null); }, [path]);
-
-  const send = async () => {
-    setState('sending');
-    try {
-      await reportAvatar(path, where);
-      setState('done');
-    } catch (e) {
-      const code = thrownField(e, 'code'); // (a failed call's ApiError, authApi.ts)
-      setState(code === 'rate_limited' ? 'limited' : code === 'no_avatar' ? 'gone' : 'failed');
-    }
-  };
+  const { state, setState, send } = useReport(path);
 
   if (state === 'done' || state === 'gone') {
     return <p className={`text-xs text-white/60 ${className}`} role="status">{state === 'done' ? t('avatar.reported') : t('avatar.reportGone')}</p>;
@@ -67,7 +73,7 @@ const ReportPicture = ({ path, where, className = '' }: ReportPictureProps) => {
       {state === 'failed' && <p className="mt-1 text-[#ff8a97]" role="alert">{t('avatar.reportFailed')}</p>}
       {state === 'limited' && <p className="mt-1 text-[#ff8a97]" role="alert">{t('avatar.reportLimited')}</p>}
       <div className="flex gap-2 mt-2">
-        <button type="button" onClick={send} disabled={state === 'sending'} className="btn btn-sm btn-stop">{t('avatar.reportSend')}</button>
+        <button type="button" onClick={() => send(() => reportAvatar(path, where))} disabled={state === 'sending'} className="btn btn-sm btn-stop">{t('avatar.reportSend')}</button>
         <button type="button" onClick={() => setState(null)} disabled={state === 'sending'} className="btn btn-sm btn-ghost">{t('avatar.cancel')}</button>
       </div>
     </div>

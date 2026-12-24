@@ -25,7 +25,6 @@ describe('ShareCardImage level', () => {
 
   it('says the level next to your score and on every row of the leaderboard', () => {
     const m = withLevels({ username: 'Ana', score: 6840, rank: 1, difficulty: 'hard' }, { username: 'Bo', score: 5000, rank: 2, difficulty: 'easy' });
-    expect(count(m, /data-difficulty="hard"/g)).toBe(1);
     expect(count(m, />difficulty\.hard</g)).toBe(2); // yours, and your row
     expect(count(m, />difficulty\.easy</g)).toBe(1);
   });

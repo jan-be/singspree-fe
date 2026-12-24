@@ -23,8 +23,6 @@ export interface LeadIn {
   first: number;
 }
 
-const firstNote = (line: LyricLine) => line.findIndex(el => !el.isBreak);
-
 /**
  * The lead-in of line `index` of `lines` (lines with notes only), or null for
  * a line that follows the one before closely. `ticksPerSecond` is the chart's
@@ -34,7 +32,7 @@ const firstNote = (line: LyricLine) => line.findIndex(el => !el.isBreak);
 export function leadIn(lines: readonly LyricLine[], index: number, ticksPerSecond: number): LeadIn | null {
   const line = lines[index];
   if (!line || !(ticksPerSecond > 0)) return null;
-  const first = firstNote(line);
+  const first = line.findIndex(el => !el.isBreak);
   if (first < 0) return null;
   const to = line[first].start;
   let sungUntil = -Infinity; // the end of the last note before this line

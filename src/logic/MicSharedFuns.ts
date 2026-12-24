@@ -1,18 +1,10 @@
-// MicSharedFuns.ts — Shared constants and utilities for mic pitch detection.
-// The actual pitch detection is now done by swift-f0 ONNX in PitchWorkerMinimal.ts.
-
-// AudioContext sample rate — matches swift-f0's native 16kHz so no resampling needed.
-// The browser downsamples from the hardware rate (usually 48kHz) to 16kHz automatically.
-export const sampleSize = 960; // 60ms at 16kHz — optimal for swift-f0 (100% accuracy, 40% faster than 1280)
+// MicSharedFuns.ts — pitch conversions and the noise gate in front of the pitch model.
 
 // Minimum absolute RMS threshold — below this is definitely silence/digital noise.
 // The real-time pipeline uses an adaptive noise gate (see MicrophoneInput.ts) that
 // tracks ambient noise and sets the gate dynamically. This constant is the absolute
 // floor — even the adaptive gate won't go below this.
 export const RMS_SILENCE_FLOOR = 0.002;
-
-// Legacy alias for tests and pitchHzToNote safety check
-export const RMS_SILENCE_THRESHOLD = RMS_SILENCE_FLOOR;
 
 // Convert frequency (Hz) to MIDI note number (integer, rounded)
 export const noteIntFromPitch = (frequency: number): number => {
@@ -23,27 +15,6 @@ export const noteIntFromPitch = (frequency: number): number => {
 // Convert frequency (Hz) to continuous UltraStar semitone (float, not rounded).
 // A4 (440 Hz) = 33, C4 (261.63 Hz) ≈ 24. Sub-semitone precision for smooth display.
 export const hzToSemitone = (freq: number): number => 12 * Math.log2(freq / 440) + 33;
-
-// Resample audio from sourceSR to targetSR using linear interpolation.
-// Returns a new Float32Array at the target sample rate.
-// Kept for tests that decode MP3s at arbitrary rates.
-export const resample = (audioIn: Float32Array, sourceSR: number, targetSR: number): Float32Array => {
-  if (sourceSR === targetSR) return audioIn;
-
-  const ratio = sourceSR / targetSR;
-  const outLen = Math.ceil(audioIn.length / ratio);
-  const out = new Float32Array(outLen);
-
-  for (let i = 0; i < outLen; i++) {
-    const srcIdx = i * ratio;
-    const lo = Math.floor(srcIdx);
-    const hi = Math.min(lo + 1, audioIn.length - 1);
-    const frac = srcIdx - lo;
-    out[i] = audioIn[lo] * (1 - frac) + audioIn[hi] * frac;
-  }
-
-  return out;
-};
 
 // --- Adaptive noise gate ---
 // Tracks ambient noise floor via exponential moving average.
@@ -88,7 +59,7 @@ export interface NoiseGate {
 }
 
 /**
- * @param {{ stepSeconds?: number }} [options] time between frames; the rise, fall
+ * @param options stepSeconds: time between frames; the rise, fall
  *   and calibration are scaled to it so the gate reacts in the same time
  *   whatever the frame rate (MicrophoneInput passes its hop, 30 ms)
  */
@@ -100,8 +71,9 @@ export function createNoiseGate({ stepSeconds = GATE_STEP_SECONDS }: { stepSecon
   let noiseFloor = 0;
   let frameCount = 0;
 
+  const isQuiet = (rms: number, ceiling: number) => rms < Math.max(RMS_SILENCE_FLOOR, Math.min(noiseFloor * GATE_MULTIPLIER, ceiling));
+
   return {
-    /** Returns true if the frame should be GATED (i.e., is below the noise threshold). */
     shouldGate(rms: number, ceiling = Infinity) {
       frameCount++;
 
@@ -112,9 +84,7 @@ export function createNoiseGate({ stepSeconds = GATE_STEP_SECONDS }: { stepSecon
         return true; // gate during calibration
       }
 
-      const threshold = Math.max(RMS_SILENCE_FLOOR, Math.min(noiseFloor * GATE_MULTIPLIER, ceiling));
-
-      if (rms < threshold) {
+      if (isQuiet(rms, ceiling)) {
         // Quiet frame: update noise floor estimate
         // Asymmetric smoothing: rise slowly (resist transient aftershock),
         // decay faster (recover quickly when noise subsides)
@@ -128,7 +98,7 @@ export function createNoiseGate({ stepSeconds = GATE_STEP_SECONDS }: { stepSecon
     },
 
     wouldGate(rms: number, ceiling = Infinity) {
-      return frameCount <= calibrationFrames || rms < Math.max(RMS_SILENCE_FLOOR, Math.min(noiseFloor * GATE_MULTIPLIER, ceiling));
+      return frameCount <= calibrationFrames || isQuiet(rms, ceiling);
     },
 
     getNoiseFloor() { return noiseFloor; },

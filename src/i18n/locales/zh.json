@@ -1,12 +1,10 @@
 {
   "hero": {
-    "tagline": "把任何屏幕变成卡拉OK舞台，完全免费。",
     "joinParty": "加入派对"
   },
   "search": {
     "placeholder": "搜索歌曲或粘贴 YouTube 链接...",
     "lookingUp": "正在查找视频...",
-    "noMatch": "未找到「{{title}}」的匹配结果。这首歌尚未收录在我们的数据库中。",
     "videoNotFound": "找不到此视频。",
     "lookupFailed": "查找此视频失败，请重试。",
     "matchesFor": "「{{title}}」的匹配结果",
@@ -243,12 +241,7 @@
     "all": "全部"
   },
   "activeSession": {
-    "label": "进行中的派对",
-    "asUser": "以 {{username}} 身份（{{role}}）",
-    "host": "主持人",
-    "joiner": "参与者",
-    "rejoin": "重新加入",
-    "leave": "离开"
+    "host": "主持人"
   },
   "join": {
     "title": "加入派对",
@@ -292,7 +285,6 @@
     "apiUnreachable": "无法连接 singspree.com",
     "apiUnreachableHint": "无法加载歌曲。请检查网络后重试。",
     "retry": "重试",
-    "micNotActive": "麦克风未激活",
     "defaultHost": "主持人",
     "pickASong": "Pick a song to start the party",
     "browseSongs": "Browse Songs",
@@ -330,7 +322,6 @@
     "pickNextHint": "在下方选择下一首歌，所有人都会跟随",
     "people": "派对成员",
     "copyLink": "复制链接",
-    "enlargeQr": "放大二维码",
     "joiningSwitch": "允许通过二维码或链接加入",
     "joiningClosed": "已停止加入",
     "joiningClosedHint": "只有已在派对中的人可以回来。",
@@ -387,7 +378,6 @@
     "popInHint": "关闭此窗口，在派对窗口中重新显示播放队列",
     "poppedOut": "播放队列已在独立窗口中打开。点击将其置于最前。",
     "nowPlaying": "正在播放",
-    "singing": "正在演唱",
     "moreSingers": "另外 {{count}} 人",
     "searchOrPaste": "搜索歌曲或粘贴 YouTube 链接",
     "addSong": "添加歌曲",
@@ -491,7 +481,6 @@
     "fixTiming": "修正时间",
     "gapCorrection": "间隔校正",
     "ms": "毫秒",
-    "save": "保存",
     "prevLine": "Prev line",
     "nextLine": "Next line",
     "lines": "lines",
@@ -500,8 +489,7 @@
     "localOnly": "仅在此设备上",
     "submitGlobal": "提交给所有人",
     "submitted": "已提交，谢谢！",
-    "submitFailed": "提交失败，请重试",
-    "signInToSubmit": "登录后即可将你的校正提交给所有人"
+    "submitFailed": "提交失败，请重试"
   },
   "report": {
     "menu": "报告问题",
@@ -753,7 +741,6 @@
     "signIn": "登录",
     "signOut": "退出登录",
     "createAccount": "创建账号",
-    "username": "用户名",
     "password": "密码",
     "newPassword": "新密码",
     "passkeyHint": "通行密钥就是你设备的指纹、面容或 PIN：无需记忆，也不会泄露。",
@@ -789,7 +776,6 @@
       "google_needed": "请先添加电子邮箱地址"
     },
     "email": "电子邮箱",
-    "emailHint": "仅用于登录，不发送任何广告邮件。",
     "codeSentTo": "我们已向 {{email}} 发送了六位验证码。",
     "code": "验证码",
     "continue": "继续",
@@ -835,7 +821,6 @@
     "recent": "最近演唱",
     "stoppedAt": "中止于 {{percent}}",
     "stoppedHint": "歌曲未唱完就被中止，不计入最佳成绩和星",
-    "noScores": "还没有保存的分数，去唱一首吧！",
     "noScoresOther": "{{username}} 还没有保存分数。",
     "notFound": "没有这个名字的账号。",
     "showMore": "显示更多",
@@ -1068,8 +1053,7 @@
     "aiChartsCount": "还剩 {{left}} / {{daily}}",
     "aiChartsHint": "我们的 AI 会为 SingSpree 还没有的 YouTube 视频制作卡拉OK。你每天可以制作 {{daily}} 首，每首计入 24 小时。",
     "aiChartsNext": "{{daily}} 首已全部用完。下一首将在 {{time}} 可用。",
-    "aiChartsBonus": "{{date}} 之前每天 {{count}} 首：感谢你来 Product Hunt 看我们。",
-    "aiChartsOffer": "来 Product Hunt 看看我们，作为感谢，{{days}} 天内每天可以制作 {{count}} 首。"
+    "aiChartsBonus": "{{date}} 之前每天 {{count}} 首：感谢你来 Product Hunt 看我们。"
   },
   "camera": {
     "title": "摄像头",
@@ -1155,14 +1139,5 @@
     "picture": "头像",
     "name": "名字",
     "behaviour": "行为"
-  },
-  "productHunt": {
-    "title": "SingSpree 刚刚在 Product Hunt 上线",
-    "text": "来打个招呼吧！为感谢你的到访，一个月内你每天可以制作 {{count}} 首 AI 卡拉OK。",
-    "visit": "去打招呼",
-    "thanks": "谢谢！在 {{date}} 之前，你每天可以制作 {{count}} 首 AI 卡拉OK。",
-    "thanksShort": "谢谢！",
-    "thanksSignIn": "谢谢！每天 {{count}} 首 AI 卡拉OK 正等着你：",
-    "close": "关闭"
   }
 }

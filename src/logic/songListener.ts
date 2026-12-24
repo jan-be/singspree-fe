@@ -14,7 +14,8 @@
  *   l.stop();
  */
 import { apiUrl } from '../GlobalConsts';
-import { openMicCapture, micErrorKind } from './MicrophoneInput';
+import { openMicCapture, micErrorKind, type MicCaptureHandle } from './MicrophoneInput';
+import { openMicStream } from './micStream';
 import { HOP_SAMPLES } from './pitchModel';
 
 export const RATE = 16000;
@@ -67,8 +68,6 @@ interface RecognizeBody {
   heard?: number;
 }
 
-type MicCapture = Awaited<ReturnType<typeof openMicCapture>>;
-
 /** Float samples to 16-bit PCM */
 export function toPcm16(samples: ArrayLike<number>): Int16Array {
   const out = new Int16Array(samples.length);
@@ -104,7 +103,7 @@ export function listen({ onOpen, onLevel, onHeard, fetchImpl = fetch }: ListenOp
   let stopped = false;
   let finish: (result: ListenResult) => void;
   const done = new Promise<ListenResult>(resolve => { finish = resolve; });
-  let stream: MediaStream | null = null, capture: MicCapture | null = null, id: string | null = null, inFlight = false, giveUp: ReturnType<typeof setTimeout> | null = null, wantFinal = false, heardAt = 0;
+  let stream: MediaStream | null = null, capture: MicCaptureHandle | null = null, id: string | null = null, inFlight = false, giveUp: ReturnType<typeof setTimeout> | null = null, wantFinal = false, heardAt = 0;
   const buf = createPcmBuffer();
 
   const closeMic = () => {
@@ -157,19 +156,18 @@ export function listen({ onOpen, onLevel, onHeard, fetchImpl = fetch }: ListenOp
 
   (async () => {
     try {
-      const [s, start] = await Promise.all([
-        navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, autoGainControl: false, noiseSuppression: false } }),
+      // (kept as it opens: a listen that has ended by then, on stop() or a failed request, closes it at once)
+      const [mic, start] = await Promise.all([
+        openMicStream().then(s => { stream = s; if (stopped) closeMic(); return s; }),
         fetchImpl(`${apiUrl}/recognize`, { method: 'POST' }).then(async (r): Promise<{ ok: boolean; id?: string; code?: string }> => ({ ok: r.ok, ...(await r.json().catch(() => ({}))) })),
       ]);
-      stream = s;
-      if (stopped) { closeMic(); return; }
-      if (!start.ok || !start.id) {
-        closeMic();
+      id = start.id ?? null;
+      if (stopped) { cancelOnServer(); return; }
+      if (!start.ok || !id) {
         end({ status: 'error', error: start.code === 'rate' ? 'rate' : start.code === 'off' ? 'off' : 'busy' });
         return;
       }
-      id = start.id;
-      capture = await openMicCapture(stream);
+      capture = await openMicCapture(mic);
       if (stopped) { closeMic(); cancelOnServer(); return; }
       onOpen?.();
       capture.setOnChunk(({ audio, volume }: { audio?: Float32Array | null; volume?: number | null }) => {
@@ -184,7 +182,6 @@ export function listen({ onOpen, onLevel, onHeard, fetchImpl = fetch }: ListenOp
       });
       giveUp = setTimeout(() => { cancelOnServer(); end({ status: 'none' }); }, GIVE_UP_MS);
     } catch (e) {
-      closeMic();
       end({ status: 'error', error: micErrorKind(e) }); // ('failed' for an error without a name)
     }
   })();

@@ -1,15 +1,14 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import ChartJobProgress from './ChartJobProgress';
-import { Badge, FilterButtons, Hint, Loading, Notice, Section, StatTile, Thumb, btn, list as listClass, panel } from './AdminParts';
-import { timeAgo } from '../logic/timeAgo';
+import { Badge, FilterButtons, Hint, PagedList, Section, StatTile, Thumb, panel, useAgo, type AdminActions } from './AdminParts';
+import { appendPage } from '../logic/adminPlays';
 import { formatDuration } from '../logic/duration';
 import { formatTime } from '../logic/songRegions';
 import { forgetChartAccess } from '../logic/chartJobs';
 import { ACCESS_LEVELS, JOB_FILTERS, ROUTES, STATUS_TONE, busyReason, errorKey, gigabytes, jobTimes, qaReason, whyKey } from '../logic/chartJobAdmin';
 import { adminSetChartAccess, adminSetChartRoute, getAdminChartAccess, getAdminChartGenerators, getAdminChartJobs } from '../logic/authApi';
-import { errorMessage } from '../pages/AuthPage';
 import type { AdminChartJob, ChartAccessState, ChartJobLimits, ChartJobStats, GeneratorState } from '../logic/authApi';
 import type { ChartAccessLevel, ChartRoute, JobFilter } from '../logic/chartJobAdmin';
 
@@ -34,11 +33,6 @@ const PAGE = 20;
 const MAX_ROWS = 100; // the backend's page limit: a refresh reads the rows on screen again, up to this many
 const UNFINISHED = new Set(['queued', 'downloading', 'generating']);
 
-const useAgo = () => {
-  const { i18n } = useTranslation();
-  return (d: string) => timeAgo(d, { lang: i18n.language });
-};
-
 /** The QA gate's verdicts in their colours; another one in white */
 const VERDICT_TONE: Record<string, string> = { publish: 'text-emerald-300', beta: 'text-amber-300', hold: 'text-red-300' };
 
@@ -46,12 +40,30 @@ const compact = (n: number, lang: string) => {
   try { return new Intl.NumberFormat(lang, { notation: 'compact' }).format(n); } catch { return String(n); }
 };
 
-// The level switched on: off in a soft red, the two "on" levels in the sign's gradient
-const LEVEL_TONE: Record<ChartAccessLevel, string> = {
-  off: 'bg-red-500/20 text-red-200',
-  admins: 'fill-hot',
-  everyone: 'fill-hot',
-};
+/** A switch with its name before it; `tone`: how the position it is in looks */
+const Switch = <T extends string>({ title, options, value, busy, onSwitch, label, tone = 'fill-hot' }: {
+  title: string; options: T[]; value: T; busy: boolean; onSwitch: (option: T) => void; label: (option: T) => string; tone?: string;
+}) => (
+  <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+    <div className="pop-label">{title}</div>
+    <div role="radiogroup" aria-label={title} className="flex flex-wrap max-w-full gap-0.5 rounded-[21px] bg-white/[0.06] border border-white/10 p-1">
+      {options.map(o => (
+        <button
+          key={o}
+          type="button"
+          role="radio"
+          aria-checked={value === o}
+          disabled={busy}
+          onClick={() => onSwitch(o)}
+          className={`h-8 px-3 sm:px-3.5 rounded-full text-[13px] font-semibold whitespace-nowrap transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 ${
+            value === o ? tone : 'text-white/60 hover:text-white hover:bg-white/10'}`}
+        >
+          {label(o)}
+        </button>
+      ))}
+    </div>
+  </div>
+);
 
 /** Off / Admins only / Everyone signed in, with who switched it last (or what applies while nobody has) */
 const AccessSwitch = ({ state, limits, busy, onSwitch }: {
@@ -59,28 +71,10 @@ const AccessSwitch = ({ state, limits, busy, onSwitch }: {
 }) => {
   const { t } = useTranslation();
   const ago = useAgo();
-  const level = (l: ChartAccessLevel) =>t(`admin.chartJobs.access.levels.${l}`);
+  const level = (l: ChartAccessLevel) => t(`admin.chartJobs.access.levels.${l}`);
   return (
     <div className={`${panel} p-4 space-y-2`}>
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-        <div className="pop-label">{t('admin.chartJobs.access.title')}</div>
-        <div role="radiogroup" aria-label={t('admin.chartJobs.access.title')} className="flex flex-wrap max-w-full gap-0.5 rounded-[21px] bg-white/[0.06] border border-white/10 p-1">
-          {ACCESS_LEVELS.map(l => (
-            <button
-              key={l}
-              type="button"
-              role="radio"
-              aria-checked={state.access === l}
-              disabled={busy}
-              onClick={() => onSwitch(l)}
-              className={`h-8 px-3 sm:px-3.5 rounded-full text-[13px] font-semibold whitespace-nowrap transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 ${
-                state.access === l ? LEVEL_TONE[l] : 'text-white/60 hover:text-white hover:bg-white/10'}`}
-            >
-              {level(l)}
-            </button>
-          ))}
-        </div>
-      </div>
+      <Switch title={t('admin.chartJobs.access.title')} options={ACCESS_LEVELS} value={state.access} busy={busy} onSwitch={onSwitch} label={level} tone={state.access === 'off' ? 'bg-red-500/20 text-red-200' : undefined} />
       <p className="text-sm text-white/80">{t(`admin.chartJobs.access.explain.${state.access}`, { perUser: limits?.userDaily ?? '?', daily: limits?.daily ?? '?' })}</p>
       <p className="text-xs text-white/45">
         {state.stored
@@ -123,25 +117,7 @@ const GeneratorPanel = ({ state, month, busy, onSwitch }: {
   const next = state.next;
   return (
     <div className={`${panel} p-4 space-y-2 mt-3`}>
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-        <div className="pop-label">{t('admin.chartJobs.generators.title')}</div>
-        <div role="radiogroup" aria-label={t('admin.chartJobs.generators.title')} className="flex flex-wrap max-w-full gap-0.5 rounded-[21px] bg-white/[0.06] border border-white/10 p-1">
-          {ROUTES.map(r => (
-            <button
-              key={r}
-              type="button"
-              role="radio"
-              aria-checked={state.route === r}
-              disabled={busy}
-              onClick={() => onSwitch(r)}
-              className={`h-8 px-3 sm:px-3.5 rounded-full text-[13px] font-semibold whitespace-nowrap transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 ${
-                state.route === r ? 'fill-hot' : 'text-white/60 hover:text-white hover:bg-white/10'}`}
-            >
-              {routeName(r)}
-            </button>
-          ))}
-        </div>
-      </div>
+      <Switch title={t('admin.chartJobs.generators.title')} options={ROUTES} value={state.route} busy={busy} onSwitch={onSwitch} label={routeName} />
       <p className="text-sm text-white/80">{t(`admin.chartJobs.generators.explain.${state.route}`, { gpu: state.limits.gpuUtil, cpu: state.limits.cpu })}</p>
 
       <div className="rounded-xl bg-white/[0.04] px-3 py-2.5 space-y-1">
@@ -314,45 +290,43 @@ const JobRow = ({ job, limits }: { job: ListedJob; limits: ChartJobLimits | unde
   );
 };
 
-const AdminChartJobs = ({ active }: { active: number | undefined }) => {
+const AdminChartJobs = ({ active, actions }: { active: number | undefined; actions: AdminActions }) => {
   const { t, i18n } = useTranslation();
+  const { busy, run, say, fail } = actions;
   const [filter, setFilter] = useState<JobFilter>('all');
-  const [list, setList] = useState<{ rows: ListedJob[]; hasMore: boolean; counts: Record<JobFilter, number>; stats: ChartJobStats } | null>(null); // { rows, hasMore, counts, stats }
+  const [list, setList] = useState<{ rows: ListedJob[]; hasMore: boolean; counts: Record<JobFilter, number>; stats: ChartJobStats } | null>(null);
   const [access, setAccess] = useState<ChartAccessState | null>(null);
   const [gens, setGens] = useState<GeneratorState | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<string | null>(null);
-  const [err, setErr] = useState<string | null>(null);
   const filterRef = useRef(filter);
   filterRef.current = filter;
   const shown = useRef(PAGE); // rows on screen, so a refresh keeps "show more"
 
-  const load = useCallback(async (f: JobFilter, count: number) => {
-    const p = await getAdminChartJobs(f, 0, Math.min(MAX_ROWS, Math.max(PAGE, count)));
-    if (f !== filterRef.current) return; // another filter was picked meanwhile
-    const receivedAt = Date.now(); // ChartJobProgress moves the bars on from here between refreshes
-    setList({ rows: p.data.map(j => ({ ...j, receivedAt })), hasMore: p.hasMore, counts: p.counts, stats: p.stats });
-    shown.current = Math.max(PAGE, p.data.length);
-  }, []);
-  const refresh = useCallback(() => load(filterRef.current, shown.current).catch(e => setErr(errorMessage(t, e))), [load, t]);
+  const refresh = useCallback(async () => {
+    const f = filterRef.current;
+    try {
+      const p = await getAdminChartJobs(f, 0, Math.min(MAX_ROWS, Math.max(PAGE, shown.current)));
+      if (f !== filterRef.current) return; // another filter was picked meanwhile
+      const receivedAt = Date.now(); // ChartJobProgress moves the bars on from here between refreshes
+      setList({ rows: p.data.map(j => ({ ...j, receivedAt })), hasMore: p.hasMore, counts: p.counts, stats: p.stats });
+      shown.current = Math.max(PAGE, p.data.length);
+    } catch (e) { fail(e); }
+  }, [fail]);
 
   useEffect(() => {
     setList(null);
     shown.current = PAGE;
-    load(filter, PAGE).catch(e => setErr(errorMessage(t, e)));
-  }, [filter, load, t]);
+    refresh();
+  }, [filter, refresh]);
 
-  useEffect(() => {
-    getAdminChartAccess().then(setAccess).catch(e => setErr(errorMessage(t, e)));
-  }, [t]);
+  useEffect(() => { getAdminChartAccess().then(setAccess).catch(fail); }, [fail]);
 
   // where songs go: the PC's load moves, so it is read again while the tab is in view
   useEffect(() => {
-    const read = () => getAdminChartGenerators().then(setGens).catch(e => setErr(errorMessage(t, e)));
+    const read = () => getAdminChartGenerators().then(setGens).catch(fail);
     read();
     const id = setInterval(() => { if (document.visibilityState === 'visible') read(); }, GENERATORS_MS);
     return () => clearInterval(id);
-  }, [t]);
+  }, [fail]);
 
   // A job asked for or finished since the last read: the overview counts the unfinished ones differently
   const unfinished = list ? list.stats.running + list.stats.queued : null;
@@ -368,48 +342,38 @@ const AdminChartJobs = ({ active }: { active: number | undefined }) => {
     return () => clearInterval(id);
   }, [following, refresh]);
 
-  // (the "more" button is under a loaded list: it passes it)
-  const more = async (loaded: { rows: ListedJob[] }) => {
-    setBusy(true); setErr(null);
-    try {
-      const p = await getAdminChartJobs(filter, loaded.rows.length, PAGE);
-      const receivedAt = Date.now();
-      shown.current = loaded.rows.length + p.data.length;
-      setList(s => s && { ...s, rows: [...s.rows, ...p.data.map(j => ({ ...j, receivedAt }))], hasMore: p.hasMore, counts: p.counts, stats: p.stats });
-    } catch (e) { setErr(errorMessage(t, e)); } finally { setBusy(false); }
-  };
+  const more = (loaded: { rows: ListedJob[] }) => run(async () => {
+    const p = await getAdminChartJobs(filter, loaded.rows.length, PAGE);
+    if (filter !== filterRef.current) return; // another filter was picked meanwhile
+    const receivedAt = Date.now();
+    shown.current = loaded.rows.length + p.data.length;
+    setList(s => s && { ...appendPage(s, { data: p.data.map(j => ({ ...j, receivedAt })), hasMore: p.hasMore }), counts: p.counts, stats: p.stats });
+  });
 
   const limits = list?.stats.limits;
-  const switchTo = async (level: ChartAccessLevel) => {
-    if (!access || level === access.access) return;
-    const levelName = t(`admin.chartJobs.access.levels.${level}`);
+  const switchTo = (level: ChartAccessLevel) => {
+    if (level === access?.access) return;
     if (level === 'everyone' && !window.confirm(t('admin.chartJobs.access.confirmEveryone', { perUser: limits?.userDaily ?? '?', daily: limits?.daily ?? '?' }))) return;
-    setBusy(true); setErr(null); setMsg(null);
-    try {
+    run(async () => {
       setAccess(await adminSetChartAccess(level));
       forgetChartAccess(); // this tab's search bar and party queue ask again
-      setMsg(t('admin.chartJobs.access.switched', { level: levelName }));
-    } catch (e) { setErr(errorMessage(t, e)); } finally { setBusy(false); }
+      say(t('admin.chartJobs.access.switched', { level: t(`admin.chartJobs.access.levels.${level}`) }));
+    });
   };
 
-  const switchRoute = async (route: ChartRoute) => {
-    if (!gens || route === gens.route) return;
-    setBusy(true); setErr(null); setMsg(null);
-    try {
+  const switchRoute = (route: ChartRoute) => {
+    if (route === gens?.route) return;
+    run(async () => {
       setGens(await adminSetChartRoute(route));
-      setMsg(t('admin.chartJobs.generators.switched', { route: t(`admin.chartJobs.generators.routes.${route}`) }));
-    } catch (e) { setErr(errorMessage(t, e)); } finally { setBusy(false); }
+      say(t('admin.chartJobs.generators.switched', { route: t(`admin.chartJobs.generators.routes.${route}`) }));
+    });
   };
 
   const s = list?.stats;
-  const loading = <Loading>{t('sections.loading')}</Loading>;
 
   return (
     <Section title={t('admin.chartJobs.title')}>
       <Hint>{t('admin.chartJobs.hint')}</Hint>
-      {msg && <Notice className="mb-3">{msg}</Notice>}
-      {err && <Notice tone="error" className="mb-3">{err}</Notice>}
-
       {access && <AccessSwitch state={access} limits={limits} busy={busy} onSwitch={switchTo} />}
       {gens && <GeneratorPanel state={gens} month={s?.month} busy={busy} onSwitch={switchRoute} />}
 
@@ -433,15 +397,9 @@ const AdminChartJobs = ({ active }: { active: number | undefined }) => {
       <div className="mt-5 mb-3">
         <FilterButtons options={JOB_FILTERS} value={filter} onChange={setFilter} label={f => t(`admin.chartJobs.filter.${f}`)} counts={list?.counts} />
       </div>
-      {!list
-        ? loading
-        : (
-          <ul className={listClass}>
-            {list.rows.length === 0 && <li className="px-4 py-3 text-sm text-white/45">{t('admin.chartJobs.none')}</li>}
-            {list.rows.map(j => <JobRow key={j.id} job={j} limits={limits} />)}
-          </ul>
-        )}
-      {list?.hasMore && <button type="button" disabled={busy} onClick={() => more(list)} className={`${btn.quiet} mt-3`}>{t('admin.showMore')}</button>}
+      <PagedList page={list} empty={t('admin.chartJobs.none')} busy={busy} onMore={more}>
+        {j => <JobRow key={j.id} job={j} limits={limits} />}
+      </PagedList>
     </Section>
   );
 };

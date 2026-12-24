@@ -1,11 +1,5 @@
 import React, { useState } from "react";
 
-export interface PingIndicatorProps {
-  /** the round trip in ms; null or undefined before the first measurement */
-  latencyMs?: number | null;
-  size?: number;
-}
-
 /**
  * PingIndicator — three growing signal bars that show network latency.
  *
@@ -16,24 +10,10 @@ export interface PingIndicatorProps {
  *
  * On hover, shows the exact ping in ms as a tooltip.
  */
-const PingIndicator = ({ latencyMs, size = 14 }: PingIndicatorProps) => {
+const PingIndicator = ({ latencyMs, size }: { latencyMs: number; size: number }) => {
   const [hovered, setHovered] = useState(false);
 
-  // Determine tier
-  let color, barsLit;
-  if (latencyMs === undefined || latencyMs === null) {
-    color = "#6b7280"; // gray — no data yet
-    barsLit = 0;
-  } else if (latencyMs < 50) {
-    color = "#4ade80"; // green
-    barsLit = 3;
-  } else if (latencyMs < 100) {
-    color = "#facc15"; // yellow
-    barsLit = 2;
-  } else {
-    color = "#f87171"; // red
-    barsLit = 1;
-  }
+  const [color, barsLit] = latencyMs < 50 ? ["#4ade80", 3] : latencyMs < 100 ? ["#facc15", 2] : ["#f87171", 1];
 
   const dimColor = "rgba(255,255,255,0.15)";
 
@@ -75,9 +55,7 @@ const PingIndicator = ({ latencyMs, size = 14 }: PingIndicatorProps) => {
             border: `1px solid ${color}40`,
           }}
         >
-          {latencyMs !== undefined && latencyMs !== null
-            ? `${Math.round(latencyMs)} ms`
-            : "? ms"}
+          {Math.round(latencyMs)} ms
         </span>
       )}
     </span>

@@ -24,14 +24,14 @@ export const errorMessage = (t: Translate, e: unknown) => {
   return t(`auth.errors.${thrownField(e, 'code') ?? 'network'}`, { defaultValue: (typeof message === 'string' && message) || t('auth.errors.network') });
 };
 
-const CameraIcon = ({ size = 11 }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+const CameraIcon = () => (
+  <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3.5" />
   </svg>
 );
 
-const PasskeyIcon = ({ size = 18 }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+const PasskeyIcon = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <circle cx="10" cy="7" r="4" />
     <path d="M3 21v-2a5 5 0 0 1 5-5h3" />
     <circle cx="17.5" cy="15.5" r="2.5" />
@@ -58,7 +58,7 @@ const primaryClass = 'btn btn-primary btn-lg w-full';
 const secondaryClass = 'btn btn-ghost w-full';
 const linkClass = 'text-sm text-white/55 hover:text-white underline decoration-white/20 underline-offset-4 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed';
 const smallLinkClass = linkClass.replace('text-sm', 'text-xs');
-const looksLikeEmail = (s: string) =>/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(s.trim());
+const looksLikeEmail = (s: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(s.trim());
 
 /**
  * Sign in or sign up (/login and /register are the same page): the address
@@ -85,7 +85,7 @@ const AuthPage = () => {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const nextParam = params.get('next');
-  const next = nextParam && nextParam.startsWith('/') && !nextParam.startsWith('//') ? nextParam : '/';
+  const next = nextParam && /^\/(?![/\\])/.test(nextParam) ? nextParam : '/';
 
   const supported = passkeysSupported();
   const googleName = params.get('google') === 'name'; // back from Google, with no account yet
@@ -184,36 +184,24 @@ const AuthPage = () => {
     });
   };
 
+  /** Signed in from here on, whatever a new account's picture does */
+  const signedIn = async ({ user: me, created }: { user: Me; created: boolean }) => {
+    const { user, failed } = await uploadSignupPicture(me, created && picture ? picture.blob : null, uploadAvatar);
+    done(user, created, Boolean(failed));
+  };
+
   const verify = (name?: string) => {
     if (!/^\d{6}$/.test(code.trim())) return;
     run(async () => {
-      try {
-        const r = await verifyEmailCode(email.trim(), code.trim(), name);
-        if (r.needsUsername) { setStep('name'); return; }
-        // Signed in from here on, whatever the picture does
-        const { user, failed } = r.created ? await uploadSignupPicture(r.user, picture?.blob ?? null, uploadAvatar) : { user: r.user, failed: null };
-        done(user, r.created, Boolean(failed));
-      } catch (err) {
-        const why = thrownField(err, 'code');
-        if (why === 'username_taken' || why === 'username_invalid') { setStep('name'); setError(errorMessage(t, err)); return; }
-        throw err;
-      }
+      const r = await verifyEmailCode(email.trim(), code.trim(), name);
+      if (r.needsUsername) setStep('name'); else await signedIn(r);
     });
   };
 
   /** The name step's button: makes the account the address or Google stands for */
   const createAccount = (name: string) => {
-    if (!googleName) { verify(name); return; }
-    run(async () => {
-      try {
-        const r = await finishGoogleSignup(name);
-        const { user, failed } = await uploadSignupPicture(r.user, picture?.blob ?? null, uploadAvatar);
-        done(user, true, Boolean(failed));
-      } catch (err) {
-        if (thrownField(err, 'code') === 'username_taken' || thrownField(err, 'code') === 'username_invalid') { setError(errorMessage(t, err)); return; }
-        throw err;
-      }
-    });
+    if (googleName) run(async () => signedIn({ ...await finishGoogleSignup(name), created: true }));
+    else verify(name);
   };
 
   const title = step === 'passkey' ? (offerPasskey ? t('auth.passkeyOfferTitle') : t('auth.welcome', { name: me?.username ?? username.trim() })) : (step === 'name' ? t('auth.createAccount') : t('auth.title'));

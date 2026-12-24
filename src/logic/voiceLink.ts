@@ -132,7 +132,7 @@ export interface VoiceLink {
 export const OPUS_PARAMS: Record<string, string> = {
   minptime: '10', useinbandfec: '1', usedtx: '0', stereo: '0', 'sprop-stereo': '0', maxaveragebitrate: '64000',
 };
-export const PTIME_MS = 10;
+const PTIME_MS = 10;
 
 /**
  * An answer's SDP with Opus set up for live singing: in Opus the receiver's
@@ -232,6 +232,14 @@ export interface TryNotes {
 }
 export const newNotes = (): TryNotes => ({ t0: performance.now(), answered: false, local: {}, remote: {}, states: [], peak: null });
 
+/** A try's part of its report, as of now */
+export const tryReport = ({ t0, answered, local, remote, states, peak }: TryNotes) =>
+  ({ ms: Math.round(performance.now() - t0), answered, local, remote, states: states.join(' '), peak });
+
+/** The connection's setup; relayOnly: through the TURN relay only (?voicerelay) */
+export const peerConfig = (iceServers: RTCIceServer[], relayOnly: boolean): RTCConfiguration =>
+  ({ iceServers, bundlePolicy: 'max-bundle', ...(relayOnly ? { iceTransportPolicy: 'relay' } : {}) });
+
 /** Keeps the highest of each pair count in `notes.peak` */
 export const notePeak = (notes: TryNotes, now: PairSummary) => {
   const p = notes.peak;
@@ -285,7 +293,6 @@ export function createVoiceLink({ send, iceServers, relayOnly = false, onState =
   let retryTimer: ReturnType<typeof setTimeout> | null = null;
   let watchTimer: ReturnType<typeof setTimeout> | null = null;
   let stopPairs: (() => void) | null = null;
-  let closed = false;
   let notes = newNotes();
   let state: VoiceLinkState = { phase: 'off', route: null, rttMs: null, reason: null };
 
@@ -307,12 +314,7 @@ export function createVoiceLink({ send, iceServers, relayOnly = false, onState =
   const teardown = (bye: boolean, close = true) => {
     clearTimers();
     if (link && bye) send({ link, bye: true });
-    if (pc) {
-      pc.onicecandidate = null;
-      pc.onconnectionstatechange = null;
-      pc.oniceconnectionstatechange = null;
-      if (close) { try { pc.close(); } catch { /* already */ } }
-    }
+    if (close) { try { pc?.close(); } catch { /* already */ } }
     pc = null;
     sender = null;
     link = null;
@@ -323,31 +325,26 @@ export function createVoiceLink({ send, iceServers, relayOnly = false, onState =
     if (retryTimer) clearTimeout(retryTimer);
     retryTimer = setTimeout(() => { retryTimer = null; update(); }, ms);
   };
-  // The try's report: its notes and, where the connection is still there, its candidate pairs
-  const sendReport = (conn: VoicePeer | null, id: string, result: VoiceReport['result'], tried: TryNotes) => {
-    const base = { link: id, side: 'singer' as const, result, ms: Math.round(performance.now() - tried.t0), answered: tried.answered, local: tried.local, remote: tried.remote, states: tried.states.join(' '), peak: tried.peak };
-    if (!conn) { report({ ...base, pairs: null }); return Promise.resolve(); }
-    return conn.getStats().then(stats => report({ ...base, pairs: pairSummary(stats) }), () => report({ ...base, pairs: null }));
-  };
   const fail = (why: string, reason: VoiceFailure) => {
     log(`voice: ${why}`);
-    const conn = pc, id = link, tried = notes;
+    if (pc && link) {
+      const conn = pc;
+      const base = { link, side: 'singer' as const, result: reason, ...tryReport(notes) };
+      conn.getStats()
+        .then(stats => report({ ...base, pairs: pairSummary(stats) }), () => report({ ...base, pairs: null }))
+        .finally(() => { try { conn.close(); } catch { /* already */ } });
+    }
     teardown(true, false);
-    const close = () => { try { conn?.close(); } catch { /* already */ } };
-    if (id) sendReport(conn, id, reason, tried).finally(close);
-    else close();
     failures++;
     set({ phase: failures >= 2 ? 'failed' : 'connecting', route: null, rttMs: null, reason });
     retryLater(RETRY_MS[Math.min(failures, RETRY_MS.length) - 1]);
   };
 
-  const readRoute = (id: string, tried: TryNotes) => {
-    const conn = pc;
-    conn?.getStats().then(stats => {
+  const readRoute = (conn: VoicePeer, id: string, tried: TryNotes) => {
+    conn.getStats().then(stats => {
       const route = routeOf(stats);
       if (pc === conn && state.phase === 'on') set(route);
-      report({ link: id, side: 'singer', result: 'connected', ms: Math.round(performance.now() - tried.t0), answered: tried.answered,
-        local: tried.local, remote: tried.remote, states: tried.states.join(' '), pairs: pairSummary(stats), peak: tried.peak, ...route });
+      report({ link: id, side: 'singer', result: 'connected', ...tryReport(tried), pairs: pairSummary(stats), ...route });
     }).catch(() => {});
   };
 
@@ -357,7 +354,7 @@ export function createVoiceLink({ send, iceServers, relayOnly = false, onState =
     const tried = notes = newNotes();
     let conn: VoicePeer;
     try {
-      conn = peer({ iceServers: iceServers(), bundlePolicy: 'max-bundle', ...(relayOnly ? { iceTransportPolicy: 'relay' as const } : {}) });
+      conn = peer(peerConfig(iceServers(), relayOnly));
     } catch (e) {
       // no WebRTC on this browser at all: nothing to try again
       log(`voice: no RTCPeerConnection (${e instanceof Error ? e.message : e})`);
@@ -391,7 +388,7 @@ export function createVoiceLink({ send, iceServers, relayOnly = false, onState =
         stopPairs?.();
         stopPairs = null;
         set({ phase: 'on', reason: null });
-        readRoute(id, tried);
+        readRoute(conn, id, tried);
         log('voice: on the speakers');
       } else if (s === 'failed') {
         fail(`no way through to the host page (${tried.states.join(' ')})`, 'no_path');
@@ -415,7 +412,6 @@ export function createVoiceLink({ send, iceServers, relayOnly = false, onState =
 
   // Up while wanted, once there is a microphone to send (and down while not wanted)
   function update() {
-    if (closed) return;
     if (!wanted) {
       if (pc) teardown(true);
       clearTimers();
@@ -449,7 +445,7 @@ export function createVoiceLink({ send, iceServers, relayOnly = false, onState =
       if (copy) copy.enabled = on;
     },
     hostBack() {
-      if (!wanted || closed) return;
+      if (!wanted) return;
       teardown(false); // the host's page that had it is gone
       failures = 0;
       update();
@@ -476,9 +472,7 @@ export function createVoiceLink({ send, iceServers, relayOnly = false, onState =
         stopPairs = watchPairs(conn, tried);
         conn.setRemoteDescription(signal.description)
           .then(() => {
-            const queued = pending;
-            pending = [];
-            for (const c of queued) conn.addIceCandidate(c).catch(() => {});
+            for (const c of pending.splice(0)) conn.addIceCandidate(c).catch(() => {});
           })
           .catch(e => { if (pc === conn) fail(`answer refused (${e instanceof Error ? e.message : e})`, 'no_path'); });
       } else if (signal.candidate !== undefined) {
@@ -491,7 +485,6 @@ export function createVoiceLink({ send, iceServers, relayOnly = false, onState =
     close() {
       wanted = false;
       update();
-      closed = true;
       copy?.stop();
       copy = null;
       track = null;

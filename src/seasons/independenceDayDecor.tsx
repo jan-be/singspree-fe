@@ -1,9 +1,11 @@
+import { Glint, fireworks } from "./fireworks";
+
 // ── Decorations ────────────────────────────────────────────────────────
 // Hung on the entry page's hero wall, behind the sign: pleated stars and
 // stripes fans along the top with swags between them, fireworks in red,
 // white and blue, little stars, a grill with burgers and a hot dog, and a
 // slice of watermelon. Static SVG like the wall itself (no blur, no
-// filters); only the little glints twinkle, in independenceDay.css.
+// filters); only the little glints twinkle, in seasons.css.
 
 const RED = "#ff3347";
 const WHITE = "#f4f6ff";
@@ -54,64 +56,16 @@ const Bunting = ({ id, scale, className }: { id: string; scale: number; classNam
   </svg>
 );
 
-/** A firework, 200 across around its middle: rays from the centre, dotted trails, a spark at each end */
-const burst = (rays: number, tilt: number) => {
-  let inner = "", trail = "";
-  const tips: [number, number][] = [];
-  for (let i = 0; i < rays; i++) {
-    const a = ((i / rays) * 360 + tilt) * (Math.PI / 180);
-    const long = i % 2 === 0;
-    const pt = (r: number) => `${(r * Math.cos(a)).toFixed(1)} ${(r * Math.sin(a)).toFixed(1)}`;
-    inner += `M${pt(long ? 12 : 16)}L${pt(long ? 46 : 36)}`;
-    trail += `M${pt(long ? 54 : 44)}L${pt(long ? 84 : 64)}`;
-    tips.push([(long ? 92 : 71) * Math.cos(a), (long ? 92 : 71) * Math.sin(a)]);
-  }
-  return { inner, trail, tips };
-};
-const BURST_BIG = burst(20, 6);
-const BURST_SMALL = burst(12, 15);
-
-const TONES = {
+const Burst = fireworks("season-independence-day", 6, 0.3, {
   red: { ray: RED, tip: "#ffc2c8" },
   white: { ray: "#dfe6ff", tip: "#ffffff" },
   blue: { ray: BLUE, tip: "#cfe0ff" },
-};
-
-const Burst = ({ tone, small, className }: { tone: keyof typeof TONES; small?: boolean; className: string }) => {
-  const { ray, tip } = TONES[tone];
-  const shape = small ? BURST_SMALL : BURST_BIG;
-  return (
-    <svg viewBox="-100 -100 200 200" className={`absolute ${className}`} aria-hidden="true" focusable="false">
-      <defs>
-        <radialGradient id={`season-independence-day-glow-${tone}`}>
-          <stop offset="0" stopColor={ray} stopOpacity="0.3" />
-          <stop offset="1" stopColor={ray} stopOpacity="0" />
-        </radialGradient>
-      </defs>
-      <circle r="74" fill={`url(#season-independence-day-glow-${tone})`} />
-      <g stroke={ray} strokeLinecap="round" fill="none">
-        <path d={shape.inner} strokeWidth="2.4" />
-        <path d={shape.trail} strokeWidth="3.6" strokeDasharray="0.1 7.4" strokeOpacity="0.85" />
-      </g>
-      <g fill={tip}>
-        {shape.tips.map(([x, y], i) => <circle key={i} cx={x.toFixed(1)} cy={y.toFixed(1)} r={i % 2 ? 2.2 : 3.2} />)}
-        <circle r="4.5" />
-      </g>
-    </svg>
-  );
-};
+});
 
 /** A little five-pointed star on the wall */
 const Star = ({ className, color = WHITE }: { className: string; color?: string }) => (
   <svg viewBox="-12 -12 24 24" className={`absolute ${className}`} aria-hidden="true" focusable="false">
     <path d={star(0, 1, 11)} fill={color} fillOpacity="0.8" />
-  </svg>
-);
-
-/** A four-pointed glint; independenceDay.css makes it twinkle, each at its own `delay` */
-const Glint = ({ className, delay = 0, color = WHITE }: { className: string; delay?: number; color?: string }) => (
-  <svg viewBox="-12 -12 24 24" className={`absolute season-independence-day-twinkle ${className}`} style={{ animationDelay: `${delay}s` }} aria-hidden="true" focusable="false">
-    <path d="M0 -12Q1.3 -1.3 12 0Q1.3 1.3 0 12Q-1.3 1.3 -12 0Q-1.3 -1.3 0 -12Z" fill={color} />
   </svg>
 );
 
@@ -183,10 +137,10 @@ const IndependenceDayDecor = () => (
     <Star className="hidden lg:block left-[calc(50%-640px)] top-[330px] w-[16px]" color="#9fc0ff" />
     <Star className="hidden sm:block left-[calc(50%+320px)] top-[220px] w-[16px]" color="#9fc0ff" />
     <Star className="hidden lg:block left-[calc(50%+470px)] top-[300px] w-[20px]" />
-    <Glint className="left-[22%] top-[96px] w-[11px] sm:left-[calc(50%-260px)] sm:top-[64px] sm:w-[14px]" delay={0} />
+    <Glint className="left-[22%] top-[96px] w-[11px] sm:left-[calc(50%-260px)] sm:top-[64px] sm:w-[14px]" delay={0} color={WHITE} />
     <Glint className="right-[24%] top-[80px] w-[10px] sm:right-auto sm:left-[calc(50%+270px)] sm:top-[110px] sm:w-[14px]" delay={1.4} color="#ffc2c8" />
     <Glint className="hidden md:block left-[calc(50%-470px)] top-[200px] w-[16px]" delay={2.2} color="#cfe0ff" />
-    <Glint className="hidden lg:block left-[calc(50%+540px)] top-[140px] w-[14px]" delay={0.8} />
+    <Glint className="hidden lg:block left-[calc(50%+540px)] top-[140px] w-[14px]" delay={0.8} color={WHITE} />
     <Grill className="left-2 bottom-1 w-[50px] sm:w-[68px] md:left-[calc(50%-330px)] md:bottom-2 lg:left-[calc(50%-430px)] lg:w-[100px]" />
     <Watermelon className="right-2 bottom-2 w-[56px] sm:w-[74px] md:right-auto md:left-[calc(50%+250px)] md:bottom-3 lg:left-[calc(50%+310px)] lg:w-[110px]" />
   </>

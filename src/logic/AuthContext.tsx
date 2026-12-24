@@ -32,7 +32,11 @@ export const AuthProvider = ({ children }: { children?: React.ReactNode }) => {
   const userIdRef = useRef<number | null>(null);
 
   const refreshBest = useCallback(async () => {
-    try { setBest(await getMyBest()); } catch { /* keep what we have */ }
+    const id = userIdRef.current;
+    try {
+      const mine = await getMyBest();
+      if (userIdRef.current === id) setBest(mine); // (else signed out or in as someone else meanwhile)
+    } catch { /* keep what we have */ }
   }, []);
 
   const askingRef = useRef(0); // /auth/me requests under way

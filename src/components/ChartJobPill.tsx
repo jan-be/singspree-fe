@@ -1,4 +1,3 @@
-import React from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate } from "react-router-dom";
 import { forget, useTrackedChartJobs, type TrackedChartJob } from "../logic/chartJobTracker";

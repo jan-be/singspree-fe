@@ -1,9 +1,9 @@
-import React, { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { memo, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import useMeasure from 'react-use-measure';
 import { getAdminTrends } from '../logic/authApi';
 import { errorMessage } from '../pages/AuthPage';
-import { Hint, Loading, Notice, panel } from './AdminParts';
+import { FilterButtons, Hint, Loading, Notice, Section, linePath, panel, useTooltipPlace } from './AdminParts';
 import {
   TREND_METRICS, RANGES, seriesOf, summaryOf, niceMax, drawsBars, formatValue, formatChange, formatDay, recordedSince,
   type TrendMetric, type TrendPoint, type TrendsData,
@@ -66,7 +66,6 @@ const Plot = memo(({ points, width, height, bars, top, topLabel }: { points: Tre
   // where it rises and falls
   const active = (i: number) => (points[i]?.average ?? 0) > 0; // (no day or no average: none)
   const lively = (i: number) => active(i - 1) || active(i) || active(i + 1);
-  const line = (run: [number, number][]) => run.map(([px, py], i) => `${i ? 'L' : 'M'}${px.toFixed(1)},${py.toFixed(1)}`).join('');
 
   return (
     <g>
@@ -95,12 +94,12 @@ const Plot = memo(({ points, width, height, bars, top, topLabel }: { points: Tre
         })
         : runs('value').map(run => (
           <g key={run[0][0]}>
-            <path d={`${line(run)}L${run[run.length - 1][0].toFixed(1)},${base}L${run[0][0].toFixed(1)},${base}Z`} fill={BAR} fillOpacity={0.55} />
-            <path d={line(run)} fill="none" strokeWidth={1} strokeLinejoin="round" stroke={BAR_LIT} strokeOpacity={0.7} />
+            <path d={`${linePath(run)}L${run[run.length - 1][0].toFixed(1)},${base}L${run[0][0].toFixed(1)},${base}Z`} fill={BAR} fillOpacity={0.55} />
+            <path d={linePath(run)} fill="none" strokeWidth={1} strokeLinejoin="round" stroke={BAR_LIT} strokeOpacity={0.7} />
           </g>
         ))}
       {runs('average', lively).map(run => (
-        <path key={run[0][0]} d={line(run)} fill="none" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" stroke={AVERAGE} />
+        <path key={run[0][0]} d={linePath(run)} fill="none" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" stroke={AVERAGE} />
       ))}
     </g>
   );
@@ -127,13 +126,7 @@ const Marker = ({ point, index, slot, height, bars, top }: { point: TrendPoint; 
 const Tooltip = ({ metric, point, x, width }: { metric: TrendMetric; point: TrendPoint; x: number; width: number }) => {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
-  const ref = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    const tip = ref.current;
-    if (!tip) return;
-    const w = tip.offsetWidth;
-    tip.style.left = `${Math.min(Math.max(x - w / 2, 0), Math.max(0, width - w))}px`;
-  });
+  const ref = useTooltipPlace(x, width);
   const unit = metric.kind === 'hours' ? '' : t(`admin.trends.metrics.${metric.key}.unit`, { count: point.value ?? 0 });
   let detail = null;
   if (metric.units && point.per != null) {
@@ -299,23 +292,10 @@ const AdminTrends = () => {
   });
 
   return (
-    <section className="mt-12">
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 mb-3">
-        <h2 className="text-xl font-semibold tracking-[-0.015em] text-white">{t('admin.trends.title')}</h2>
-        <div className="flex gap-1.5">
-          {RANGES.map(d => (
-            <button
-              key={d}
-              type="button"
-              onClick={() => setDays(d)}
-              aria-pressed={days === d}
-              className="chip h-8 px-3 text-[13px]"
-            >
-              {t('admin.origins.days', { count: d })}
-            </button>
-          ))}
-        </div>
-      </div>
+    <Section
+      title={t('admin.trends.title')}
+      aside={<FilterButtons options={RANGES} value={days} onChange={setDays} label={d => t('admin.origins.days', { count: d })} />}
+    >
       <Hint className="mb-3">{t('admin.trends.hint')}</Hint>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-white/55 mb-3" aria-hidden="true">
         <span className="inline-flex items-center gap-1.5"><span className="inline-block w-2 h-2.5 rounded-t-sm" style={{ background: BAR }} />{t('admin.trends.perDay')}</span>
@@ -324,13 +304,13 @@ const AdminTrends = () => {
       </div>
       {err && <Notice tone="error" className="mb-3">{err}</Notice>}
       {!data
-        ? (loading && <Loading>{t('sections.loading')}</Loading>)
+        ? (loading && <Loading />)
         : (
           <div className={`grid grid-cols-2 xl:grid-cols-4 gap-2 sm:gap-3 transition-opacity ${loading ? 'opacity-50' : ''}`}>
             {TREND_METRICS.map(m => <TrendCard key={m.key} metric={m} data={data} marked={marked} onMark={setMarked} />)}
           </div>
         )}
-    </section>
+    </Section>
   );
 };
 

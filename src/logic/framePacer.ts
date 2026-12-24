@@ -85,7 +85,7 @@ export interface FramePacer {
 }
 
 /** `paint` is called once per animation frame, at its moment. */
-export function createFramePacer<T>(paint: () => void, clock: FramePacerClock<T>, leadMs = LEAD_MS): FramePacer {
+export function createFramePacer<T>(paint: () => void, clock: FramePacerClock<T>): FramePacer {
   let timer: T | null = null; // the paint waiting for its moment
   let plannedAhead = 0;
   let ahead = 0;
@@ -152,7 +152,7 @@ export function createFramePacer<T>(paint: () => void, clock: FramePacerClock<T>
         run(0);
       }
       if (rest > 0) rest--;
-      const lead = leadMs + cost;
+      const lead = LEAD_MS + cost;
       const wait = at + frameMs - lead - clock.now();
       if (!late || !onRate || rest > 0 || cost > MAX_COST_MS || lead > frameMs * MAX_LEAD_SHARE || wait < 1) {
         run(0);

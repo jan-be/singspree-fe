@@ -96,8 +96,8 @@ self.onmessage = (e: MessageEvent<HighwayWorkerRequest>) => {
     for (const id of frame.forget) {
       const old = images.get(id);
       if (old && 'close' in old) old.close();
+      images.delete(id);
     }
-    for (const id of frame.forget) images.delete(id);
     for (const { id, image } of frame.images) images.set(id, image);
     // resizing clears the canvas and resets its state, as on the main thread
     const { canvas } = ctx;

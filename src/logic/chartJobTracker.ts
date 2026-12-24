@@ -8,10 +8,8 @@ import { FINISHED, getChartJob, waitForChartJob, type ChartJob, type WaitForChar
  * new tab still finds them; each unfinished one is polled until it is done.
  * A day after it was started, or once dismissed or handed to a party queue,
  * a job is forgotten here (it carries on on the server either way).
- *
- * Entries: { id, videoId, videoTitle, startedAt, job (the latest copy from
- * the server), receivedAt (Date.now() when it came, for the bar between polls) }
  */
+
 /** A chart this browser asked for */
 export interface TrackedChartJob {
   id: number;
@@ -41,7 +39,7 @@ let entries: TrackedChartJob[] = [];
 let focused: number | null = null;          // the job the search bar is showing (the pill leaves it out)
 let snapshot: TrackedChartJobs = { entries, focused };
 const listeners = new Set<() => void>();
-const polls = new Map<number, AbortController>();     // id -> AbortController
+const polls = new Map<number, AbortController>();
 let loaded = false;
 
 function emit() {

@@ -1,4 +1,4 @@
-import { ApiError } from './authApi';
+import { ApiError, call } from './authApi';
 import { apiUrl } from '../GlobalConsts';
 
 /**
@@ -84,33 +84,6 @@ export interface ChartAccess {
 /** What a viewer is offered for a link no song has (chartOffer) */
 export type ChartOffer = 'offer' | 'signIn';
 
-/** The answer's envelope: `success: false` with a code and an error on a refusal */
-interface ApiAnswer {
-  success?: boolean;
-  code?: string;
-  error?: string;
-}
-
-async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
-  let r: Response;
-  try {
-    r = await fetch(`${apiUrl}${path}`, {
-      method,
-      headers: body !== undefined ? { 'Content-Type': 'application/json' } : undefined,
-      body: body !== undefined ? JSON.stringify(body) : undefined,
-    });
-  } catch {
-    throw new ApiError('network', 'Could not reach the server', 0);
-  }
-  let json: ApiAnswer | null = null;
-  try { json = await r.json(); } catch { /* no body */ }
-  if (!r.ok || json?.success === false) {
-    // the answer rides along: a refused karaoke version names the original song (`query`)
-    throw Object.assign(new ApiError(json?.code ?? 'network', json?.error ?? `Request failed (${r.status})`, r.status), { data: json });
-  }
-  return json as T;
-}
-
 /** -> { songId, song? } when the video is a song already, else { job } */
 export const startChartJob = (videoId: string) => call<StartChartJobResult>('POST', '/chart-jobs', { videoId });
 
@@ -118,20 +91,13 @@ export const startChartJob = (videoId: string) => call<StartChartJobResult>('POS
  * Why POST /chart-jobs said no, as its i18n key under search.generate: limits, the switch, and what the backend
  * refuses before any job starts (a video tried and held before, live, too long or short, not a song, gone)
  */
-export const START_ERROR_KEYS: Partial<Record<string, string>> = {
+const START_ERROR_KEYS: Partial<Record<string, string>> = {
   limit_user: 'limitUser', limit_daily: 'limitDaily', unavailable: 'unavailable', unauthorized: 'signIn',
   held: 'held', not_music: 'notMusic', too_long: 'too_long', too_short: 'tooShort', live: 'live', unavailable_video: 'videoGone',
   karaoke: 'karaoke',
 };
 
-/** The `code` a thrown error carries (call's ApiError), if any */
-const errorCode = (e: unknown): string | undefined =>
-  (typeof e === 'object' && e !== null && 'code' in e && typeof e.code === 'string' ? e.code : undefined);
-
-export const startErrorKey = (e: unknown): string => {
-  const code = errorCode(e);
-  return (code && START_ERROR_KEYS[code]) || 'failed';
-};
+export const startErrorKey = (e: unknown): string => (e instanceof ApiError && START_ERROR_KEYS[e.code]) || 'failed';
 export const getChartJob = (id: number) => call<{ job: ChartJob }>('GET', `/chart-jobs/${id}`).then(j => j.job);
 
 /** The signed-in account's AI charts per 24 h (backend chartJobs.ts ChartQuota) */
@@ -143,15 +109,12 @@ export interface ChartQuota {
   left: number;
   /** while none is left: when the oldest of them drops out of the 24 h (ISO) */
   nextAt: string | null;
-  /** the Product Hunt bonus, once claimed (also after it ran out) */
+  /** the bonus of our Product Hunt launch (November 2026), where it was claimed (also after it ran out) */
   bonus: { until: string; active: boolean } | null;
   bonusDaily: number;
-  bonusDays: number;
 }
 
 export const getChartQuota = () => call<{ quota: ChartQuota }>('GET', '/chart-jobs/quota').then(r => r.quota);
-/** The Product Hunt bonus (logic/productHunt.ts), once per account: a second claim changes nothing */
-export const claimChartBonus = () => call<{ quota: ChartQuota }>('POST', '/chart-jobs/bonus').then(r => r.quota);
 
 /**
  * YouTube's search, run by the backend, for a song that is not here (the entry page's hint): videos that could become
@@ -168,7 +131,10 @@ let accessPromise: Promise<ChartAccess> | null = null;
 /** { enabled, access: 'off' | 'admins' | 'everyone', maxPending }, asked once per page load */
 export function getChartAccess(): Promise<ChartAccess> {
   accessPromise ??= fetch(`${apiUrl}/chart-jobs/access`)
-    .then(r => (r.ok ? r.json() as Promise<{ success?: boolean; enabled?: unknown; access?: string; maxPending?: unknown }> : null))
+    .then(r => {
+      if (!r.ok && r.status !== 404) throw new Error(`HTTP ${r.status}`); // (a restarting backend's 503: asked again next time)
+      return r.ok ? r.json() as Promise<{ success?: boolean; enabled?: unknown; access?: string; maxPending?: unknown }> : null;
+    })
     .then((j): ChartAccess => (j?.success
       ? { enabled: Boolean(j.enabled), access: j.access === 'off' || j.access === 'everyone' ? j.access : 'admins', maxPending: Number(j.maxPending) || 0 }
       : LEGACY_ACCESS))
@@ -200,6 +166,9 @@ export interface WaitForChartJobOptions {
   sleep?: (ms: number) => Promise<unknown>;
 }
 
+/** A hiccup, not an answer about the job: no connection, a restarting backend (503 backend_away), too many requests */
+const passes = (e: unknown) => e instanceof ApiError && (e.code === 'network' || e.status === 429 || e.status >= 500);
+
 /**
  * Polls a job until it is finished; onUpdate(job) whenever its status, place
  * in line, stage, time left or name changed. Resolves with the finished job;
@@ -214,7 +183,7 @@ export async function waitForChartJob(id: number, { onUpdate = () => {}, signal,
     try {
       job = await getJob(id);
     } catch (e) {
-      if (errorCode(e) !== 'network') throw e;   // a hiccup: try again on the next tick
+      if (!passes(e)) throw e; // else try again on the next tick
     }
     if (signal?.aborted) throw new DOMException('aborted', 'AbortError');
     if (job) {
@@ -223,23 +192,6 @@ export async function waitForChartJob(id: number, { onUpdate = () => {}, signal,
       if (FINISHED.has(job.status)) return job;
     }
     await sleep(intervalMs);
-  }
-}
-
-/** A failed job's error when it has words of its own (too long, live), else 'failed' */
-const failedKey = (job: ChartJobLike | null): string => {
-  const error = job?.error;
-  return error === 'too_long' || error === 'live' ? error : 'failed';
-};
-
-/** The i18n key (under search.generate) of a job's outcome or refusal, for the home page's search */
-export function chartJobMessageKey(job: ChartJobLike | null): string {
-  if (!job) return 'starting';
-  switch (job.status) {
-    case 'done': return 'done';
-    case 'rejected': return 'rejected';
-    case 'failed': return failedKey(job);
-    default: return 'starting';
   }
 }
 
@@ -256,10 +208,11 @@ export function stageKey(job: ChartJobLike): string | null {
   return job.status === 'downloading' ? 'download' : 'generating';
 }
 
-/** The i18n key (under chartJob.reason) of why a job ended without a song */
+/** The i18n key (under chartJob.reason and search.generate) of why a job ended without a song: an error with words of its own, else 'failed' */
 export function reasonKey(job: ChartJobLike | null): string {
   if (job?.status === 'rejected') return 'rejected';
-  return failedKey(job);
+  const error = job?.error;
+  return error === 'too_long' || error === 'live' ? error : 'failed';
 }
 
 /**

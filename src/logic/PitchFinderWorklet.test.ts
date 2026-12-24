@@ -22,7 +22,7 @@ beforeAll(async () => {
 });
 
 const makeWorklet = (options: PitchWorkletOptions = {}): TestWorklet => {
-  const worklet = new Worklet({ processorOptions: { nativeSampleRate: 48000, targetSampleRate: 16000, ...options } });
+  const worklet = new Worklet({ processorOptions: options });
   return { port: lastPort, process: inputs => worklet.process(inputs, [], {}) };
 };
 

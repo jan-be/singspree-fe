@@ -128,13 +128,10 @@ export class GLScene implements HighwayPainter {
   declare defIndex: Map<string, number>;
   declare clip: number;
   declare clipX: number;
-  declare grouping: boolean | null;
+  declare grouping: boolean;
 
   constructor() {
-    this.boxes = new Float32Array(BOX_FLOATS * 256);
-    this.strokes = new Float32Array(STROKE_FLOATS * 1024);
-    this.verts = new Float32Array(2 * 2048);
-    this.sprites = new Float32Array(SPRITE_FLOATS * 64);
+    this.boxes = this.strokes = this.verts = this.sprites = new Float32Array(0); // (begin makes them)
     this.ledger = new PictureLedger();
     this.points = []; // scratch for pitchLine
   }
@@ -142,7 +139,7 @@ export class GLScene implements HighwayPainter {
   /** Start a frame of `width` x `height` device pixels at `dpr`, into these buffers if given. */
   begin(width: number, height: number, dpr: number, buffers?: SceneBuffers | null) {
     if (buffers) Object.assign(this, buffers);
-    // (buffers sent with the last frame and not back: new ones)
+    // (none yet, or sent with the last frame and not back: new ones)
     if (!this.boxes.length) this.boxes = new Float32Array(BOX_FLOATS * 256);
     if (!this.strokes.length) this.strokes = new Float32Array(STROKE_FLOATS * 1024);
     if (!this.verts.length) this.verts = new Float32Array(2 * 2048);
@@ -156,7 +153,7 @@ export class GLScene implements HighwayPainter {
     this.defIndex = new Map();
     this.clip = 0;
     this.clipX = 0;
-    this.grouping = null;
+    this.grouping = false;
     this.ledger.begin();
     return this;
   }
@@ -176,27 +173,21 @@ export class GLScene implements HighwayPainter {
   }
 
   // --- batches: consecutive shapes of one kind are drawn together ---
-  batch(kind: BatchKind, start: number) {
+  batch(kind: BatchKind, start: number, count = 1) {
     if (this.grouping) return; // the group's own batches come at its end
     const last = this.batches[this.batches.length - 1];
-    if (last && last[0] === kind && kind !== BACKDROP && kind !== FADE && last[1] + last[2] === start) last[2]++;
-    else this.batches.push([kind, start, 1]);
+    if (last && last[0] === kind && kind !== BACKDROP && kind !== FADE && last[1] + last[2] === start) last[2] += count;
+    else this.batches.push([kind, start, count]);
   }
 
   group(fn: () => void) {
     if (this.grouping) { fn(); return; }
     const box0 = this.nBoxes / BOX_FLOATS, sprite0 = this.nSprites / SPRITE_FLOATS;
     this.grouping = true;
-    try { fn(); } finally { this.grouping = null; }
+    try { fn(); } finally { this.grouping = false; }
     const boxes = this.nBoxes / BOX_FLOATS - box0, sprites = this.nSprites / SPRITE_FLOATS - sprite0;
-    const add = (kind: BatchKind, start: number, count: number) => {
-      if (!count) return;
-      const last = this.batches[this.batches.length - 1];
-      if (last && last[0] === kind && last[1] + last[2] === start) last[2] += count;
-      else this.batches.push([kind, start, count]);
-    };
-    add(BOXES, box0, boxes);
-    add(SPRITES, sprite0, sprites);
+    if (boxes) this.batch(BOXES, box0, boxes);
+    if (sprites) this.batch(SPRITES, sprite0, sprites);
   }
 
   // --- boxes ---
@@ -235,11 +226,7 @@ export class GLScene implements HighwayPainter {
   }
 
   fillRect(x: number, y: number, w: number, h: number, color: string) {
-    this.addBox(x, y, w, h, 0, 0, false, premultiplied(color), 1, NONE, 0);
-  }
-
-  box(x: number, y: number, w: number, h: number, r: number, fill: string, stroke: string, alpha: number) {
-    this.addBox(x, y, w, h, r, 1, false, premultiplied(fill), alpha, premultiplied(stroke), alpha);
+    this.fillRoundRect(x, y, w, h, 0, color);
   }
 
   // --- strokes ---
@@ -355,8 +342,7 @@ export class GLScene implements HighwayPainter {
   }
 
   // Everything until endClip is cut off at clipX, softly like a 2D clip
-  beginClip(clipX: number, clearX?: number): void; // (clearX: the 2D painter's)
-  beginClip(clipX: number) {
+  beginClip(clipX: number, _clearX?: number) {
     this.clipX = clipX;
     this.clip = 1;
   }

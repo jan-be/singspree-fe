@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { resample, hzToSemitone, noteIntFromPitch, RMS_SILENCE_THRESHOLD, RMS_SILENCE_FLOOR, createNoiseGate } from './MicSharedFuns';
+import { hzToSemitone, noteIntFromPitch, RMS_SILENCE_FLOOR, createNoiseGate } from './MicSharedFuns';
 
 describe('noteIntFromPitch', () => {
   it('converts A4 (440 Hz) to MIDI 69', () => {
@@ -68,94 +68,6 @@ describe('hzToSemitone', () => {
       const fromNoteInt = noteIntFromPitch(freq) - 36;
       expect(fromHzToSemitone).toBe(fromNoteInt);
     }
-  });
-});
-
-describe('resample', () => {
-  it('returns the same array when source and target rates are equal', () => {
-    const input = new Float32Array([1, 2, 3, 4, 5]);
-    const output = resample(input, 16000, 16000);
-    expect(output).toBe(input); // same reference
-  });
-
-  it('upsamples from 12kHz to 16kHz (ratio 4/3)', () => {
-    // 3 samples at 12kHz → 4 samples at 16kHz
-    const input = new Float32Array([0, 1, 0]);
-    const output = resample(input, 12000, 16000);
-
-    // Output should be 4 samples
-    expect(output.length).toBe(4);
-
-    // First sample maps to index 0
-    expect(output[0]).toBeCloseTo(0, 5);
-    // Last sample maps near index 2
-    // Linear interpolation expected
-  });
-
-  it('preserves signal energy approximately for sine wave', () => {
-    const srcRate = 12000;
-    const tgtRate = 16000;
-    const freq = 440; // A4
-    const duration = 0.1; // 100ms
-    const srcLen = Math.floor(srcRate * duration);
-
-    // Generate sine wave at srcRate
-    const input = new Float32Array(srcLen);
-    for (let i = 0; i < srcLen; i++) {
-      input[i] = Math.sin(2 * Math.PI * freq * i / srcRate);
-    }
-
-    const output = resample(input, srcRate, tgtRate);
-
-    // Output length should be ~ srcLen * (tgtRate / srcRate)
-    const expectedLen = Math.ceil(srcLen * tgtRate / srcRate);
-    expect(output.length).toBe(expectedLen);
-
-    // RMS should be approximately the same (sine wave RMS = 1/sqrt(2) ≈ 0.707)
-    const srcRms = Math.sqrt(input.reduce((s, x) => s + x * x, 0) / input.length);
-    const outRms = Math.sqrt(output.reduce((s, x) => s + x * x, 0) / output.length);
-    expect(outRms).toBeCloseTo(srcRms, 1);
-  });
-
-  it('downsamples from 16kHz to 12kHz', () => {
-    const input = new Float32Array([0, 0.25, 0.5, 0.75, 1, 0.75, 0.5, 0.25]);
-    const output = resample(input, 16000, 12000);
-    // 8 samples at 16kHz → 6 samples at 12kHz
-    expect(output.length).toBe(6);
-  });
-
-  it('handles single sample input', () => {
-    const input = new Float32Array([0.5]);
-    const output = resample(input, 12000, 16000);
-    expect(output.length).toBeGreaterThanOrEqual(1);
-    // First sample should be 0.5
-    expect(output[0]).toBeCloseTo(0.5, 5);
-  });
-
-  it('resampled 440Hz sine is detected at same frequency', () => {
-    // Generate 1280 samples at 12kHz (the actual worklet window size)
-    const srcRate = 12000;
-    const tgtRate = 16000;
-    const freq = 440;
-    const srcLen = 1280;
-
-    const input = new Float32Array(srcLen);
-    for (let i = 0; i < srcLen; i++) {
-      input[i] = Math.sin(2 * Math.PI * freq * i / srcRate);
-    }
-
-    const output = resample(input, srcRate, tgtRate);
-
-    // Verify the resampled signal has the right frequency by checking zero crossings
-    let zeroCrossings = 0;
-    for (let i = 1; i < output.length; i++) {
-      if ((output[i - 1] >= 0) !== (output[i] >= 0)) zeroCrossings++;
-    }
-
-    // Expected zero crossings ≈ 2 * freq * (output.length / tgtRate)
-    const expectedCrossings = 2 * freq * (output.length / tgtRate);
-    // Allow ±2 crossings tolerance (integer vs float)
-    expect(Math.abs(zeroCrossings - expectedCrossings)).toBeLessThan(2);
   });
 });
 

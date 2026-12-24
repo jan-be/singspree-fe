@@ -1,12 +1,10 @@
 {
   "hero": {
-    "tagline": "Gawing karaoke stage ang kahit anong screen, nang libre.",
     "joinParty": "Sumali sa Party"
   },
   "search": {
     "placeholder": "Maghanap ng kanta o mag-paste ng YouTube URL...",
     "lookingUp": "Hinahanap ang video...",
-    "noMatch": "Walang nakitang tugma para sa \"{{title}}\". Wala pa ang kantang ito sa aming database.",
     "videoNotFound": "Hindi mahanap ang video na ito.",
     "lookupFailed": "Hindi mahanap ang video na ito. Pakisubukan muli.",
     "matchesFor": "Mga tugma para sa \"{{title}}\"",
@@ -245,12 +243,7 @@
     "all": "Lahat"
   },
   "activeSession": {
-    "label": "Aktibong Party",
-    "asUser": "bilang {{username}} ({{role}})",
-    "host": "host",
-    "joiner": "kasali",
-    "rejoin": "Sumali muli",
-    "leave": "Umalis"
+    "host": "host"
   },
   "join": {
     "title": "Sumali sa Party",
@@ -294,7 +287,6 @@
     "apiUnreachable": "Hindi maabot ang singspree.com",
     "apiUnreachableHint": "Hindi ma-load ang kanta. Tingnan ang koneksyon mo at subukang muli.",
     "retry": "Subukang muli",
-    "micNotActive": "Hindi aktibo ang mikropono",
     "defaultHost": "Host",
     "pickASong": "Pick a song to start the party",
     "browseSongs": "Browse Songs",
@@ -332,7 +324,6 @@
     "pickNextHint": "Pumili ng susunod na kanta sa ibaba – susunod ang lahat",
     "people": "Nasa party na ito",
     "copyLink": "Kopyahin ang link",
-    "enlargeQr": "Palakihin ang QR code",
     "joiningSwitch": "Payagan ang pagsali gamit ang QR code o link",
     "joiningClosed": "Sarado ang pagsali",
     "joiningClosedHint": "Ang mga nasa party na lang ang makakabalik.",
@@ -389,7 +380,6 @@
     "popInHint": "Isara ang window na ito at ipakita ulit ang pila sa window ng party",
     "poppedOut": "Nakabukas ang pila sa sarili nitong window. I-click para ilabas ito sa harap.",
     "nowPlaying": "Tumutugtog ngayon",
-    "singing": "Kumakanta",
     "moreSingers": "+{{count}} pa",
     "searchOrPaste": "Maghanap ng kanta o mag-paste ng YouTube link",
     "addSong": "Magdagdag ng kanta",
@@ -493,7 +483,6 @@
     "fixTiming": "Ayusin ang timing",
     "gapCorrection": "Pagwawasto ng Gap",
     "ms": "ms",
-    "save": "I-save",
     "prevLine": "Prev line",
     "nextLine": "Next line",
     "lines": "lines",
@@ -502,8 +491,7 @@
     "localOnly": "Sa device na ito lang",
     "submitGlobal": "Isumite para sa lahat",
     "submitted": "Naisumite na, salamat!",
-    "submitFailed": "Hindi naisumite, subukan ulit",
-    "signInToSubmit": "Mag-sign in para isumite ang timing mo para sa lahat"
+    "submitFailed": "Hindi naisumite, subukan ulit"
   },
   "report": {
     "menu": "Mag-ulat ng problema",
@@ -755,7 +743,6 @@
     "signIn": "Mag-sign in",
     "signOut": "Mag-sign out",
     "createAccount": "Gumawa ng account",
-    "username": "Username",
     "password": "Password",
     "newPassword": "Bagong password",
     "passkeyHint": "Ang passkey ay ang fingerprint, mukha o PIN ng device mo – walang kailangang tandaan, walang puwedeng ma-leak.",
@@ -791,7 +778,6 @@
       "google_needed": "Magdagdag muna ng e-mail address"
     },
     "email": "Email address",
-    "emailHint": "Para lang sa pag-sign in. Walang newsletter.",
     "codeSentTo": "Nagpadala kami ng anim na digit na code sa {{email}}.",
     "code": "Code",
     "continue": "Magpatuloy",
@@ -838,7 +824,6 @@
     "recent": "Kamakailang kinanta",
     "stoppedAt": "Itinigil sa {{percent}}",
     "stoppedHint": "Hindi bilang sa pinakamataas na score o sa mga bituin: itinigil ang kanta bago matapos",
-    "noScores": "Wala pang naka-save na score – kumanta ka na!",
     "noScoresOther": "Wala pang naka-save na score si {{username}}.",
     "notFound": "Walang account na may ganyang pangalan.",
     "showMore": "Ipakita pa",
@@ -1073,8 +1058,7 @@
     "aiChartsCount": "{{left}} sa {{daily}} ang natitira",
     "aiChartsHint": "Gumagawa ang aming AI ng karaoke para sa mga YouTube video na wala pa sa SingSpree. Puwede kang gumawa ng {{daily}} bawat araw, at bawat isa ay binibilang nang 24 oras.",
     "aiChartsNext": "Nagamit mo na ang lahat ng {{daily}}. Magbubukas ang susunod nang {{time}}.",
-    "aiChartsBonus": "{{count}} bawat araw hanggang {{date}}: aming pasasalamat sa pagdaan mo sa Product Hunt.",
-    "aiChartsOffer": "Dumaan sa Product Hunt, at bilang pasasalamat puwede kang gumawa ng {{count}} bawat araw sa loob ng {{days}} araw."
+    "aiChartsBonus": "{{count}} bawat araw hanggang {{date}}: aming pasasalamat sa pagdaan mo sa Product Hunt."
   },
   "camera": {
     "title": "Camera",
@@ -1165,14 +1149,5 @@
     "picture": "Larawan",
     "name": "Pangalan",
     "behaviour": "Asal"
-  },
-  "productHunt": {
-    "title": "Kakalunsad lang ng SingSpree sa Product Hunt",
-    "text": "Dumaan ka at mag-hi! Bilang pasasalamat sa pagbisita, puwede kang gumawa ng {{count}} karaoke ng AI bawat araw sa loob ng isang buwan.",
-    "visit": "Mag-hi",
-    "thanks": "Salamat! Puwede kang gumawa ng {{count}} karaoke ng AI bawat araw hanggang {{date}}.",
-    "thanksShort": "Salamat!",
-    "thanksSignIn": "Salamat! Naghihintay sa iyo ang {{count}} karaoke ng AI bawat araw:",
-    "close": "Isara"
   }
 }

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import WrapperPage from "../pages/WrapperPage";
@@ -81,7 +81,7 @@ const ShareLanding = ({ songId, code, onSing }: ShareLandingProps) => {
               <>
                 {line && <p className="text-lg text-white font-medium text-pretty">{line}</p>}
                 {from?.stars != null && from.stars > 0 && <StarRating stars={from.stars} size={22} className="mt-2" />}
-                {from && score && !own &&<p className="mt-3 text-white/70">{t('share.landing.beatIt')}</p>}
+                {from && score && !own && <p className="mt-3 text-white/70">{t('share.landing.beatIt')}</p>}
               </>
             )}
 

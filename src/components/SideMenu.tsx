@@ -84,7 +84,7 @@ const SideMenu = () => {
           <div
             ref={panelRef}
             role="dialog"
-            aria-modal="true"
+            aria-modal={open || undefined} /* closed, it is still in the page: logic/spatialNav.ts would keep the arrow keys inside it */
             aria-label={t('footer.menu')}
             inert={!open}
             className={`fixed inset-y-0 left-0 z-[61] w-72 max-w-[85vw] flex flex-col bg-stage border-r border-white/[0.08] shadow-2xl transition-[translate,visibility] duration-200 ease-out motion-reduce:transition-none ${open ? 'translate-x-0 visible' : '-translate-x-full invisible'}`}

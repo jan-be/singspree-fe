@@ -10,7 +10,8 @@ import { songEndAt } from "../logic/upNext";
 import { songRegions } from "../logic/songRegions";
 import { useIdleControls } from "../logic/useIdleControls";
 import { useVideoBesideHighway } from "../logic/videoBesideHighway";
-import { popoverJustClosed, markPopoverClosed, promptJustAnswered, markPromptAnswered, stageClickAction } from "../logic/popoverGuard";
+import { useCloseOnPressOutside } from "../logic/useCloseOnPressOutside";
+import { popoverJustClosed, promptJustAnswered, markPromptAnswered, stageClickAction } from "../logic/popoverGuard";
 import { savePartySession, loadPartySession, clearPartySession } from "../logic/partySession";
 import { createLiveStore, useLiveValue } from "../logic/liveStore";
 import { createValueStore } from "../logic/valueStore";
@@ -252,8 +253,19 @@ const StageLyrics = React.memo(LiveStageLyrics);
 /** How large the second screen opens the first time: room for the mixer, the lyrics and the queue side by side */
 const SECOND_SCREEN_SIZE = { width: 1100, height: 760 };
 
+/** A singer's points in the party so far, this song's included */
+const totalOf = (p: EndScore) => p.cumulativeScore ?? p.score;
+
 /** How loud a microphone of this device is (RMS) for the mixer; nothing while the song waits, its last value stands then */
 const micLevel = (stats: MicStats | null | undefined) => (stats ? (stats.active ? stats.lastVolume : 0) : null);
+
+// This browser's storage, which may be blocked: read as empty then, and nothing kept
+const readStored = (key: string): string | null => { try { return localStorage.getItem(key); } catch { return null; } };
+const store = (key: string, value: string | null) => {
+  try { if (value === null) localStorage.removeItem(key); else localStorage.setItem(key, value); } catch { /* */ }
+};
+/** A stored volume (0 to 100), full where there is none */
+const levelOf = (stored: string | null) => (stored !== null ? Math.max(0, Math.min(100, Number(stored))) : 100);
 
 /** A song with its id (a queue entry whose chart is still being made has none yet) */
 const hasSongId = <S extends { songId?: string | null }>(song: S): song is S & { songId: string } => Boolean(song.songId);
@@ -266,6 +278,19 @@ function useLazyRef<T>(make: () => T): { current: T } {
   const ref = useRef<{ current: T } | null>(null);
   if (!ref.current) ref.current = { current: make() };
   return ref.current;
+}
+
+/** A callout shown once per browser (`key`), from when it is `wanted` until it is dismissed or `ms` are over */
+function useOnceHint(key: string, wanted: boolean, ms: number): [boolean, () => void] {
+  const [shown, setShown] = useState(false);
+  const dismiss = useCallback(() => { setShown(false); store(key, '1'); }, [key]);
+  useEffect(() => {
+    if (!wanted || readStored(key) === '1') return undefined;
+    setShown(true);
+    const id = setTimeout(dismiss, ms);
+    return () => clearTimeout(id);
+  }, [key, wanted, ms, dismiss]);
+  return [shown, dismiss];
 }
 
 /**
@@ -345,6 +370,7 @@ const PartyPage = () => {
   // (a new one when the account is renamed mid-party: player:renamed)
   const [chosenUserName, setChosenUserName] = useState<string | null>(routerState?.currentUserName ?? savedSession?.username ?? null);
   const currentUserName = chosenUserName ?? authUser?.username ?? t('party.defaultHost');
+  // (the same for as long as the page is open: callbacks may close over it)
   const [isHost] = useState(
     routerState?.isHost ?? savedSession?.isHost ?? true
   );
@@ -375,14 +401,9 @@ const PartyPage = () => {
     const id = setTimeout(() => setArriving(false), 6000);
     return () => clearTimeout(id);
   }, [arriving]);
-  const [showVideo, setShowVideo] = useState(() => {
-    if (routerState?.isHost ?? savedSession?.isHost ?? true) return true; // host always
-    try {
-      // Joiners see the video too unless they switched it off (to save data
-      // while looking at the big screen); the bar points that switch out once
-      return localStorage.getItem('singspree_show_video') !== 'false';
-    } catch { return true; }
-  });
+  // The host always shows the video. Joiners see it too unless they switched it off (to save data
+  // while looking at the big screen); the bar points that switch out once
+  const [showVideo, setShowVideo] = useState(() => isHost || readStored('singspree_show_video') !== 'false');
 
   // The first party's tour of the bar's menus (PartyTour.tsx; started further down, once the page
   // is free of prompts). Not in the TV app: no microphone there, and a remote to press through it.
@@ -390,18 +411,7 @@ const PartyPage = () => {
   const tour = usePartyTour(!inTvApp(), partyId);
 
   // One-time callout for joiners: where to hide the video
-  const [videoHint, setVideoHint] = useState(false);
-  const dismissVideoHint = useCallback(() => {
-    setVideoHint(false);
-    try { localStorage.setItem('singspree_video_hint_seen', '1'); } catch { /* */ }
-  }, []);
-  useEffect(() => {
-    if (isHost || !showVideo || !activeSongId || activeSongId === 'none' || tour.pending) return;
-    try { if (localStorage.getItem('singspree_video_hint_seen') === '1') return; } catch { /* */ }
-    setVideoHint(true);
-    const id = setTimeout(dismissVideoHint, 15_000);
-    return () => clearTimeout(id);
-  }, [isHost, showVideo, activeSongId, dismissVideoHint, tour.pending]);
+  const [videoHint, dismissVideoHint] = useOnceHint('singspree_video_hint_seen', !isHost && showVideo && !!activeSongId && activeSongId !== 'none' && !tour.pending, 15_000);
 
   const showVideoRef = useRef(showVideo);
   showVideoRef.current = showVideo;
@@ -409,7 +419,7 @@ const PartyPage = () => {
     const next = !showVideoRef.current;
     showVideoRef.current = next;
     setShowVideo(next);
-    try { localStorage.setItem('singspree_show_video', String(next)); } catch { /* */ }
+    store('singspree_show_video', String(next));
     settingChanged('video', next, !next); // (what the admin page counts: settingsUse.ts)
   }, []);
 
@@ -540,10 +550,8 @@ const PartyPage = () => {
   // No stems: unmute and apply the persisted volume.
   const applyPlayerSound = useCallback((playerObj: YouTubePlayer) => {
     ytMutedSeenRef.current = false;
-    if (hasStemsRef.current) {
-      silenceYouTube(playerObj);
-    } else if (!isHost && !joinerSoundOnRef.current) {
-      // The joiner's sound is off: silent playback, nothing to offer (the
+    if (hasStemsRef.current || !joinerSoundOnRef.current) {
+      // (a joiner's sound that is off: silent playback, nothing to offer; the
       // volume control turns it on and sets the level)
       silenceYouTube(playerObj);
     } else if (!isHost && !joinerSoundRef.current) {
@@ -600,9 +608,9 @@ const PartyPage = () => {
   const difficultyRef = useRef(difficulty);
   const [playerDifficulties, setPlayerDifficulties] = useState<Record<string, Difficulty>>({});
   // The play the party's server named for the song on (party:song_started / party:state): the take keeps it
-  const currentPlayRef = useRef<{ songId: string; startedAt: number } | null>(null); // { songId, startedAt }
+  const currentPlayRef = useRef<{ songId: string; startedAt: number } | null>(null);
   // The take of the song that just ended (its upload's answer), for the score screen's share video
-  const [endTake, setEndTake] = useState<{ songId: string | undefined; promise: Promise<TakeUpload | null> } | null>(null); // { songId, promise }
+  const [endTake, setEndTake] = useState<{ songId: string | undefined; promise: Promise<TakeUpload | null> } | null>(null);
   const [shareVideo, setShareVideo] = useState<DialogShare | null>(null); // the share video made from it (ShareDialog)
   // Pauses / resumes mic processing (pitch detection, recording) with the song
   const micSetActiveRef = useRef<MicInput['setActive'] | null>(null);
@@ -651,14 +659,11 @@ const PartyPage = () => {
   const [serverScores, setServerScores] = useState<Record<string, ScoreTotals> | null>(null);
   // Colours the server has told us about (own colour seeded so it is known
   // before the join round-trip); anyone else gets the shared default
-  const [playerColors, setPlayerColors] = useState<PlayerColors>(() => {
-    let stored: number | null = null;
-    try {
-      const s = localStorage.getItem('singspree_player_color');
-      if (s !== null) stored = Number(s);
-    } catch { /* */ }
-    return { [currentUserName]: stored ?? defaultHue(currentUserName) };
+  const [ownColor, setOwnColor] = useState(() => {
+    const stored = readStored('singspree_player_color');
+    return stored !== null ? Number(stored) : defaultHue(currentUserName);
   });
+  const [playerColors, setPlayerColors] = useState<PlayerColors>({ [currentUserName]: ownColor });
   const learnPlayerColors = useCallback((players: readonly { username: string; color?: number | null }[]) => {
     setPlayerColors(prev => {
       let next = prev;
@@ -697,8 +702,8 @@ const PartyPage = () => {
     for (const path of Object.values(playerAvatars)) if (path) avatarSprites.preload(avatarSrc(path));
   }, [live, playerAvatars]);
   const [songEnded, setSongEnded] = useState(false);
-  const [endScores, setEndScores] = useState<EndScore[]>([]); // [{username, score, cumulativeScore}]
-  const [nextSongInfo, setNextSongInfo] = useState<NextSong | null>(null); // {songId, artist, title} from server
+  const [endScores, setEndScores] = useState<EndScore[]>([]);
+  const [nextSongInfo, setNextSongInfo] = useState<NextSong | null>(null);
   // Saved scores on this song (top + friends) for the end screen; fetched once
   // the song has ended, i.e. after the server saved this round
   const [songScores, setSongScores] = useState<SongScores | null>(null);
@@ -716,7 +721,7 @@ const PartyPage = () => {
   // The video's intros, outros and other non-music stretches (SponsorBlock):
   // the host's page skips them by itself while auto-skip is on (the frame
   // loop); off, the host and co-hosts get a Skip button while one plays
-  const [activeSkipSegment, setActiveSkipSegmentState] = useState<SkipSegment | null>(null); // current skippable segment or null
+  const [activeSkipSegment, setActiveSkipSegmentState] = useState<SkipSegment | null>(null);
   // The frame loop asks every frame; only a different segment is a state change
   const activeSkipRef = useRef<SkipSegment | null>(null);
   const setActiveSkipSegment = useCallback((seg: SkipSegment | null) => {
@@ -724,18 +729,12 @@ const PartyPage = () => {
     activeSkipRef.current = seg;
     setActiveSkipSegmentState(seg);
   }, []);
-  const skipSegmentsRef = useRef<SkipSegment[]>([]); // [{start, end, category}] from SponsorBlock
+  const skipSegmentsRef = useRef<SkipSegment[]>([]);
 
   // Auto-skip toggle (the settings menu): when enabled, host auto-seeks past
   // SponsorBlock segments without needing to press the Skip button. Persisted
-  // to localStorage.
-  const [autoSkip, setAutoSkip] = useState(() => {
-    try {
-      const stored = localStorage.getItem('singspree_auto_skip');
-      return stored === null ? true : stored === 'true'; // default ON
-    }
-    catch { return true; }
-  });
+  // to localStorage, on by default.
+  const [autoSkip, setAutoSkip] = useState(() => (readStored('singspree_auto_skip') ?? 'true') === 'true');
   const autoSkipRef = useRef(autoSkip);
   autoSkipRef.current = autoSkip;
   // The host page's switch, also when a co-host flips it (party:settings): the
@@ -743,11 +742,11 @@ const PartyPage = () => {
   const applyAutoSkip = useCallback((next: boolean) => {
     autoSkipRef.current = next;
     setAutoSkip(next);
-    try { localStorage.setItem('singspree_auto_skip', String(next)); } catch { /* */ }
+    store('singspree_auto_skip', String(next));
   }, []);
   const toggleAutoSkip = useCallback(() => {
     const w = wssRef.current;
-    if (isHostRef.current) {
+    if (isHost) {
       applyAutoSkip(!autoSkipRef.current);
       if (w) sendPartySettings(w, { autoSkip: autoSkipRef.current });
       settingChanged('autoSkip', autoSkipRef.current, !autoSkipRef.current);
@@ -814,15 +813,10 @@ const PartyPage = () => {
   const hasStems = stemsKnown && stemsFor.has && !stemsSitOut;
   const hasStemsRef = useRef(false); // quick ref for use in callbacks
   const stemsUnplayableRef = useRef(false); // a stem failed to load or decode: no stems for the rest of the session
-  const stemsLoadRef = useRef<{ state: string; ms?: number; startedAt?: number } | null>(null); // { state: 'loading' | 'memory' | 'streaming', ms } for the current song's stems
+  const stemsLoadRef = useRef<{ state: string; ms?: number } | null>(null); // the current song's stems: 'loading' or the player's mode, and how long they took
   // Master volume: what you hear. Without stems it is the YouTube volume, with
   // stems it scales both stem GainNodes. (Reads the pre-rename key once.)
-  const [volumeSetting, setVolumeSetting] = useState(() => {
-    try {
-      const v = localStorage.getItem('singspree_volume') ?? localStorage.getItem('singspree_music_vol');
-      return v !== null ? Math.max(0, Math.min(100, Number(v))) : 100;
-    } catch { return 100; }
-  });
+  const [volumeSetting, setVolumeSetting] = useState(() => levelOf(readStored('singspree_volume') ?? readStored('singspree_music_vol')));
   // A joiner's sound switch: off unless they came by the copied party link,
   // since in the room the host's speakers carry the song (joinerSound.ts).
   // Off is volume 0 for everything below; the level they set stays for when
@@ -836,28 +830,12 @@ const PartyPage = () => {
   // How much of the original vocals is mixed in (stems only). Defaults to full
   // so a first-time listener hears the song as they know it; remembered across
   // songs like any other preference.
-  const [vocalsLevel, setVocalsLevel] = useState(() => {
-    try { const v = localStorage.getItem('singspree_vocals_level'); return v !== null ? Math.max(0, Math.min(100, Number(v))) : 100; }
-    catch { return 100; }
-  });
+  const [vocalsLevel, setVocalsLevel] = useState(() => levelOf(readStored('singspree_vocals_level')));
   // How much of the instrumental is mixed in (stems only), the counterpart of vocalsLevel
-  const [instrumentalLevel, setInstrumentalLevel] = useState(() => {
-    try { const v = localStorage.getItem('singspree_instrumental_level'); return v !== null ? Math.max(0, Math.min(100, Number(v))) : 100; }
-    catch { return 100; }
-  });
+  const [instrumentalLevel, setInstrumentalLevel] = useState(() => levelOf(readStored('singspree_instrumental_level')));
   // One-time callout explaining the Vocals slider, shown on the first song with stems
-  const [stemsHint, setStemsHint] = useState(false);
-  const dismissStemsHint = useCallback(() => {
-    setStemsHint(false);
-    try { localStorage.setItem('singspree_stems_hint_seen', '1'); } catch { /* */ }
-  }, []);
-  useEffect(() => {
-    if (!hasStems || !joinerSoundOn || tour.pending) return; // nothing to explain while the sound is off
-    try { if (localStorage.getItem('singspree_stems_hint_seen') === '1') return; } catch { /* */ }
-    setStemsHint(true);
-    const id = setTimeout(dismissStemsHint, 20_000);
-    return () => clearTimeout(id);
-  }, [hasStems, joinerSoundOn, dismissStemsHint, tour.pending]);
+  // (nothing to explain while the sound is off)
+  const [stemsHint, dismissStemsHint] = useOnceHint('singspree_stems_hint_seen', hasStems && joinerSoundOn && !tour.pending, 20_000);
   // Tooltip shown when user tries to adjust YouTube volume while stems are active
   const [volumeTooltip, setVolumeTooltip] = useState(false);
   const volumeRef = useRef(volume);
@@ -875,7 +853,7 @@ const PartyPage = () => {
     settingChanged('music', level, instrumentalLevelRef.current, { settle: true });
     setInstrumentalLevel(level);
   }, []);
-  const stemPlayerRef = useRef<PageStemPlayer | null>(null);    // StemPlayer: both stems decoded, played on the context's clock
+  const stemPlayerRef = useRef<PageStemPlayer | null>(null);
   // The shared AudioContext and its two GainNodes (instrumental, vocals), made together, and
   // `music`: both stems' mix (no output of its own), which the voices on the speakers are measured against
   // (out to the speakers, straight or through the key's pitch shifter: `key`, keyShift.ts)
@@ -965,7 +943,9 @@ const PartyPage = () => {
       debugError('stems', `${why}: using YouTube audio`);
       stemsUnplayableRef.current = true;
       stemsLoadRef.current = null;
-      unsilenceYouTube(iframePlayerRef.current, volumeRef.current);
+      // (a joiner's sound that is off stays off: unmuted, even at volume 0, the
+      // browser may pause a video nobody has tapped for)
+      if (joinerSoundOnRef.current) unsilenceYouTube(iframePlayerRef.current, volumeRef.current);
       setStemsFor(prev => ({ ...prev, has: false }));
     };
 
@@ -993,7 +973,7 @@ const PartyPage = () => {
     // A streamed start or seek stays faded out until it sits on the song's clock
     // (the host's video, a joiner's host time), which it measures itself
     const songClock = () => {
-      const t = isHostRef.current ? hostVideoTime() : (hostIsPlayingRef.current ? getHostVideoTime() : null);
+      const t = isHost ? hostVideoTime() : (hostIsPlayingRef.current ? getHostVideoTime() : null);
       return t === null ? null : t + stemLead();
     };
     const player: PageStemPlayer = stemPlayback() === 'stream' ? new StreamingStemPlayer(ctx, stemGains, { clock: songClock }) : new StemPlayer(ctx, stemGains);
@@ -1001,7 +981,7 @@ const PartyPage = () => {
     player.setRate?.(clockRate()); // the song's speed (decoded stems never play at another: they sit out, see stemsSitOut)
     stemPlayerRef.current = player;
     const loadStartedAt = performance.now();
-    stemsLoadRef.current = { state: 'loading', startedAt: loadStartedAt };
+    stemsLoadRef.current = { state: 'loading' };
     const onLost = (why: string) => {
       if (stemPlayerRef.current === player) fallBackToYouTube(`stems lost mid-song (${why})`);
     };
@@ -1011,7 +991,7 @@ const PartyPage = () => {
       syncBleedSong(activeSongId);
       let time: number | null = null;
       try {
-        if (!isHostRef.current) { if (hostIsPlayingRef.current) time = getHostVideoTime(); }
+        if (!isHost) { if (hostIsPlayingRef.current) time = getHostVideoTime(); }
         else if (iframePlayerRef.current?.getPlayerState?.() === 1) time = hostVideoTime();
       } catch { /* */ }
       if (time !== null) startStems(time);
@@ -1062,19 +1042,19 @@ const PartyPage = () => {
         else if (!ytSilencedRef.current) iframePlayerRef.current?.setVolume(volumeSetting);
       } catch { /* */ }
     }
-    try { localStorage.setItem('singspree_volume', String(volumeSetting)); } catch { /* */ }
+    store('singspree_volume', String(volumeSetting));
   }, [volumeSetting, joinerSoundOn, applyStemGains, silenceYouTube]);
 
   // Vocals level → vocals GainNode (relative to master) + persist
   useEffect(() => {
     applyStemGains();
-    try { localStorage.setItem('singspree_vocals_level', String(vocalsLevel)); } catch { /* */ }
+    store('singspree_vocals_level', String(vocalsLevel));
   }, [vocalsLevel, applyStemGains]);
 
   // Instrumental level → instrumental GainNode (relative to master) + persist
   useEffect(() => {
     applyStemGains();
-    try { localStorage.setItem('singspree_instrumental_level', String(instrumentalLevel)); } catch { /* */ }
+    store('singspree_instrumental_level', String(instrumentalLevel));
   }, [instrumentalLevel, applyStemGains]);
 
   // On song transition, once the new song's stems are known: with stems
@@ -1185,7 +1165,7 @@ const PartyPage = () => {
   // The speed the song's clock runs at (the host's video as its player reports
   // it, a joiner's host clock), and the lead in song seconds at it (the lead is
   // the audio's way in seconds of ours: at 0.8× that is 0.8 of it in song time)
-  const clockRate = () => (isHostRef.current ? videoClock.rate : hostClock.rate);
+  const clockRate = () => (isHost ? videoClock.rate : hostClock.rate);
   // (in another key the sound also comes out of the pitch shifter later, by its fixed delay: keyShift.ts;
   // and with the vocals on an output of their own the music waits for them: vocalsOutput.ts)
   const stemLead = () => (stemLeadRef.current + (audioRef.current?.key.latency ?? 0) + (audioRef.current?.out?.delay ?? 0)) * clockRate();
@@ -1266,7 +1246,7 @@ const PartyPage = () => {
     const shift = audioRef.current?.key;
     if (!shift) return;
     setKeyFailed(shift.state === 'failed');
-    if (stemPlayerRef.current?.playing) alignStems(isHostRef.current ? hostVideoTime() : getHostVideoTime(), true);
+    if (stemPlayerRef.current?.playing) alignStems(songTime(), true);
   };
   // The vocals on their own output, while this device plays stems at all
   useEffect(() => {
@@ -1283,7 +1263,7 @@ const PartyPage = () => {
     setVocalsOutputState(out.state);
     if (out.delay === vocalsDelayRef.current) return;
     vocalsDelayRef.current = out.delay;
-    if (stemPlayerRef.current?.playing) alignStems(isHostRef.current ? hostVideoTime() : getHostVideoTime(), true);
+    if (stemPlayerRef.current?.playing) alignStems(songTime(), true);
   };
   const changeVocalsDevice = useCallback((device: OutputDevice | null) => {
     settingChanged('vocalsOutput', device !== null, vocalsDeviceRef.current !== null);
@@ -1303,7 +1283,7 @@ const PartyPage = () => {
   // The key this device's microphones hear the song in: sung pitches are taken back by it (songKey.ts)
   const micKey = () => heardKey({
     partyKey: songKeyRef.current,
-    ownSound: isHostRef.current || joinerSoundOnRef.current,
+    ownSound: isHost || joinerSoundOnRef.current,
     ownKey: audioRef.current?.key.key ?? 0,
   });
   const micKeyRef = useRef(micKey);
@@ -1361,12 +1341,6 @@ const PartyPage = () => {
     return () => clearInterval(id);
   }, [hasStems, isHost, alignStems, pauseStems, hostVideoTime, releaseHeldStems, updateStemLead]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // For non-host joiners: sync stem audio with host time on video:time messages.
-  const syncStemsToTime = useCallback((time: number, playing: boolean) => {
-    if (playing) startStems(time);
-    else pauseStems();
-  }, [startStems, pauseStems]);
-
   // Clean up AudioContext on unmount
   useEffect(() => {
     return () => {
@@ -1378,22 +1352,13 @@ const PartyPage = () => {
     };
   }, []);
 
-  // Player color: persisted to localStorage, sent to server on join/change
-  const [ownColor, setOwnColor] = useState(() => {
-    try {
-      const stored = localStorage.getItem('singspree_player_color');
-      if (stored !== null) return Number(stored);
-    } catch { /* */ }
-    return defaultHue(currentUserName);
-  });
   const ownColorRef = useRef(ownColor); // for the join a reconnect sends
   ownColorRef.current = ownColor;
   const handleColorChange = useCallback((hue: number) => {
     setOwnColor(hue);
-    try { localStorage.setItem('singspree_player_color', String(hue)); } catch { /* */ }
+    store('singspree_player_color', String(hue));
     setPlayerColors(prev => ({ ...prev, [currentUserName]: hue }));
-    const w = wssRef.current;
-    if (w) sendPlayerColor(w, { color: hue });
+    if (wssRef.current) sendPlayerColor(wssRef.current, { color: hue });
   }, [currentUserName]);
 
   // Refs for values accessed in the animation loop
@@ -1403,7 +1368,7 @@ const PartyPage = () => {
   wssRef.current = wss;
   // A host's page that cannot keep up gets notes with the 50 ms flush only (pageSpeed.ts)
   const pageSpeed = useLazyRef(() => createPageSpeed(slow => {
-    if (wssRef.current?.readyState === WebSocket.OPEN) sendPartyPace(wssRef.current, slow);
+    if (wssRef.current) sendPartyPace(wssRef.current, slow);
   })).current;
 
   // The singers' voices on the host's speakers: a phone sends its microphone,
@@ -1419,8 +1384,6 @@ const PartyPage = () => {
     onDirectNote: (name, freq, videoTime) => applyDirectNote(live.notes, name, freq, videoTime, performance.now()),
   });
   voicesRef.current = voices;
-  const isHostRef = useRef(isHost);
-  isHostRef.current = isHost;
   const isCohostRef = useRef(isCohost);
   isCohostRef.current = isCohost;
   const partyAutoSkipRef = useRef<boolean | null>(null); // the host page's auto-skip, as the party heard it
@@ -1460,7 +1423,7 @@ const PartyPage = () => {
     clearTimeout(gapSyncTimerRef.current);
     gapSyncTimerRef.current = setTimeout(() => {
       const w = wssRef.current;
-      if (w && w.readyState === WebSocket.OPEN) sendSongGap(w, { gap });
+      if (w) sendSongGap(w, { gap });
     }, 250);
   }, []);
 
@@ -1471,7 +1434,7 @@ const PartyPage = () => {
   // Store songInfo for listen recording
   const songInfoRef = useRef<SongApiData | null>(null);
   // The same, as state: the popped-out queue window shows what is playing
-  const [songMeta, setSongMeta] = useState<Pick<SongApiData, 'songId' | 'artist' | 'title' | 'videoId' | 'titles' | 'language' | 'lyricsLanguage'> | null>(null);
+  const [songMeta, setSongMeta] = useState<SongApiData | null>(null);
   const partyIdRef = useRef(partyId);
   partyIdRef.current = partyId;
   const currentUserNameRef = useRef(currentUserName);
@@ -1479,7 +1442,7 @@ const PartyPage = () => {
   // Who changes a setting on this page, for the admin page's count of them (settingsUse.ts); a slider
   // still settling is told when the page goes
   useEffect(() => {
-    const done = settingsWho(() => ({ partyId: partyIdRef.current ?? null, nickname: currentUserNameRef.current || null, host: !!isHostRef.current }));
+    const done = settingsWho(() => ({ partyId: partyIdRef.current ?? null, nickname: currentUserNameRef.current || null, host: isHost }));
     window.addEventListener('pagehide', flushSettings);
     return () => { window.removeEventListener('pagehide', flushSettings); flushSettings(); done(); };
   }, []);
@@ -1493,7 +1456,7 @@ const PartyPage = () => {
   const lyricDataRef = useRef<LyricData | null>(null);
   const songRawRef = useRef<{
     lyrics: string; duetLyrics: string | null; lyricsScripts: Record<string, string> | null;
-  } & Pick<SongApiData, 'gap' | 'defaultGap' | 'duetGap' | 'octaves'> | null>(null); // { lyrics, duetLyrics, gap, defaultGap, duetGap, lyricsScripts, octaves } from API
+  } & Pick<SongApiData, 'gap' | 'defaultGap' | 'duetGap' | 'octaves'> | null>(null);
   // The chart in its own script (晴天 for "Qing Tian"), per viewer: { tag, on } (logic/lyricsScripts.ts)
   const [lyricsScript, setLyricsScript] = useState<ScriptChoice>({ tag: null, on: false });
   const lyricsScriptRef = useRef(lyricsScript);
@@ -1519,21 +1482,12 @@ const PartyPage = () => {
   // The part prompt closes, as the other popovers do, on a press anywhere else (not on its pill,
   // which toggles it; a press on the stage only closes it, no pause) or on Escape; part 1 stays
   const partPromptRef = useRef<HTMLDivElement>(null);
+  useCloseOnPressOutside(partPrompt, setPartPrompt, partPromptRef, '[data-part-toggle]');
   useEffect(() => {
     if (!partPrompt) return;
-    const onDown = (e: PointerEvent) => {
-      const el = e.target instanceof Element ? e.target : null;
-      if (el && (partPromptRef.current?.contains(el) || el.closest('[data-part-toggle]'))) return;
-      setPartPrompt(false);
-      markPopoverClosed();
-    };
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setPartPrompt(false); };
-    document.addEventListener('pointerdown', onDown);
     document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('pointerdown', onDown);
-      document.removeEventListener('keydown', onKey);
-    };
+    return () => document.removeEventListener('keydown', onKey);
   }, [partPrompt]);
 
   // Track whether we've already sent song:start for the current activeSongId
@@ -1573,6 +1527,8 @@ const PartyPage = () => {
   // (hostClock.ts; the host broadcasts about three times a second, the mic fires 33 times)
   const hostClock = useLazyRef(() => new HostClock()).current;
   const getHostVideoTime = () => hostClock.timeAt(performance.now() / 1000) ?? 0;
+  /** Where the song is: the host's page asks its video, everyone else's the host's clock (it reads refs only) */
+  const songTime = () => (isHost ? hostVideoTime() : getHostVideoTime());
 
   // --- Joiner video sync: playback-rate drift correction ---
   // Adjusts playback rate to keep the joiner's YouTube player tightly synced
@@ -1638,15 +1594,6 @@ const PartyPage = () => {
   // Queue + similar songs live in a drawer opened from the top-right pill
   const [queueOpen, setQueueOpen] = useState(false);
   const queueDrawerRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!queueOpen) return;
-    const onClickOutside = (e: PointerEvent) => {
-      if (e.target instanceof Element && e.target.closest?.('[data-queue-toggle]')) return;
-      if (queueDrawerRef.current && !(e.target instanceof Node && queueDrawerRef.current.contains(e.target))) { setQueueOpen(false); markPopoverClosed(); }
-    };
-    document.addEventListener('pointerdown', onClickOutside);
-    return () => document.removeEventListener('pointerdown', onClickOutside);
-  }, [queueOpen]);
 
   // The queue can move into a window of its own, the second screen (a laptop
   // beside the screen everyone looks at), like a presenter view: with the
@@ -1707,8 +1654,7 @@ const PartyPage = () => {
     const send = () => {
       s.timer = null;
       s.at = performance.now();
-      const w = wssRef.current;
-      if (w) sendPlaybackControl(w, { action: 'seek', time: s.time });
+      if (wssRef.current) sendPlaybackControl(wssRef.current, { action: 'seek', time: s.time });
     };
     const wait = 200 - (performance.now() - s.at);
     if (wait <= 0) send();
@@ -1728,7 +1674,7 @@ const PartyPage = () => {
   }, []);
   const changeSpeed = useCallback((rate: number) => {
     const r = clampSpeed(rate);
-    if (isHostRef.current) { settingChanged('speed', r, songRateRef.current, { settle: true }); applySpeed(r); return; }
+    if (isHost) { settingChanged('speed', r, songRateRef.current, { settle: true }); applySpeed(r); return; }
     const w = wssRef.current;
     if (!isCohostRef.current || !w) return;
     rateAskedAtRef.current = performance.now();
@@ -1741,7 +1687,7 @@ const PartyPage = () => {
   // goes to the host's page. Only a song with stems on the host's page moves.
   const changeKey = useCallback((key: number) => {
     const k = clampKey(key);
-    if (isHostRef.current) {
+    if (isHost) {
       if (k === 0 || hasStemsRef.current) { settingChanged('key', k, songKeyRef.current, { settle: true }); setSongKey(k); }
       return;
     }
@@ -1756,7 +1702,7 @@ const PartyPage = () => {
     // The host pauses the song; a co-host has the host's page do it. A
     // joiner's own pause stopped its copy of the video and the music until
     // the next sync played them again, so on a joiner it does nothing.
-    if (!isHostRef.current) {
+    if (!isHost) {
       const w = wssRef.current;
       if (isCohostRef.current && w) sendPlaybackControl(w, { action: hostIsPlayingRef.current ? 'pause' : 'play' });
       return;
@@ -1774,7 +1720,7 @@ const PartyPage = () => {
   // the room, not for whoever listens to a comment on their phone.
   const voiceHoldRef = useRef(false);
   useEffect(() => onSongHold((hold) => {
-    if (!isHostRef.current) return;
+    if (!isHost) return;
     const player = iframePlayerRef.current;
     let state: number | undefined;
     try { state = player?.getPlayerState?.(); } catch { /* a player being replaced */ }
@@ -1836,26 +1782,26 @@ const PartyPage = () => {
     if (!inTvApp() || !canControl) return undefined;
     // Buffering counts as playing: a press then pauses, as it would a moment later
     const playing = () => {
-      if (!isHostRef.current) return hostIsPlayingRef.current;
+      if (!isHost) return hostIsPlayingRef.current;
       try { const s = iframePlayerRef.current?.getPlayerState?.(); return s === 1 || s === 3; } catch { return false; }
     };
     const setPlaying = (on: boolean) => {
-      if (!isHostRef.current) { if (on !== hostIsPlayingRef.current) togglePlayback(); return; } // a co-host asks the host's page
+      if (!isHost) { if (on !== hostIsPlayingRef.current) togglePlayback(); return; } // a co-host asks the host's page
       const player = iframePlayerRef.current;
       try { if (on) player?.playVideo?.(); else player?.pauseVideo?.(); } catch { /* */ }
     };
     const onVisibility = () => {
-      if (document.visibilityState === 'hidden' && isHostRef.current && playing()) setPlaying(false);
+      if (document.visibilityState === 'hidden' && isHost && playing()) setPlaying(false);
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || promptJustAnswered()) return; // the "tap for sound" prompt took the press
       const step = MEDIA_SEEK_STEP[e.key];
       if (step) {
-        let now = 0, duration = 0;
-        try { now = iframePlayerRef.current?.getCurrentTime?.() ?? 0; duration = iframePlayerRef.current?.getDuration?.() ?? 0; } catch { /* */ }
-        let to = Math.max(0, now + step);
+        let duration = 0;
+        try { duration = iframePlayerRef.current?.getDuration?.() ?? 0; } catch { /* */ }
+        let to = Math.max(0, songTime() + step); // (the song's clock: a co-host may have no video here)
         if (duration > 0) to = Math.min(to, duration - 1);
-        if (isHostRef.current) seekVideo(to); else seekViaHost(to);
+        if (isHost) seekVideo(to); else seekViaHost(to);
       } else if (e.key === 'MediaPlayPause' || e.key === 'MediaPlay' || e.key === 'MediaPause') {
         setPlaying(e.key === 'MediaPlayPause' ? !playing() : e.key === 'MediaPlay');
       } else {
@@ -1994,7 +1940,7 @@ const PartyPage = () => {
   // 'video': our overlays step aside so YouTube's own play button can be
   // tapped — the one gesture every platform accepts — after a tap of ours
   // did not help
-  const [stalled, setStalled] = useState<Stalled>(null); // null | 'tap' | 'unmute' | 'video'
+  const [stalled, setStalled] = useState<Stalled>(null);
   // YouTube refused the video outright (embedding disabled, removed, player
   // error). Nothing a tap can fix, so it replaces the stall prompts.
   const [videoError, setVideoError] = useState<number | null>(null);
@@ -2009,7 +1955,7 @@ const PartyPage = () => {
     let at = 0;
     try { at = Math.round(iframePlayerRef.current?.getCurrentTime?.() ?? 0); } catch { /* a player being replaced */ }
     trackEvent('video_error', {
-      code, videoId: video, songId: activeSongIdRef.current, at, played: songsPlayedRef.current.size, host: !!isHostRef.current,
+      code, videoId: video, songId: activeSongIdRef.current, at, played: songsPlayedRef.current.size, host: isHost,
       partyId: partyIdRef.current ?? null, nickname: currentUserNameRef.current, guestId: getGuestId(),
     });
   }, []);
@@ -2046,7 +1992,7 @@ const PartyPage = () => {
   const mutedFallbackRef = useRef(false); // the iframe is muted by us (joiner start, or the fallback)
   const mutedAtRef = useRef(0);
   const notPlayingSinceRef = useRef(0); // survives the state flapping a blocked player does on every play request
-  const joinerSoundRef = useRef((() => { try { return localStorage.getItem('singspree_joiner_sound') === '1'; } catch { return false; } })());
+  const joinerSoundRef = useLazyRef(() => readStored('singspree_joiner_sound') === '1');
   useEffect(() => {
     if (!showVideo) { setStalled(null); mutedFallbackRef.current = false; return; } // no player, nothing to tap for
     if (videoError !== null) { setStalled(null); return; } // the video will not start, whatever we tap
@@ -2103,11 +2049,11 @@ const PartyPage = () => {
       if (hasStemsRef.current) {
         // Inside the tap: the one place a phone lets the stems start. A
         // joiner may have hidden the video, so this does not need a player.
-        startStems(isHostRef.current ? hostVideoTime() : getHostVideoTime());
+        startStems(songTime());
       } else if (mutedFallbackRef.current && player) {
         unsilenceYouTube(player, volumeRef.current);
         joinerSoundRef.current = true; // next time start with sound
-        try { localStorage.setItem('singspree_joiner_sound', '1'); } catch { /* */ }
+        store('singspree_joiner_sound', '1');
       }
       if (player && player.getPlayerState?.() !== 1) player.playVideo();
     } catch { /* */ }
@@ -2143,7 +2089,7 @@ const PartyPage = () => {
   // stays for later), and switching it on is a tap: the gesture a phone wants
   // before it plays sound, so the stems or YouTube are started right here.
   const handleVolumeChange = useCallback((v: number) => {
-    if (isHostRef.current) { setVolumeSetting(v); return; }
+    if (isHost) { setVolumeSetting(v); return; }
     const on = v > 0;
     if (on) setVolumeSetting(v);
     if (on === joinerSoundOnRef.current && !(on && mutedFallbackRef.current)) return; // only the level changed
@@ -2179,7 +2125,7 @@ const PartyPage = () => {
       let playing = false;
       let iframeMuted = false;
       try {
-        playing = isHostRef.current ? player?.getPlayerState?.() === 1 : hostIsPlayingRef.current;
+        playing = isHost ? player?.getPlayerState?.() === 1 : hostIsPlayingRef.current;
         iframeMuted = !!player?.isMuted?.();
       } catch { return; }
       const sp = stemPlayerRef.current;
@@ -2212,7 +2158,7 @@ const PartyPage = () => {
   // with it, its player started where the party is, instead of starting it
   // over (song:start saves the play as stopped and resets everyone's score).
   const announceSong = useCallback((w: PartySocket | undefined) => {
-    if (!isHostRef.current || !w || w.readyState !== WebSocket.OPEN) return;
+    if (!isHost || !w || w.readyState !== WebSocket.OPEN) return;
     const arrival = partyOnArrivalRef.current;
     if (arrival === undefined) return;
     const info = songInfoRef.current;
@@ -2242,7 +2188,7 @@ const PartyPage = () => {
   // is: before, they were scored against the song before, or took the
   // party's song back to 0:00 (a jump back takes the points from there on
   // back, noteScoring.ts on the server)
-  const songTimeHeld = useCallback(() => isHostRef.current
+  const songTimeHeld = useCallback(() => isHost
     && (sentSongStartForRef.current !== activeSongIdRef.current || !!startAtRef.current?.resume), []);
 
   // Fetch song data and start animation loop
@@ -2252,10 +2198,14 @@ const PartyPage = () => {
     let stopLoop: (() => void) | null = null;
     let cancelled = false;
     setError(null);
+    // A socket that reconnects before the chart is here must not announce this song with the last one's names and lyrics
+    songInfoRef.current = null;
+    songRawRef.current = null;
+    lyricsPayloadRef.current = null;
     videoClock.reset(); // a seek of the last song's is no news about this one
     hostClock.reset();
     // The last song's length is no news about this one either
-    setVideoDuration(!isHostRef.current && hostDurationRef.current?.songId === activeSongId ? hostDurationRef.current.duration : 0);
+    setVideoDuration(!isHost && hostDurationRef.current?.songId === activeSongId ? hostDurationRef.current.duration : 0);
     (async () => {
       try {
         // In the party first (a joiner's socket has joined, the host's page made it), however slow the connection
@@ -2291,10 +2241,7 @@ const PartyPage = () => {
         }
 
         songInfoRef.current = jsonObj.data;
-        setSongMeta({
-          songId: activeSongId, artist: jsonObj.data.artist, title: jsonObj.data.title, videoId: jsonObj.data.videoId,
-          titles: jsonObj.data.titles, language: jsonObj.data.language, lyricsLanguage: jsonObj.data.lyricsLanguage,
-        });
+        setSongMeta({ ...jsonObj.data, songId: activeSongId });
         skipSegmentsRef.current = jsonObj.data.skipSegments ?? [];
         setActiveSkipSegment(null);
         // (the chart came from a site without the stems: this browser's pass for them, and for its take, at the site that has them)
@@ -2350,7 +2297,7 @@ const PartyPage = () => {
           // the host announced for this song. A value saved here before the shared
           // gap last moved is stale and gives way (gapOverrides.ts).
           sharedGapRef.current = jsonObj.data.gap ? Number(jsonObj.data.gap) : lyricData.defaultGap;
-          const localGap = isHostRef.current
+          const localGap = isHost
             ? getGapOverride(activeSongId, { shared: sharedGapRef.current, base: lyricData.defaultGap })
             : null;
           if (localGap != null) {
@@ -2358,7 +2305,7 @@ const PartyPage = () => {
           } else if (jsonObj.data.gap) {
             lyricData.gap = Number(jsonObj.data.gap);
           }
-          if (!isHostRef.current && hostGapRef.current?.songId === activeSongId) {
+          if (!isHost && hostGapRef.current?.songId === activeSongId) {
             lyricData.gap = hostGapRef.current.gap;
           }
           gapRef.current = lyricData.gap;
@@ -2373,7 +2320,7 @@ const PartyPage = () => {
             duetModeRef.current = true;
             setDuetMode(true);
             setPartPrompt(true);
-          } else if (!isHostRef.current && hostDuetRef.current && jsonObj.data.duetLyrics) {
+          } else if (!isHost && hostDuetRef.current && jsonObj.data.duetLyrics) {
             // A joiner arriving while the host's stage already shows the duet twin follows it now
             applyDuetMode(true, { send: false });
           }
@@ -2395,10 +2342,10 @@ const PartyPage = () => {
           // judged against the line being sung.
           let lastFrame: { t: number; ld: LyricData | null; gap: number; at: number } = { t: NaN, ld: null, gap: NaN, at: 0 };
           const animate = () => {
-            if (isHostRef.current) pageSpeed.frame(performance.now());
+            if (isHost) pageSpeed.frame(performance.now());
             const player = iframePlayerRef.current;
             let videoTime: number;
-            if (isHostRef.current) {
+            if (isHost) {
               videoTime = hostVideoTime();
               stemPlayerRef.current?.setRate?.(videoClock.rate); // the stems at the video's speed, once its player reports it
               releaseHeldStems();
@@ -2426,7 +2373,7 @@ const PartyPage = () => {
             // (startSeconds): it is moved only if it plays somewhere else (it was
             // playing before the party's state came), and only while it plays
             const startAt = startAtRef.current;
-            if (startAt && isHostRef.current && player && startAt.songId.toLowerCase() === activeSongId.toLowerCase()) {
+            if (startAt && isHost && player && startAt.songId.toLowerCase() === activeSongId.toLowerCase()) {
               const state = player.getPlayerState?.();
               const at = player.getCurrentTime?.() ?? 0;
               const now = performance.now();
@@ -2449,9 +2396,9 @@ const PartyPage = () => {
               }
             }
 
-            // Check if current time is inside a skippable segment (host only)
-            if (isHostRef.current && skipSegmentsRef.current.length > 0) {
-              const seg = skipSegmentsRef.current.find(s => videoTime >= s.start && videoTime < s.end);
+            // Whether the song is inside a skippable segment
+            const seg = skipSegmentsRef.current.find(s => videoTime >= s.start && videoTime < s.end) ?? null;
+            if (isHost) {
               if (autoSkipRef.current) {
                 // Auto-skip: seek past the segment, never offer the Skip button. Without a
                 // player yet (loading, or a failed video coming back) the clock stands at 0:00,
@@ -2460,17 +2407,16 @@ const PartyPage = () => {
                 if (seg && player) seekVideo(seg.end);
                 setActiveSkipSegment(null);
               } else {
-                setActiveSkipSegment(seg ?? null);
+                setActiveSkipSegment(seg);
               }
-            } else if (isCohostRef.current && skipSegmentsRef.current.length > 0) {
+            } else if (isCohostRef.current) {
               // A co-host is offered the button where the host's page does not skip by itself
-              const seg = skipSegmentsRef.current.find(s => videoTime >= s.start && videoTime < s.end) ?? null;
               if (seg !== skippedSegRef.current) skippedSegRef.current = null;
               setActiveSkipSegment(partyAutoSkipRef.current === false && seg !== skippedSegRef.current ? seg : null);
             }
 
             const w = wssRef.current;
-            if (w && isHostRef.current && player && !songTimeHeld()) {
+            if (w && isHost && player && !songTimeHeld()) {
               // ~3/sec by the clock, not by frames: counted in frames (every 20th)
               // a host drawing 3 frames a second told the party every 7 s
               const sentAt = performance.now();
@@ -2520,7 +2466,7 @@ const PartyPage = () => {
             settings: {
               highway: loadHighwayView(), noteNames: loadNoteNames(), translation: loadTranslationOn(), blur: blurVideoRef.current, video: showVideoRef.current,
               lyricRows: loadLyricRows() ?? 0, difficulty: difficultyRef.current,
-              ...(isHostRef.current ? {
+              ...(isHost ? {
                 speed: songRateRef.current, key: songKeyRef.current, autoSkip: autoSkipRef.current,
                 // (the party's switch comes with its first party:state, and a party's first song is ahead of that: unknown is not "off")
                 ...(partyVoicesOnRef.current === null ? {} : { voices: partyVoicesOnRef.current }),
@@ -2572,7 +2518,7 @@ const PartyPage = () => {
     ld.defaultGap = toBase;
     if (!newMode) ld.octaves = raw.octaves; // (measured on the main chart; the twin has its own author, and its own octave)
     const hostGap = hostGapRef.current;
-    ld.gap = !isHostRef.current && hostGap && hostGap.songId === activeSongIdRef.current
+    ld.gap = !isHost && hostGap && hostGap.songId === activeSongIdRef.current
       ? hostGap.gap // the timing the host announced for the song on (it has a duet twin)
       : carryGap(gapRef.current, baseGapRef.current, toBase) ?? toBase; // (toBase is a number: so is what comes back)
     baseGapRef.current = toBase;
@@ -2585,10 +2531,7 @@ const PartyPage = () => {
 
     // Re-send lyrics to server for scoring
     lyricsPayloadRef.current = { lyrics: rawText, gap: ld.gap };
-    const w = wssRef.current;
-    if (send && w && w.readyState === WebSocket.OPEN && isHostRef.current) {
-      sendSongLyrics(w, lyricsPayloadRef.current);
-    }
+    if (send && isHost && wssRef.current) sendSongLyrics(wssRef.current, lyricsPayloadRef.current);
 
     setPartPrompt(newMode);
     if (!newMode) { myPartRef.current = 1; setMyPart(1); }
@@ -2596,7 +2539,7 @@ const PartyPage = () => {
 
   // A co-host switches the host's stage, whose lyrics then reach this page too (song:lyrics_loaded)
   const handleDuetToggle = useCallback(() => {
-    if (isHostRef.current) { applyDuetMode(!duetModeRef.current); return; }
+    if (isHost) { applyDuetMode(!duetModeRef.current); return; }
     const w = wssRef.current;
     if (isCohostRef.current && w) sendPlaybackControl(w, { action: 'duet', on: !duetModeRef.current });
   }, [applyDuetMode]);
@@ -2624,15 +2567,15 @@ const PartyPage = () => {
     setMyPart(part);
     setPartPrompt(false);
     setPlayerParts(prev => ({ ...prev, [currentUserNameRef.current]: part }));
-    const w = wssRef.current;
-    if (w && w.readyState === WebSocket.OPEN) sendPlayerPart(w, part);
+    if (wssRef.current) sendPlayerPart(wssRef.current, part);
   }, []);
 
+  const partName = (part: number) => t(part === 2 ? 'party.duetP2' : 'party.duetP1');
+  const duetSinger = (part: number) => lyricDataRef.current?.duetSingers?.[part === 1 ? 'p1' : 'p2'];
   /** "Player 2 · Kiki Dee · you": the part's label on the stage. */
   const partLabel = (part: number) => {
-    const name = lyricDataRef.current?.duetSingers?.[part === 1 ? 'p1' : 'p2'];
-    const base = part === 1 ? t('party.duetP1') : t('party.duetP2');
-    return `${base}${name ? ` · ${name}` : ''}${duetMode && myPart === part ? ` · ${t('party.you')}` : ''}`;
+    const name = duetSinger(part);
+    return `${partName(part)}${name ? ` · ${name}` : ''}${duetMode && myPart === part ? ` · ${t('party.you')}` : ''}`;
   };
 
   // The singer's take of each song ("Save recordings", logic/takes.ts): kept for
@@ -2667,7 +2610,7 @@ const PartyPage = () => {
   const startRecordingIfActive = useCallback((songId: string | undefined, info: SongApiData | null, ld: LyricData | null, recorderInstance?: MicRecorder) => {
     const rec = recorderInstance || micRecorderRef.current;
     if (!rec || !songId || songId === 'none' || !saveRecordingsRef.current) return;
-    if (songRateRef.current !== 1 || songKeyRef.current !== 0) return; // (see the take effects below)
+    if (songRateRef.current !== 1 || songKeyRef.current !== 0) return; // (see the effect below)
     const sessionId = getSessionId();
     const play = currentPlayRef.current;
     rec.start({
@@ -2686,25 +2629,20 @@ const PartyPage = () => {
       nickname: currentUserNameRef.current,
       // the host's notes are stamped with its own player's time, a joiner's
       // with its estimate of that time (getHostVideoTime, hostClock.ts)
-      isHost: !!isHostRef.current,
+      isHost,
     });
   }, []);
 
   // A take sung at another speed would not line up with the song: its audio
   // is laid on the song second for second (the server's takes.ts). So none is
   // kept of a song while it plays at one; the next song at normal speed records again.
-  useEffect(() => {
-    if (songRate === 1 || !micRecorderRef.current?.isRecording) return;
-    micRecorderRef.current.discard();
-    debugLog('mic', `speed ${songRate}: no take of this song`);
-  }, [songRate]);
   // Nor of a song in another key: the take is played back over the song's
   // instrumental as recorded, and a voice a few semitones off it is no keepsake
   useEffect(() => {
-    if (songKey === 0 || !micRecorderRef.current?.isRecording) return;
+    if ((songRate === 1 && songKey === 0) || !micRecorderRef.current?.isRecording) return;
     micRecorderRef.current.discard();
-    debugLog('mic', `key ${songKey}: no take of this song`);
-  }, [songKey]);
+    debugLog('mic', `speed ${songRate}, key ${songKey}: no take of this song`);
+  }, [songRate, songKey]);
 
   // The microphone panel's difficulty slider: at once, for the song so far too (the server counts every level)
   const handleDifficultyChange = useCallback((level: Difficulty) => {
@@ -2713,8 +2651,7 @@ const PartyPage = () => {
     setDifficulty(level);
     storeDifficulty(level);
     setPlayerDifficulties(prev => ({ ...prev, [currentUserNameRef.current]: level }));
-    const w = wssRef.current;
-    if (w && w.readyState === WebSocket.OPEN) sendPlayerDifficulty(w, level);
+    if (wssRef.current) sendPlayerDifficulty(wssRef.current, level);
   }, []);
 
   // The microphone panel's "Save recordings": off drops the take of the song on
@@ -2730,27 +2667,32 @@ const PartyPage = () => {
     }
   }, [startRecordingIfActive]);
 
-  // The song once more from the top (Play again on the score screen; the
-  // server's party:song_started with `again`, or this page alone without a
-  // party socket): a new play with its own scores and take. The chart stays,
-  // so nothing loads again: the host's page takes its video back to the
-  // start, a joiner's copy follows the host's time.
-  const replaySong = useCallback(() => {
+  // A new play begins: the last one's notes, board and score screen go
+  const clearPlay = useCallback(() => {
     setSongEnded(false);
     live.resetNotes();
     live.resetScores();
     live.resetLanes();
     setServerScores(null);
     setEndScores([]);
+  }, [live]);
+
+  // The song once more from the top (Play again on the score screen; the
+  // server's party:song_started with `again`, or this page alone without a
+  // party socket): a new play with its own scores and take. The chart stays,
+  // so nothing loads again: the host's page takes its video back to the
+  // start, a joiner's copy follows the host's time.
+  const replaySong = useCallback(() => {
+    clearPlay();
     setEndTake(null);
-    if (isHostRef.current) {
+    if (isHost) {
       seekVideo(0);
       try { iframePlayerRef.current?.playVideo?.(); } catch { /* a player being replaced */ }
     }
     if (!micRecorderRef.current?.isRecording) {
       startRecordingIfActive(activeSongIdRef.current, songInfoRef.current, lyricDataRef.current);
     }
-  }, [seekVideo, startRecordingIfActive]);
+  }, [clearPlay, seekVideo, startRecordingIfActive]);
 
   // Going to the menu: a host keeps the party (joiners wait; the server is
   // told so it does not take this for a lost host), a joiner leaves it for
@@ -2758,11 +2700,10 @@ const PartyPage = () => {
   const handleGoToMenu = useCallback(() => {
     exitFullscreen(); // the menu is not worth a full screen, and a TV has no easy way out of one
     const w = wssRef.current;
-    const open = w && w.readyState === WebSocket.OPEN;
-    if (isHostRef.current) {
-      if (open) sendHostAway(w);
+    if (isHost) {
+      if (w) sendHostAway(w);
     } else {
-      if (open) sendPartyLeave(w);
+      if (w) sendPartyLeave(w);
       clearPartySession();
     }
   }, []);
@@ -2771,7 +2712,7 @@ const PartyPage = () => {
   const handleEndParty = useCallback(() => {
     exitFullscreen();
     const w = wssRef.current;
-    if (w && w.readyState === WebSocket.OPEN) sendPartyClose(w);
+    if (w) sendPartyClose(w);
     clearPartySession();
     document.title = 'singspree.com';
     navigate('/', { replace: true, state: { partyNotice: 'ended' } });
@@ -2783,14 +2724,8 @@ const PartyPage = () => {
   // What ?debug shows (DebugOverlay): everything that can leave a phone
   // silent, then the mic pipeline. Read from refs, so the callback is stable.
   const [debugEnabled] = useState(isDebugEnabled);
-  const debugStateRef = useRef<{
-    activeSongId?: string; isHost?: boolean; showVideo?: boolean; videoState?: number; stalled?: Stalled;
-    hasStems?: boolean; volume?: number; vocalsLevel?: number; instrumentalLevel?: number;
-  }>({});
-  debugStateRef.current = { activeSongId, isHost, showVideo, videoState, stalled, hasStems, volume, vocalsLevel, instrumentalLevel };
   const debugSnapshot = useCallback(() => {
-    const s = debugStateRef.current;
-    const lines = [`song=${s.activeSongId} host=${s.isHost} video=${s.showVideo ? s.videoState : 'hidden'} stalled=${s.stalled} stems=${s.hasStems}${stemsUnplayableRef.current ? ' (unplayable)' : ''} vol=${s.volume} vocals=${s.vocalsLevel} instr=${s.instrumentalLevel}`];
+    const lines = [`song=${activeSongIdRef.current} host=${isHost} video=${showVideoRef.current ? videoStateRef.current : 'hidden'} stalled=${stalledRef.current} stems=${hasStemsRef.current}${stemsUnplayableRef.current ? ' (unplayable)' : ''} vol=${volumeRef.current} vocals=${vocalsLevelRef.current} instr=${instrumentalLevelRef.current}`];
     const player = iframePlayerRef.current;
     let yt = 'none';
     try {
@@ -2806,7 +2741,7 @@ const PartyPage = () => {
     // The host's video clock (videoClock.ts): lag = how stale the newest
     // report was, age = how long ago it was taken, api−clock = how far
     // getCurrentTime() is off the estimate (seconds on a starved device)
-    if (s.isHost) {
+    if (isHost) {
       const ci = videoClock.info();
       let api: number | undefined;
       try { api = player?.getCurrentTime?.(); } catch { /* */ }
@@ -2843,8 +2778,7 @@ const PartyPage = () => {
       ? `delay: ${Math.round(bl.applied * 1000)} ms (${bl.source}${bl.z != null ? ` z=${bl.z.toFixed(1)}` : ''} chunks=${bl.chunks} target=${Math.round(bl.target * 1000)} ref=${bl.reference}${bl.worker ? '' : ' no-worker'})`
       : `delay: ${Math.round(FALLBACK_DELAY * 1000)} ms (not singing)`);
     // the singing gate: open (singing) or closed (talking), the chance of singing, windows held back
-    const sg = singingGate;
-    lines.push(`singing: ${sg.open ? 'open' : 'closed'} p=${sg.chance.toFixed(2)}${sg.held ? ` held=${sg.held}` : ''}`);
+    lines.push(`singing: ${singingGate.open ? 'open' : 'closed'} p=${singingGate.chance.toFixed(2)}${singingGate.held ? ` held=${singingGate.held}` : ''}`);
     const probe = document.createElement('audio');
     lines.push(`canPlay: ogg/opus="${probe.canPlayType('audio/ogg; codecs="opus"')}" opus="${probe.canPlayType('audio/opus')}" webm/opus="${probe.canPlayType('audio/webm; codecs="opus"')}" mp4/aac="${probe.canPlayType('audio/mp4; codecs="mp4a.40.2"')}"`);
     lines.push(`audioSession=${navigator.audioSession?.type ?? 'n/a'} visible=${document.visibilityState} online=${navigator.onLine}`);
@@ -2858,9 +2792,7 @@ const PartyPage = () => {
     return lines.join('\n');
   }, []);
   // Input device for singing (chosen in the microphone panel); remembered across sessions
-  const [micDeviceId, setMicDeviceId] = useState(() => {
-    try { return localStorage.getItem('singspree_mic_device') || null; } catch { return null; }
-  });
+  const [micDeviceId, setMicDeviceId] = useState(() => readStored('singspree_mic_device') || null);
   const micDeviceIdRef = useRef(micDeviceId);
   micDeviceIdRef.current = micDeviceId;
   // More microphones on this device, each a singer of its own (extraSingers.ts):
@@ -2872,15 +2804,16 @@ const PartyPage = () => {
   // joiners follow the host's clock (their own player may be muted, hidden,
   // still loading or waiting for a tap, none of which should silence them)
   const isSongPlaying = useCallback(() => {
-    if (!isHostRef.current) return hostIsPlayingRef.current;
+    if (!isHost) return hostIsPlayingRef.current;
     try { return iframePlayerRef.current?.getPlayerState?.() === 1; } catch { return false; }
   }, []);
   // Joining takes a moment, the first time several seconds: the browser opens
   // the microphone (maybe asking first), then the pitch detector is downloaded
   // and compiled. micPhase shows that on the mic button, micError why it failed.
-  const [micPhase, setMicPhase] = useState<MicPhase | null>(null); // null | 'starting' | 'loading'
-  const [micError, setMicError] = useState<MicErrorKind | null>(null); // null | 'denied' | 'noDevice' | 'failed'
+  const [micPhase, setMicPhase] = useState<MicPhase | null>(null);
+  const [micError, setMicError] = useState<MicErrorKind | null>(null);
   const joiningRef = useRef(false);
+  const goneRef = useRef(false); // the page was left
   const micErrorRef = useRef<MicErrorKind | null>(null); // micError, for a song report
   const micOpenedAtRef = useRef(0); // performance.now() when the microphone last opened
   const joinSingingWith = useCallback(async (deviceId: string | null) => {
@@ -2898,9 +2831,10 @@ const PartyPage = () => {
           debugLog('mic', 'the chosen microphone is gone: singing into the default one');
           if (micDeviceIdRef.current !== deviceId) return; // (another was chosen meanwhile)
           setMicDeviceId(null);
-          try { localStorage.removeItem('singspree_mic_device'); } catch { /* */ }
+          store('singspree_mic_device', null);
         },
       });
+      if (goneRef.current) { result.stopMicInput(); return; } // the page was left meanwhile: nobody else would close it
       micOpenedAtRef.current = performance.now();
       stopMicRef.current = result.stopMicInput;
       micStatsRef.current = result.stats;
@@ -2911,7 +2845,7 @@ const PartyPage = () => {
       // a copy goes to the host's speakers, when wanted (usePartyVoices.ts)
       voicesRef.current?.setMicTrack(result.track);
       voicesRef.current?.setActive(isSongPlaying());
-      try { localStorage.setItem('singspree_mic_on', '1'); } catch { /* */ }
+      store('singspree_mic_on', '1');
       micActiveRef.current = true;
       bleedRef.current?.dispose();
       const bleed = createBleedController({
@@ -2934,7 +2868,7 @@ const PartyPage = () => {
       micErrorRef.current = micErrorKind(e);
       // What failed, for the admin page: nothing else tells a microphone that never started from one nobody
       // switched on (the error's name and where the start was; no sound, no device name)
-      trackEvent('mic_start', { ok: false, kind: micErrorKind(e), name: thrownField(e, 'name'), message: thrownField(e, 'message'), phase, isHost: !!isHostRef.current });
+      trackEvent('mic_start', { ok: false, kind: micErrorKind(e), name: thrownField(e, 'name'), message: thrownField(e, 'message'), phase, isHost });
       // Reopening for a song failed too (access withdrawn, device gone): no
       // longer singing, rather than asking again every second
       micActiveRef.current = false;
@@ -2965,7 +2899,7 @@ const PartyPage = () => {
   // Leave singing — stop microphone
   const handleLeaveSinging = useCallback(() => {
     setMicError(null);
-    try { localStorage.setItem('singspree_mic_on', '0'); } catch { /* */ }
+    store('singspree_mic_on', '0');
     closeMic();
     micActiveRef.current = false;
     setMicActive(false);
@@ -2974,10 +2908,7 @@ const PartyPage = () => {
   // Switching the input device while singing restarts the microphone on the new one
   const handleMicDeviceChange = useCallback((deviceId: string | null) => {
     setMicDeviceId(deviceId);
-    try {
-      if (deviceId) localStorage.setItem('singspree_mic_device', deviceId);
-      else localStorage.removeItem('singspree_mic_device');
-    } catch { /* */ }
+    store('singspree_mic_device', deviceId || null);
     if (stopMicRef.current) {
       handleLeaveSinging();
       joinSingingWith(deviceId);
@@ -2986,7 +2917,9 @@ const PartyPage = () => {
 
   // Stop mic on unmount
   useEffect(() => {
+    goneRef.current = false;
     return () => {
+      goneRef.current = true;
       stopAndUploadRecording();
       stopMicRef.current?.();
       bleedRef.current?.dispose();
@@ -3001,8 +2934,7 @@ const PartyPage = () => {
   // is it opened at once, so the question comes now, right after joining,
   // rather than when the music starts — and never in a background tab.
   useEffect(() => {
-    let remembered = null;
-    try { remembered = localStorage.getItem('singspree_mic_on'); } catch { /* */ }
+    const remembered = readStored('singspree_mic_on');
     // (never in the Fire TV app on a TV, which grants no microphone, even when it joins someone's party)
     const wantMic = !tvAppWithoutMic() && (remembered == null ? !isHost : remembered === '1');
     if (!wantMic || micActive) return;
@@ -3077,9 +3009,7 @@ const PartyPage = () => {
       // The local player (if present) may drift by up to 0.2s due to the seek threshold,
       // causing tick misalignment vs. the host. Using the same time source for everyone
       // ensures fair scoring.
-      const videoTime = (!isHostRef.current)
-        ? getHostVideoTime()
-        : hostVideoTime();
+      const videoTime = songTime();
       // The recording out of the speakers is not this singer: such a window
       // goes on without its pitch, as if nobody had sung (recordingVoice.ts)
       // (sung along to a song in another key: taken back to the chart's first, so everything below sees the chart's key)
@@ -3104,12 +3034,11 @@ const PartyPage = () => {
       // on without their pitch, so talk draws no line and scores nothing; a
       // singer goes through at once. What comes out is in order, so judging,
       // drawing and the server see one stream (singingGate.ts).
-      const gate = singingGate;
-      const out = gate.push(td.lyricData, { t: noteTime, freq, fric, hzFirst, hzLast });
+      const out = singingGate.push(td.lyricData, { t: noteTime, freq, fric, hzFirst, hzLast });
 
       // Record note telemetry for dataset accuracy evaluation (the stamp as
       // it came, with the delay taken off it; the pitch as detected)
-      micRecorderRef.current?.recordNote({ videoTime, freq: heard, volume: msg.data.volume ?? 0, fric, pos, delay, delaySource: bleed?.state().source, held: !gate.open, recording });
+      micRecorderRef.current?.recordNote({ videoTime, freq: heard, volume: msg.data.volume ?? 0, fric, pos, delay, delaySource: bleed?.state().source, held: !singingGate.open, recording });
 
       const w = songTimeHeld() ? null : wssRef.current;
       // judged only in a frame with a place in the chart (it has the chart then)
@@ -3132,9 +3061,7 @@ const PartyPage = () => {
   useEffect(() => {
     setOnProvisional && setOnProvisional(freq => {
       if (!isSongPlaying() || !singingGate.open || songTimeHeld()) return;
-      const videoTime = (!isHostRef.current)
-        ? getHostVideoTime()
-        : hostVideoTime();
+      const videoTime = songTime();
       const username = currentUserNameRef.current;
       const line = live.provisional?.username === username ? live.provisional : (live.provisional = { username, notes: [] });
       if (line.notes.length >= MAX_PROVISIONAL) line.notes.shift(); // nobody draws them while the page is hidden
@@ -3149,9 +3076,6 @@ const PartyPage = () => {
   // used here (by this page's own or an earlier slot) does not run twice: the
   // same voice would only sing as two players.
   const [inParty, setInParty] = useState(false);
-  const songTime = () => (isHostRef.current ? hostVideoTime() : getHostVideoTime());
-  const songTimeRef = useRef(songTime);
-  songTimeRef.current = songTime;
   useEffect(() => {
     if (!inParty || !partyId) return;
     const running = extraSingersRef.current;
@@ -3179,7 +3103,7 @@ const PartyPage = () => {
       const singer = createExtraSinger({
         slot: { ...slot, name: slot.name.trim() },
         partyId,
-        songTime: () => songTimeRef.current(),
+        songTime,
         chart: () => live.frame.tickData?.lyricData,
         isSongPlaying,
         held: songTimeHeld,
@@ -3275,7 +3199,7 @@ const PartyPage = () => {
     filmRef.current ??= createCameraFilm({
       songId: () => activeSongIdRef.current,
       // the song second the singer is at, as their notes are stamped: the clock less the delay to the speakers
-      songTime: () => songTimeRef.current() - lastDelayRef.current - CAMERA_LATENCY_S,
+      songTime: () => songTime() - lastDelayRef.current - CAMERA_LATENCY_S,
       filming: () => isSongPlaying() && !!micRecorderRef.current?.isRecording,
       moment: takeMoment,
       onLive: setCameraLive,
@@ -3400,12 +3324,7 @@ const PartyPage = () => {
     if (!wss || !partyId) return; // (a socket is only opened in a party)
     // The party moved on to another song: update in place — NO navigate(), NO remount
     const followSong = (songId: string) => {
-      setSongEnded(false);
-      live.resetNotes();
-      live.resetScores();
-      live.resetLanes();
-      setServerScores(null);
-      setEndScores([]);
+      clearPlay();
       playerStateRef.current = -1;
       setActiveSongId(songId);
     };
@@ -3422,8 +3341,8 @@ const PartyPage = () => {
         const view = new DataView(msg.data);
         const kind = view.byteLength > 0 ? view.getUint8(0) : 0;
         if (kind === BIN_NOTES_BATCH || kind === BIN_NOTES_BATCH_V2) {
-          const { data } = parseBinaryBatch(msg.data);
-          const remoteNotes = data.notes.filter(n => n.username !== currentUserNameRef.current);
+          const notes = parseBinaryBatch(msg.data);
+          const remoteNotes = notes.filter(n => n.username !== currentUserNameRef.current);
           if (remoteNotes.length > 0) {
             live.notes = applyRemoteNotes(live.notes, remoteNotes, voicesRef.current?.socketNote);
           }
@@ -3431,7 +3350,7 @@ const PartyPage = () => {
           // server's number is the one on the board). Into the live store, not
           // React state -- MusicBars reads it per frame, and twenty batches a
           // second must not reconcile the whole page.
-          for (const n of data.notes) if (n.score !== undefined) live.scores[n.username] = n.score;
+          for (const n of notes) if (n.score !== undefined) live.scores[n.username] = n.score;
         } else if (kind === BIN_STANDING) {
           live.standing = parseStanding(msg.data); // own rank in a crowd that does not fit on screen
         }
@@ -3439,19 +3358,9 @@ const PartyPage = () => {
       }
 
       const jsonObj = JSON.parse(msg.data) as PartyServerMessage;
-      const td = live.frame.tickData;
       // songs of the queue being charted (their own store, no render here): the messages handlePartyMessage reads
       if (jsonObj.type === "party:state" || jsonObj.type === "party:queue_updated" || jsonObj.type === "party:chart_job" || jsonObj.type === "party:queue_refused") {
         handlePartyMessage(jsonObj);
-      }
-
-      // v2 messages — batched note echoes from server (all other players' notes)
-      // JSON fallback for notes_batch (in case server hasn't been updated yet)
-      if (jsonObj.type === "player:notes_batch") {
-        const remoteNotes = jsonObj.data.notes.filter(n => n.username !== currentUserNameRef.current);
-        if (remoteNotes.length > 0) {
-          live.notes = applyRemoteNotes(live.notes, remoteNotes);
-        }
       }
 
       if (jsonObj.type === "party:queue_updated") {
@@ -3577,11 +3486,11 @@ const PartyPage = () => {
       // seat, and what is kept here by name follows (this tab's own name too)
       if (jsonObj.type === "player:renamed" && jsonObj.data?.from && jsonObj.data?.to) {
         const { from, to } = jsonObj.data;
-        // the same record, one key renamed
+        // the same record, one key renamed (still without a prototype: a name can be "constructor", liveStore.ts)
         const move = <V,>(byName: Record<string, V>): Record<string, V> => {
-          if (!(from in byName)) return byName;
+          if (!Object.prototype.hasOwnProperty.call(byName, from)) return byName;
           const { [from]: value, ...rest } = byName;
-          return { ...rest, [to]: value };
+          return Object.assign(Object.create(null), rest, { [to]: value });
         };
         setPlayerColors(move);
         setPlayerAvatars(move);
@@ -3665,11 +3574,23 @@ const PartyPage = () => {
 
       if (jsonObj.type === "party:song_started") {
         const s = jsonObj.data?.currentSong ?? jsonObj.data;
+        // The queue's next song is the one that is on (queued twice). (isPlaying: only a song out of the queue
+        // comes as false; the host page's own song:start, told back to everyone, is true)
+        const sameNext = !!s?.songId && s.songId === activeSongIdRef.current && s.isPlaying === false;
+        if (sameNext) stopAndUploadRecording(); // skipped: the take so far is the last play's, not this one's
         if (s) notePlay(s);
         notePartySong(partyId, s, { host: isHost, me: currentUserNameRef.current });
         setEndTake(null); // a new play: the last one's take is not its
-        if (s?.songId && s.songId !== activeSongIdRef.current) followSong(s.songId);
-        else if (s?.songId && jsonObj.data?.again) replaySong(); // Play again: the same song from the top
+        if (s?.songId && s.songId !== activeSongIdRef.current) {
+          hostDuetRef.current = false; // the last song's: the host's page says anew with its lyrics
+          followSong(s.songId);
+        } else if (s?.songId && jsonObj.data?.again) replaySong(); // Play again: the same song from the top
+        // A new play too, and as the server let go of its chart the host's page starts it as any other
+        else if (sameNext) {
+          replaySong();
+          sentSongStartForRef.current = null;
+          announceSong(wss);
+        }
       }
 
       if (jsonObj.type === "party:song_ended") {
@@ -3680,7 +3601,7 @@ const PartyPage = () => {
         // a song through to its end, run or sung on this browser: "How do you like SingSpree?" after a few (logic/feedbackPrompt.ts)
         if (isHost || scores.some(p => p.username === currentUserNameRef.current)) noteSongFinished(partyId);
         learnPlayerAvatars(scores);
-        setEndScores(scores.sort((a, b) => (b.cumulativeScore ?? b.score) - (a.cumulativeScore ?? a.score)));
+        setEndScores(scores.sort((a, b) => totalOf(b) - totalOf(a)));
         setNextSongInfo(jsonObj.data?.nextSong ?? null);
         setSongEnded(true);
         countdownStartRef.current = performance.now();
@@ -3731,7 +3652,8 @@ const PartyPage = () => {
         }
 
         // Sync stem audio for non-host joiners
-        syncStemsToTime(getHostVideoTime(), !!jsonObj.data.isPlaying);
+        if (hostIsPlayingRef.current) startStems(getHostVideoTime());
+        else pauseStems();
 
         const player = iframePlayerRef.current;
         // A player whose iframe is gone (being replaced) throws from inside
@@ -3788,7 +3710,7 @@ const PartyPage = () => {
           setHostPlaying(false);
           hostClock.halt(performance.now() / 1000);
           setMicsActive(false);
-          syncStemsToTime(getHostVideoTime(), false);
+          pauseStems();
           try { iframePlayerRef.current?.pauseVideo?.(); } catch { /* */ }
         }
       }
@@ -3824,7 +3746,6 @@ const PartyPage = () => {
         if (jsonObj.data?.code === 'name_taken' || jsonObj.data?.code === 'name_invalid') {
           clearPartySession();
           connRef.current?.close();
-          try { wss.close(); } catch { /* */ }
           navigate(`/join/${partyIdRef.current}?taken=${encodeURIComponent(currentUserNameRef.current ?? '')}`, { replace: true });
           return;
         }
@@ -3837,7 +3758,6 @@ const PartyPage = () => {
           // (also what a reconnect after a server restart ends in: the party
           // lived in the old process; nothing reconnects from here)
           connRef.current?.close();
-          try { wss.close(); } catch { /* */ }
           // A song link opened while this tab still remembered an ended party
           // (a new visit, a deploy, the TV's browser reopening the page) is a
           // wish to sing that song: loaded again without the old party, the
@@ -3855,7 +3775,7 @@ const PartyPage = () => {
     // party:state answer to our join, usually) is handled now
     for (const e of wss.backlog?.splice(0) ?? []) handler(e);
     return () => { wss.onmessage = null; };
-  }, [wss, partyId, isHost, syncStemsToTime, announceSong, replaySong]);
+  }, [wss, partyId, isHost, startStems, pauseStems, announceSong, replaySong]);
 
   // Queue handlers
   // `source` (queue-search | queue-similar) and the search session go along for the admin statistics
@@ -3929,54 +3849,38 @@ const PartyPage = () => {
     setCountdownCancelled(false);
     countdownCancelledRef.current = false;
     // on a timer in a background tab (frameLoop.ts): the party goes on to the next song there too
-    let stopTick: (() => void) | null = null;
-    const tick = () => {
+    const stopTick = frameLoop(() => {
       if (countdownCancelledRef.current || !countdownStartRef.current) return false;
       // (the ring draws its own progress, CountdownRing: no page render per frame)
-      const elapsed = performance.now() - countdownStartRef.current;
-      const progress = Math.min(1, elapsed / COUNTDOWN_DURATION);
-      if (progress >= 1) {
-        if (countdownCancelledRef.current) return false;
-        if (isHost) {
-          // Host: auto-advance to next song
-          setSongEnded(false);
-          advanceSong();
-        }
-        // Joiners: stop the countdown circle but don't navigate —
-        // the server will broadcast party:song_started when the host advances.
-        return false;
+      if (performance.now() - countdownStartRef.current < COUNTDOWN_DURATION) return true;
+      if (isHost) {
+        // Host: auto-advance to next song
+        setSongEnded(false);
+        advanceSong();
       }
-      return true;
-    };
-    stopTick = frameLoop(tick);
+      // Joiners: stop the countdown circle but don't navigate —
+      // the server will broadcast party:song_started when the host advances.
+      return false;
+    });
 
     // Only the host can cancel the countdown via mouse/touch, or a key: a TV
     // remote's arrows on their way to Play again must not run into the next song
-    let cancelCountdown: (() => void) | undefined;
-    if (isHost) {
-      cancelCountdown = () => {
-        countdownCancelledRef.current = true;
-        stopTick?.();
-        countdownStartRef.current = null;
-        setCountdownCancelled(true);
-        // Notify joiners
-        if (wss) sendCountdownCancel(wss);
-      };
-      window.addEventListener('mousemove', cancelCountdown);
-      window.addEventListener('mousedown', cancelCountdown);
-      window.addEventListener('touchstart', cancelCountdown);
-      window.addEventListener('keydown', cancelCountdown);
-    }
+    const cancelCountdown = () => {
+      if (countdownCancelledRef.current) return; // told once, not with every further move of the mouse
+      countdownCancelledRef.current = true;
+      stopTick();
+      countdownStartRef.current = null;
+      setCountdownCancelled(true);
+      // Notify joiners
+      if (wss) sendCountdownCancel(wss);
+    };
+    const inputs = isHost ? ['mousemove', 'mousedown', 'touchstart', 'keydown'] : [];
+    for (const type of inputs) window.addEventListener(type, cancelCountdown);
 
     return () => {
       countdownCancelledRef.current = true;
-      stopTick?.();
-      if (cancelCountdown) {
-        window.removeEventListener('mousemove', cancelCountdown);
-        window.removeEventListener('mousedown', cancelCountdown);
-        window.removeEventListener('touchstart', cancelCountdown);
-        window.removeEventListener('keydown', cancelCountdown);
-      }
+      stopTick();
+      for (const type of inputs) window.removeEventListener(type, cancelCountdown);
     };
   }, [songEnded, wss, isHost, advanceSong]);
 
@@ -3986,11 +3890,8 @@ const PartyPage = () => {
     clearPartySession();
     document.title = 'singspree.com';
     connRef.current?.close(); // for good: no reconnect
-    if (wss) {
-      try { wss.close(); } catch { /* */ }
-    }
     navigate('/', { replace: true });
-  }, [wss, navigate, handleGoToMenu]);
+  }, [navigate, handleGoToMenu]);
 
   // Handed to the memoised bar and highway (PartyBar, StageMusicBars), so they
   // stay the same from render to render
@@ -4014,7 +3915,7 @@ const PartyPage = () => {
     const bl = bleedRef.current?.state();
     const st = stopMicRef.current ? micStatsRef.current : null;
     let videoTime: number | null = null;
-    try { videoTime = isHostRef.current ? hostVideoTime() : getHostVideoTime(); } catch { /* */ }
+    try { videoTime = songTime(); } catch { /* */ }
     return {
       gap: lyricDataRef.current?.gap ?? null,
       videoTime: videoTime !== null && Number.isFinite(videoTime) ? Math.round(videoTime * 10) / 10 : null,
@@ -4031,7 +3932,7 @@ const PartyPage = () => {
         } : {}),
         singing: singingGate.open, chance: Math.round(singingGate.chance * 100) / 100,
       },
-      isHost: !!isHostRef.current,
+      isHost,
       videoId: songInfoRef.current?.videoId ?? null,
       nickname: currentUserNameRef.current ?? null,
       partyId: partyIdRef.current ?? null,
@@ -4042,20 +3943,16 @@ const PartyPage = () => {
   // The QR code card's door (host and co-hosts): who is a co-host, and whether
   // new people may join; the server tells every page (party:settings)
   const handleSetCohost = useCallback((name: string, on: boolean) => {
-    const w = wssRef.current;
-    if (w) sendCohost(w, { username: name, on });
+    if (wssRef.current) sendCohost(wssRef.current, { username: name, on });
   }, []);
   const handleKick = useCallback((name: string) => {
-    const w = wssRef.current;
-    if (w) sendKick(w, name);
+    if (wssRef.current) sendKick(wssRef.current, name);
   }, []);
   const handleSetJoiningOpen = useCallback((open: boolean) => {
-    const w = wssRef.current;
-    if (w) sendPartySettings(w, { joiningOpen: open });
+    if (wssRef.current) sendPartySettings(wssRef.current, { joiningOpen: open });
   }, []);
   const handleSetVoices = useCallback((on: boolean) => {
-    const w = wssRef.current;
-    if (w) sendPartySettings(w, { voices: on });
+    if (wssRef.current) sendPartySettings(wssRef.current, { voices: on });
     settingChanged('voices', on, !on);
     // the switch is a tap: the host page's sound may start here (a suspended context)
     if (on && isHost) { const ctx = pageAudio()?.ctx; if (ctx?.state === 'suspended') ctx.resume().catch(() => {}); }
@@ -4135,7 +4032,8 @@ const PartyPage = () => {
   const retryJoin = useCallback(() => { setRefused(false); setJoinAttempt(n => n + 1); }, []);
 
   // What "Save as playlist" keeps: the song on stage, then the queue (logic/playlists.ts)
-  const playlistSongs = [songMeta && songMeta.songId === activeSongId ? songMeta : null, ...queue];
+  const songOnStage = songMeta?.songId === activeSongId ? songMeta : null;
+  const playlistSongs = [songOnStage, ...queue];
   // This browser's record of the party (logic/partyHistory.ts): what already played here (the queue's Played list,
   // which "Save as playlist" can keep too) and the playlist the party started from (which it offers to update)
   const partyRecord = usePartyRecord(partyId);
@@ -4167,14 +4065,28 @@ const PartyPage = () => {
     advanceSong();
   };
 
+  // The party's queue, in the drawer, docked beside the player or on the second screen
+  const queueProps = {
+    queue, canManage: canControl, currentUserName, playerColors, playerAvatars, members, partyId,
+    onAdd: handleQueueAdd, onAddJob: handleQueueAddJob, onRemove: handleQueueRemove, onReorder: handleQueueReorder, onAssign: handleQueueAssign,
+    hosts: queueHosts, onSkip: canControl && wss ? handleSkipSong : undefined, suggestFrom: partySuggestFrom, played: playedSongs,
+  };
+  // The singers' voices on this page's speakers (the host's): the volume menu's sliders and the mixer's
+  const singerVoices = isHost && partySettings.voices && voices.singers ? {
+    singers: voices.singers, level: voices.singersLevel, onLevelChange: voices.setSingersLevel,
+    echo: voices.echo, onEchoChange: voices.setEcho, onSingerLevelChange: voices.setSingerLevel,
+  } : undefined;
+  // The language of the lyrics' own script, while it shows
+  const scriptLang = lyricsScript.on && !(duetMode && hasDuetLyrics) ? SCRIPT_LANG[lyricsScript.tag] : undefined;
+
   // The second screen (null unless its window is open)
   const singing = serverScores ? Object.keys(serverScores) : [];
   const upNext = firstPlayable(queue);
   const seek = isHost ? seekVideo : isCohost ? seekViaHost : undefined;
   const queueWindow = queuePopout.container ? createPortal(
     <SecondScreen
-      partyId={partyId}
-      song={songMeta && songMeta.songId === activeSongId ? songMeta : null}
+      {...queueProps}
+      song={songOnStage}
       controls={{
         timeline: { store: live, regions: timelineRegions, duration: videoDuration, onSeek: seek, label: t('party.timeline') },
         playing: songPlaying,
@@ -4187,7 +4099,7 @@ const PartyPage = () => {
       }}
       lyrics={{
         store: live, p1Label: partLabel(1), p2Label: partLabel(2), onSeek: seek, translation,
-        lang: lyricsScript.on && lyricsScript.tag && !(duetMode && hasDuetLyrics) ? SCRIPT_LANG[lyricsScript.tag] : undefined,
+        lang: scriptLang,
       }}
       scores={{
         store: live, scores: serverScores, colors: playerColors, avatars: playerAvatars, me: currentUserName,
@@ -4197,11 +4109,7 @@ const PartyPage = () => {
         volume, onVolumeChange: handleVolumeChange,
         stems: hasStems ? { music: instrumentalLevel, onMusicChange: changeInstrumentalLevel, vocals: vocalsLevel, onVocalsChange: changeVocalsLevel } : null,
         nodes: () => audioRef.current,
-        voices: partySettings.voices && voices.singers ? {
-          singers: voices.singers, level: voices.singersLevel, onLevelChange: voices.setSingersLevel,
-          echo: voices.echo, onEchoChange: voices.setEcho, onSingerLevelChange: voices.setSingerLevel,
-          read: voices.readSingers, bus: voices.singersOut,
-        } : null,
+        voices: singerVoices ? { ...singerVoices, read: voices.readSingers, bus: voices.singersOut } : null,
         onAllowVoices: partySettings.known ? () => handleSetVoices(true) : undefined,
         ownMics: [
           ...(micActive ? [{ name: currentUserName, level: () => micLevel(micStatsRef.current) }] : []),
@@ -4221,21 +4129,6 @@ const PartyPage = () => {
         onSetCohost: handleSetCohost, onKick: handleKick, onSetJoiningOpen: handleSetJoiningOpen,
         voices: partySettings.voices, onSetVoices: handleSetVoices,
       } : undefined}
-      playerColors={playerColors}
-      playerAvatars={playerAvatars}
-      members={members}
-      queue={queue}
-      canManage={canControl}
-      currentUserName={currentUserName}
-      onAdd={handleQueueAdd}
-      onAddJob={handleQueueAddJob}
-      onRemove={handleQueueRemove}
-      onReorder={handleQueueReorder}
-      onAssign={handleQueueAssign}
-      hosts={queueHosts}
-      onSkip={canControl && wss ? handleSkipSong : undefined}
-      suggestFrom={partySuggestFrom}
-      played={playedSongs}
       onDock={popInQueue}
       extraAction={savePlaylist}
     />,
@@ -4277,6 +4170,8 @@ const PartyPage = () => {
   const boxed = watch && !stageFullscreen && !stageWide;
   // Beside the player (two columns): the queue is docked there, and the page's own bar has the way home
   const docked = boxed && watchLayout === 'wide';
+  const drawerOpen = queueOpen && !queuePopout.open && !docked;
+  useCloseOnPressOutside(drawerOpen, setQueueOpen, queueDrawerRef, '[data-queue-toggle]');
 
   // Refused a seat: the host closed the party to new people (the QR code card)
   if (refused) {
@@ -4305,51 +4200,24 @@ const PartyPage = () => {
         </div>
       );
     }
-    if (isHost) {
-      return (
-        <div className="min-h-screen flex items-center justify-center px-4 py-10">
-          <div className="pop w-full max-w-sm flex flex-col items-center gap-4 px-6 py-8 text-center">
-            <div className="text-white text-xl font-semibold tracking-[-0.01em]">
-              {t('party.pickASong')}
-            </div>
-            {partyId && (
-              <div className="text-white/50 text-sm">{t('party.partyLabel')} {partyId}</div>
-            )}
-            <button
-              onClick={() => { handleGoToMenu(); navigate('/'); }}
-              className="btn btn-primary mt-4"
-            >
-              {t('party.browseSongs')}
-            </button>
-            <button
-              onClick={handleEndParty}
-              className="btn btn-stop mt-1"
-            >
-              {t('party.endParty')}
-            </button>
-          </div>
-          {queueWindow}
-        </div>
-      );
-    }
     return (
       <div className="min-h-screen flex items-center justify-center px-4 py-10">
         <div className="pop w-full max-w-sm flex flex-col items-center gap-4 px-6 py-8 text-center">
-          <div className="text-white text-xl font-semibold tracking-[-0.01em] animate-pulse">
-            {t('party.waitingForHost')}
+          <div className={`text-white text-xl font-semibold tracking-[-0.01em] ${isHost ? '' : 'animate-pulse'}`}>
+            {t(isHost ? 'party.pickASong' : 'party.waitingForHost')}
           </div>
-          {hostStatus && !hostStatus.connected && (
+          {!isHost && hostStatus && !hostStatus.connected && (
             <div className="text-white/65 text-sm text-center">{hostStatus.away ? t('party.hostAway') : t('party.hostDisconnected')}</div>
           )}
-          {partyId && (
-            <div className="text-white/50 text-sm">{t('party.partyLabel')} {partyId}</div>
+          {partyId && <div className="text-white/50 text-sm">{t('party.partyLabel')} {partyId}</div>}
+          {isHost ? (
+            <>
+              <button onClick={() => { handleGoToMenu(); navigate('/'); }} className="btn btn-primary mt-4">{t('party.browseSongs')}</button>
+              <button onClick={handleEndParty} className="btn btn-stop mt-1">{t('party.endParty')}</button>
+            </>
+          ) : (
+            <button onClick={handleLeaveParty} className="btn btn-stop mt-4">{t('party.leaveParty')}</button>
           )}
-          <button
-            onClick={handleLeaveParty}
-            className="btn btn-stop mt-4"
-          >
-            {t('party.leaveParty')}
-          </button>
         </div>
         {queueWindow}
       </div>
@@ -4373,24 +4241,9 @@ const PartyPage = () => {
   // The party's queue with its songs to add: the drawer under the bar's pill, or docked beside the player
   const queuePanel = (
     <QueuePanel
-      queue={queue}
-      canManage={canControl}
-      currentUserName={currentUserName}
-      playerColors={playerColors}
-      playerAvatars={playerAvatars}
-      members={members}
-      partyId={partyId}
-      onAdd={handleQueueAdd}
-      onAddJob={handleQueueAddJob}
-      onRemove={handleQueueRemove}
-      onReorder={handleQueueReorder}
-      onAssign={handleQueueAssign}
-      hosts={queueHosts}
-      onSkip={canControl && wss ? handleSkipSong : undefined}
-      suggestFrom={partySuggestFrom}
+      {...queueProps}
       suggestions={!docked}
       box={docked}
-      played={playedSongs}
       headerAction={popOutSupported ? (
         <div className="flex flex-wrap items-center justify-end gap-1.5">
           {savePlaylist}
@@ -4484,7 +4337,7 @@ const PartyPage = () => {
         queuePoppedOut={queuePopout.open}
         onToggleQueue={queuePopout.open ? queuePopoutCtl.focus : docked ? undefined : toggleQueue}
         queueCount={queue.length}
-        song={songMeta && songMeta.songId === activeSongId ? songMeta : null}
+        song={songOnStage}
         live={live}
         upNextEnd={upNextEnd}
         upNextSong={queuedNext}
@@ -4501,10 +4354,7 @@ const PartyPage = () => {
         voices={partySettings.voices}
         onSetVoices={partySettings.known ? handleSetVoices : undefined}
         voice={voices.available ? { on: voices.voiceOut, onChange: voices.setVoiceOut, state: voices.linkState } : undefined}
-        singerVoices={isHost && partySettings.voices && voices.singers ? {
-          singers: voices.singers, level: voices.singersLevel, onLevelChange: voices.setSingersLevel,
-          echo: voices.echo, onEchoChange: voices.setEcho, onSingerLevelChange: voices.setSingerLevel,
-        } : undefined}
+        singerVoices={singerVoices}
         tourStep={tourStep}
       />
       {/* While the camera films, the singer sees it */}
@@ -4761,7 +4611,7 @@ const PartyPage = () => {
                     className="fill-hot h-7 px-3 text-xs font-semibold rounded-full transition-colors cursor-pointer"
                     title={t('party.changePart')}
                   >
-                    {myPart === 2 ? t('party.duetP2') : t('party.duetP1')}
+                    {partName(myPart)}
                   </button>
                 )}
               </div>
@@ -4771,7 +4621,7 @@ const PartyPage = () => {
                 <div className="text-sm font-semibold text-white mb-3">{t('party.whichPart')}</div>
                 <div className="grid grid-cols-2 gap-2">
                   {[1, 2].map(part => {
-                    const name = lyricDataRef.current?.duetSingers?.[part === 1 ? 'p1' : 'p2'];
+                    const name = duetSinger(part);
                     return (
                       <button
                         key={part}
@@ -4781,7 +4631,7 @@ const PartyPage = () => {
                           myPart === part ? 'fill-hot' : 'bg-white/[0.08] text-white/90 ring-1 ring-inset ring-white/[0.14] hover:bg-white/[0.14]'
                         }`}
                       >
-                        <div className="font-semibold">{part === 1 ? t('party.duetP1') : t('party.duetP2')}</div>
+                        <div className="font-semibold">{partName(part)}</div>
                         {name && <div className="text-xs opacity-60 truncate">{name}</div>}
                       </button>
                     );
@@ -4826,7 +4676,7 @@ const PartyPage = () => {
               on the picture (the Galaxy A36 stuttered). A denser tint looks the same. */}
           <div
             className="relative flex flex-col shrink rounded-3xl overflow-hidden bg-[rgba(24,19,52,0.84)] ring-1 ring-white/[0.12] shadow-[0_10px_40px_rgba(0,0,0,0.5)]"
-            lang={lyricsScript.on && !(duetMode && hasDuetLyrics) ? SCRIPT_LANG[lyricsScript.tag] : undefined}
+            lang={scriptLang}
           >
             {/* Lyrics (both singers' lines stacked in a duet) */}
             {/* (the host and co-hosts take the song to a line clicked or tapped, as on the timeline) */}
@@ -4835,7 +4685,7 @@ const PartyPage = () => {
               p1Label={partLabel(1)}
               p2Label={partLabel(2)}
               resizeLabel={t('party.lyricsHeight')}
-              onSeek={isHost ? seekVideo : isCohost ? seekViaHost : undefined}
+              onSeek={seek}
               translation={translation}
             />
           </div>
@@ -4852,7 +4702,7 @@ const PartyPage = () => {
         store={live}
         regions={timelineRegions}
         duration={videoDuration}
-        onSeek={isHost ? seekVideo : isCohost ? seekViaHost : undefined}
+        onSeek={seek}
         label={t('party.timeline')}
         playing={songPlaying}
         onTogglePlay={canControl ? togglePlayback : undefined}
@@ -4867,7 +4717,7 @@ const PartyPage = () => {
       {/* Queue + similar songs: a drawer under the top-right pill (unless
           the queue has a window of its own); from sm up beside the QR card
           (PartyBar: the code, its tile's and card's padding, the gap) */}
-      {queueOpen && !queuePopout.open && !docked && (
+      {drawerOpen && (
         <div ref={queueDrawerRef} className={`${boxed ? 'fixed' : 'absolute'} top-[4.25rem] left-3 right-3 sm:left-auto sm:right-[calc(var(--party-qr)+3.25rem+2px)] bottom-4 z-40 sm:w-[22rem] overflow-y-auto overscroll-contain space-y-3`}>
           {queuePanel}
           {queueBlocked}
@@ -4901,11 +4751,8 @@ const PartyPage = () => {
             {endScores.length > 0 && (
               <div className="space-y-3 short:space-y-1.5 mb-8 short:mb-3">
                 {endScores.map((player, i) => {
-                  // Tied scores get the same rank/medal
-                  const rank = i === 0 ? 0
-                    : (player.score === endScores[i - 1].score
-                      ? endScores.findIndex(p => p.score === player.score)
-                      : i);
+                  // Ranked by the party's total, as the list is ordered; tied totals get the same rank/medal
+                  const rank = endScores.findIndex(p => totalOf(p) === totalOf(player));
                   const medals = ["\u{1F451}", "\u{1F948}", "\u{1F949}"];
                   const medal = medals[rank] ?? `#${rank + 1}`;
                   // Gold, silver, bronze: soft tints with a quiet ring, no glow
@@ -4948,7 +4795,7 @@ const PartyPage = () => {
                             {player.username}
                             {player.part && (
                               <span className="ml-2 align-middle text-[10px] font-semibold uppercase tracking-wider text-white/70 bg-white/10 rounded-full px-1.5 py-px">
-                                {player.part === 2 ? t('party.duetP2') : t('party.duetP1')}
+                                {partName(player.part)}
                               </span>
                             )}
                             <DifficultyTag level={player.difficulty} className="ml-2 align-middle" />
@@ -5085,8 +4932,7 @@ const PartyPage = () => {
                       type="button"
                       onClick={() => {
                         handleQueueAdd(song); // the tiles are songs with an id
-                        setSongEnded(false);
-                        advanceSong();
+                        goOn();
                       }}
                       className={`text-left rounded-xl p-1.5 transition-colors cursor-pointer ${i >= 3 ? 'short:hidden' : ''} ${
                         isPick
@@ -5185,7 +5031,7 @@ const PartyPage = () => {
       boxed={boxed}
       stage={stage}
       songId={activeSongId}
-      song={songMeta && songMeta.songId === activeSongId ? songMeta : null}
+      song={songOnStage}
       queue={queuePopout.open ? (
         <button type="button" onClick={queuePopoutCtl.focus} className="pop w-full p-4 text-left text-sm text-white/75 hover:text-white cursor-pointer">
           {t('queue.poppedOut')}

@@ -1,12 +1,10 @@
 {
   "hero": {
-    "tagline": "把任何螢幕變成卡拉OK舞台，完全免費。",
     "joinParty": "加入派對"
   },
   "search": {
     "placeholder": "搜尋歌曲或貼上 YouTube 連結...",
     "lookingUp": "正在查詢影片...",
-    "noMatch": "找不到「{{title}}」的相符結果。這首歌尚未收錄在我們的資料庫中。",
     "videoNotFound": "找不到此影片。",
     "lookupFailed": "查詢此影片失敗，請重試。",
     "matchesFor": "「{{title}}」的相符結果",
@@ -243,12 +241,7 @@
     "all": "全部"
   },
   "activeSession": {
-    "label": "進行中的派對",
-    "asUser": "以 {{username}} 身份（{{role}}）",
-    "host": "主持人",
-    "joiner": "參與者",
-    "rejoin": "重新加入",
-    "leave": "離開"
+    "host": "主持人"
   },
   "join": {
     "title": "加入派對",
@@ -292,7 +285,6 @@
     "apiUnreachable": "無法連線 singspree.com",
     "apiUnreachableHint": "無法載入歌曲。請檢查網路後重試。",
     "retry": "重試",
-    "micNotActive": "麥克風未啟用",
     "defaultHost": "主持人",
     "pickASong": "Pick a song to start the party",
     "browseSongs": "Browse Songs",
@@ -330,7 +322,6 @@
     "pickNextHint": "在下方選擇下一首歌，所有人都會跟隨",
     "people": "派對成員",
     "copyLink": "複製連結",
-    "enlargeQr": "放大 QR 碼",
     "joiningSwitch": "允許透過 QR 碼或連結加入",
     "joiningClosed": "已停止加入",
     "joiningClosedHint": "只有已在派對中的人可以回來。",
@@ -387,7 +378,6 @@
     "popInHint": "關閉此視窗，在派對視窗中重新顯示播放佇列",
     "poppedOut": "播放佇列已在獨立視窗中開啟。點一下即可移到最前面。",
     "nowPlaying": "正在播放",
-    "singing": "正在演唱",
     "moreSingers": "另外 {{count}} 人",
     "searchOrPaste": "搜尋歌曲或貼上 YouTube 連結",
     "addSong": "新增歌曲",
@@ -491,7 +481,6 @@
     "fixTiming": "修正時間",
     "gapCorrection": "間隔校正",
     "ms": "毫秒",
-    "save": "儲存",
     "prevLine": "Prev line",
     "nextLine": "Next line",
     "lines": "lines",
@@ -500,8 +489,7 @@
     "localOnly": "只在此裝置上",
     "submitGlobal": "提交給所有人",
     "submitted": "已提交，謝謝！",
-    "submitFailed": "提交失敗，請再試一次",
-    "signInToSubmit": "登入後即可將你的校正提交給所有人"
+    "submitFailed": "提交失敗，請再試一次"
   },
   "report": {
     "menu": "回報問題",
@@ -753,7 +741,6 @@
     "signIn": "登入",
     "signOut": "登出",
     "createAccount": "建立帳號",
-    "username": "使用者名稱",
     "password": "密碼",
     "newPassword": "新密碼",
     "passkeyHint": "密碼金鑰就是你裝置的指紋、臉孔或 PIN：不用記，也不會外洩。",
@@ -789,7 +776,6 @@
       "google_needed": "請先新增電子郵件地址"
     },
     "email": "電子郵件",
-    "emailHint": "僅用於登入，不會寄送廣告信。",
     "codeSentTo": "我們已將六位數驗證碼寄到 {{email}}。",
     "code": "驗證碼",
     "continue": "繼續",
@@ -835,7 +821,6 @@
     "recent": "最近演唱",
     "stoppedAt": "中止於 {{percent}}",
     "stoppedHint": "歌曲未唱完就被中止，不計入最佳成績和星",
-    "noScores": "還沒有儲存的分數，去唱一首吧！",
     "noScoresOther": "{{username}} 還沒有儲存分數。",
     "notFound": "沒有這個名字的帳號。",
     "showMore": "顯示更多",
@@ -1068,8 +1053,7 @@
     "aiChartsCount": "還剩 {{left}} / {{daily}}",
     "aiChartsHint": "我們的 AI 會為 SingSpree 還沒有的 YouTube 影片製作卡拉OK。你每天可以製作 {{daily}} 首，每首計入 24 小時。",
     "aiChartsNext": "{{daily}} 首已全部用完。下一首將在 {{time}} 可用。",
-    "aiChartsBonus": "{{date}} 之前每天 {{count}} 首：感謝你來 Product Hunt 看我們。",
-    "aiChartsOffer": "來 Product Hunt 看看我們，作為感謝，{{days}} 天內每天可以製作 {{count}} 首。"
+    "aiChartsBonus": "{{date}} 之前每天 {{count}} 首：感謝你來 Product Hunt 看我們。"
   },
   "camera": {
     "title": "相機",
@@ -1155,14 +1139,5 @@
     "picture": "大頭貼",
     "name": "名字",
     "behaviour": "行為"
-  },
-  "productHunt": {
-    "title": "SingSpree 剛剛在 Product Hunt 上線",
-    "text": "來打個招呼吧！為了感謝你的造訪，一個月內你每天可以製作 {{count}} 首 AI 卡拉OK。",
-    "visit": "去打招呼",
-    "thanks": "謝謝！在 {{date}} 之前，你每天可以製作 {{count}} 首 AI 卡拉OK。",
-    "thanksShort": "謝謝！",
-    "thanksSignIn": "謝謝！每天 {{count}} 首 AI 卡拉OK 正等著你：",
-    "close": "關閉"
   }
 }

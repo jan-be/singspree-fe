@@ -437,9 +437,11 @@ export function createGLRenderer(canvas: OffscreenCanvas, { onLost }: { onLost?:
     const left = Math.ceil((m.actualBoundingBoxLeft + pad) * dpr);
     const top = Math.ceil((m.actualBoundingBoxAscent + pad) * tall);
     const w = Math.max(1, left + Math.ceil((m.actualBoundingBoxRight + pad) * dpr));
+    // A text wider than the atlas (a chart with a whole sentence on one note) is drawn narrower into it and stretched back
+    const squeeze = Math.min(1, (ATLAS - 1) / w);
     const h = Math.max(1, top + Math.ceil((m.actualBoundingBoxDescent + pad) * tall));
-    const s = upload(w, h, (c) => {
-      c.setTransform(dpr, 0, 0, tall, left, top);
+    const s = upload(Math.floor(w * squeeze), h, (c) => {
+      c.setTransform(dpr * squeeze, 0, 0, tall, left * squeeze, top);
       c.font = def.font;
       c.textAlign = def.align;
       c.textBaseline = def.baseline;
@@ -452,7 +454,7 @@ export function createGLRenderer(canvas: OffscreenCanvas, { onLost }: { onLost?:
       c.fillStyle = def.fill;
       c.fillText(def.text, 0, 0);
     });
-    return s && { ...s, left, top };
+    return s && { ...s, w, left, top };
   };
 
   const imageSprite = (def: ImageSpriteDef) => {
@@ -559,16 +561,9 @@ export function createGLRenderer(canvas: OffscreenCanvas, { onLost }: { onLost?:
       gl.clear(gl.COLOR_BUFFER_BIT);
       gl.enable(gl.BLEND);
       for (const [k, start, count] of scene.batches) {
-        if (k === FADE) {
-          gl.blendFunc(gl.ZERO, gl.ONE_MINUS_SRC_ALPHA);
-          uniforms(fade, scene);
-          gl.bindVertexArray(full);
-          gl.drawArrays(gl.TRIANGLE_STRIP, 0, 3);
-          continue;
-        }
-        gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-        if (k === BACKDROP) {
-          uniforms(backdrop, scene);
+        gl.blendFunc(k === FADE ? gl.ZERO : gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+        if (k === BACKDROP || k === FADE) {
+          uniforms(k === FADE ? fade : backdrop, scene);
           gl.bindVertexArray(full);
           gl.drawArrays(gl.TRIANGLE_STRIP, 0, 3);
         } else if (k === BOXES) {

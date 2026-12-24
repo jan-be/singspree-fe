@@ -78,19 +78,11 @@ const toBitmap = (image: Picture): Picture => {
  * the WebGL scene (glScene.ts).
  */
 export class PictureLedger {
-  declare pictures: Map<Picture, { id: number; used: number }>;
-  declare nextImageId: number;
-  declare frameNo: number;
-  declare newImages: NewPicture[];
-  declare forgotten: number[];
-
-  constructor() {
-    this.pictures = new Map(); // picture -> { id, used: frame number }
-    this.nextImageId = 1;
-    this.frameNo = 0;
-    this.newImages = []; // [{ id, image }] first drawn in this frame
-    this.forgotten = []; // ids the painting side drops
-  }
+  pictures = new Map<Picture, { id: number; used: number }>(); // (used: the frame it was last drawn in)
+  nextImageId = 1;
+  frameNo = 0;
+  newImages: NewPicture[] = []; // first drawn in this frame
+  forgotten: number[] = []; // ids the painting side drops
 
   /** Start a frame: what was sent with the last one is gone, long-unused pictures are let go. */
   begin() {
@@ -131,26 +123,18 @@ export const measureContext = (): Context2D => {
 };
 
 export class CanvasRecorder {
-  declare ops: Float64Array<ArrayBuffer>;
-  declare n: number;
-  declare strings: string[];
-  declare stringIndex: Map<string, number>;
-  declare canvas: { width: number; height: number };
-  declare currentFont: string;
-  declare ledger: PictureLedger;
-  declare attached: Record<string, unknown>;
-  declare transfer: Transferable[];
+  ops: Float64Array<ArrayBuffer>;
+  n = 0;
+  strings: string[] = [];
+  stringIndex = new Map<string, number>();
+  canvas = { width: 0, height: 0 };
+  currentFont = '10px sans-serif';
+  ledger = new PictureLedger();
+  attached: Record<string, unknown> = {}; // anything else that goes with this frame (MusicBars: the line layer)
+  transfer: Transferable[] = [];
 
   constructor(capacity = 4096) {
     this.ops = new Float64Array(capacity);
-    this.n = 0;
-    this.strings = [];
-    this.stringIndex = new Map();
-    this.canvas = { width: 0, height: 0 };
-    this.currentFont = '10px sans-serif';
-    this.ledger = new PictureLedger();
-    this.attached = {}; // anything else that goes with this frame (MusicBars: the line layer)
-    this.transfer = [];
   }
 
   /** Start a frame for a canvas of `width` x `height` device pixels, recording into `ops` if given. */
@@ -183,11 +167,6 @@ export class CanvasRecorder {
   attach(name: string, value: unknown, transfer: Transferable[] = []) {
     this.attached[name] = value;
     this.transfer.push(...transfer);
-  }
-
-  /** A picture that will not be drawn again: the replaying side can let it go. */
-  forgetImage(image: Picture) {
-    this.ledger.forget(image);
   }
 
   // Room for k more numbers. Every op writes through this and the p* helpers

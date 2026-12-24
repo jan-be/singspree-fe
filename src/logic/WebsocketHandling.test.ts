@@ -385,19 +385,17 @@ describe('Binary WebSocket protocol', () => {
       view.setFloat32(o, 440, true); o += 4;
       view.setFloat32(o, 12.25, true); o += 4;
       view.setUint16(o, 7350, true);
-      const { data } = parseBinaryBatch(buf);
-      expect(data.notes).toEqual([{ username: 'jan', freq: 440, videoTime: 12.25, score: 7350 }]);
+      expect(parseBinaryBatch(buf)).toEqual([{ username: 'jan', freq: 440, videoTime: 12.25, score: 7350 }]);
     });
 
     it('decodes a single-note batch', () => {
       const buf = encodeTestBatch([{ username: 'jan', freq: 440.5, videoTime: 12.25 }]);
       const result = parseBinaryBatch(buf);
 
-      expect(result.type).toBe('player:notes_batch');
-      expect(result.data.notes).toHaveLength(1);
-      expect(result.data.notes[0].username).toBe('jan');
-      expect(result.data.notes[0].freq).toBeCloseTo(440.5, 1);
-      expect(result.data.notes[0].videoTime).toBeCloseTo(12.25, 2);
+      expect(result).toHaveLength(1);
+      expect(result[0].username).toBe('jan');
+      expect(result[0].freq).toBeCloseTo(440.5, 1);
+      expect(result[0].videoTime).toBeCloseTo(12.25, 2);
     });
 
     it('decodes a multi-note batch with different usernames', () => {
@@ -409,24 +407,24 @@ describe('Binary WebSocket protocol', () => {
       const buf = encodeTestBatch(notes);
       const result = parseBinaryBatch(buf);
 
-      expect(result.data.notes).toHaveLength(3);
+      expect(result).toHaveLength(3);
       for (let i = 0; i < 3; i++) {
-        expect(result.data.notes[i].username).toBe(notes[i].username);
-        expect(result.data.notes[i].freq).toBeCloseTo(notes[i].freq, 0);
-        expect(result.data.notes[i].videoTime).toBeCloseTo(notes[i].videoTime, 2);
+        expect(result[i].username).toBe(notes[i].username);
+        expect(result[i].freq).toBeCloseTo(notes[i].freq, 0);
+        expect(result[i].videoTime).toBeCloseTo(notes[i].videoTime, 2);
       }
     });
 
     it('decodes an empty batch', () => {
       const buf = encodeTestBatch([]);
       const result = parseBinaryBatch(buf);
-      expect(result.data.notes).toHaveLength(0);
+      expect(result).toHaveLength(0);
     });
 
     it('handles unicode usernames', () => {
       const buf = encodeTestBatch([{ username: 'Müller', freq: 440, videoTime: 1.0 }]);
       const result = parseBinaryBatch(buf);
-      expect(result.data.notes[0].username).toBe('Müller');
+      expect(result[0].username).toBe('Müller');
     });
 
     it('preserves Float32 precision for freq and videoTime', () => {
@@ -436,8 +434,8 @@ describe('Binary WebSocket protocol', () => {
       const buf = encodeTestBatch([{ username: 'x', freq, videoTime }]);
       const result = parseBinaryBatch(buf);
       // Float32 round-trip should be exact for values representable in float32
-      expect(result.data.notes[0].freq).toBeCloseTo(freq, 1);
-      expect(result.data.notes[0].videoTime).toBeCloseTo(videoTime, 2);
+      expect(result[0].freq).toBeCloseTo(freq, 1);
+      expect(result[0].videoTime).toBeCloseTo(videoTime, 2);
     });
   });
 });

@@ -119,21 +119,23 @@ export interface RecordingUploadResult {
  * any seek broke that.)
  */
 export class UserAudioRecorder {
-  declare stream: MediaStream | null;
-  declare position: (() => number) | null;
-  declare capture: RecordingCapture | null;
-  declare startPos: number;
-  declare mediaRecorder: MediaRecorder | null;
-  declare chunks: Blob[];
-  declare metadata: RecordingMeta;
-  declare clientNotes: ClientNote[];
-  declare delays: RecordedDelay[];
-  declare startTime: number;
-  declare isRecording: boolean;
-  declare preferredMimeType: string;
-  declare paused: boolean;
-  declare pausedAt: number;
-  declare pausedTotal: number;
+  stream: MediaStream | null;
+  position: (() => number) | null;
+  capture: RecordingCapture | null;
+  startPos = 0;
+  mediaRecorder: MediaRecorder | null = null;
+  chunks: Blob[] = [];
+  metadata: RecordingMeta = {};
+  clientNotes: ClientNote[] = [];
+  /** the singing delay taken off the notes, each time it changed */
+  delays: RecordedDelay[] = [];
+  startTime = 0;
+  isRecording = false;
+  preferredMimeType = getPreferredMimeType();
+  // The recording pauses with the song (setPaused); paused time is left out of the duration
+  paused = false;
+  pausedAt = 0;
+  pausedTotal = 0;
 
   /**
    * @param stream the microphone
@@ -146,19 +148,6 @@ export class UserAudioRecorder {
     this.stream = stream;
     this.position = position;
     this.capture = capture;
-    this.startPos = 0;
-    this.mediaRecorder = null;
-    this.chunks = [];
-    this.metadata = {};
-    this.clientNotes = [];
-    this.delays = [];   // the singing delay taken off the notes, each time it changed: { t, d, src }
-    this.startTime = 0;
-    this.isRecording = false;
-    this.preferredMimeType = getPreferredMimeType();
-    // The recording pauses with the song (setPaused); paused time is left out of the duration
-    this.paused = false;
-    this.pausedAt = 0;
-    this.pausedTotal = 0;
   }
 
   /** Start recording user singing for the current song. */
@@ -185,7 +174,6 @@ export class UserAudioRecorder {
         this.mediaRecorder = new MediaRecorder(this.stream);
       } catch (err) {
         console.warn('[audio-recorder] Failed to create MediaRecorder:', (err as Error).message);
-        this.isRecording = false;
         return false;
       }
     }
@@ -209,7 +197,6 @@ export class UserAudioRecorder {
       return true;
     } catch (err) {
       console.warn('[audio-recorder] Failed to start MediaRecorder:', (err as Error).message);
-      this.isRecording = false;
       return false;
     }
   }
@@ -220,7 +207,7 @@ export class UserAudioRecorder {
    * paused and only captures audio once the song runs.
    */
   setPaused(paused: boolean): void {
-    this.paused = !!paused;
+    this.paused = paused;
     this.applyPause();
   }
 
@@ -267,8 +254,6 @@ export class UserAudioRecorder {
     this.chunks = [];
     this.clientNotes = [];
     this.delays = [];
-    this.pausedAt = 0;
-    this.pausedTotal = 0;
   }
 
   /**
@@ -302,90 +287,67 @@ export class UserAudioRecorder {
   }
 
   /** Stop recording and upload the audio and telemetry. */
-  stopAndUpload(extra: RecordingExtra = {}): Promise<RecordingUploadResult | null> {
-    if (!this.isRecording || !this.mediaRecorder) return Promise.resolve(null);
+  async stopAndUpload(extra: RecordingExtra = {}): Promise<RecordingUploadResult | null> {
+    const recorder = this.mediaRecorder;
+    if (!this.isRecording || !recorder) return null;
     this.isRecording = false;
 
-    const recorder = this.mediaRecorder;
-    const chunks = this.chunks;
-    const clientNotes = this.clientNotes;
-    const delays = this.delays;
-    const metadata = this.metadata;
+    // (this recording's own: the next one may start before the upload is done)
+    const { chunks, clientNotes, delays, metadata } = this;
     const now = performance.now();
     const pausedMs = this.pausedTotal + (this.pausedAt ? now - this.pausedAt : 0);
     const duration = (now - this.startTime - pausedMs) / 1000; // audio actually recorded
-    this.pausedAt = 0;
-    this.pausedTotal = 0;
 
-    return new Promise<RecordingUploadResult | null>((resolve) => {
-      const onStop = async () => {
-        try {
-          const mimeType = recorder.mimeType || this.preferredMimeType || 'audio/webm';
-          const blob = new Blob(chunks, { type: mimeType });
+    try {
+      await new Promise<void>((resolve) => {
+        if (recorder.state === 'inactive') { resolve(); return; } // (its microphone went away)
+        recorder.onstop = () => resolve();
+        recorder.stop();
+      });
 
-          if (duration < 3 || blob.size < 1000) {
-            resolve(null);
-            return;
-          }
+      const mimeType = recorder.mimeType || this.preferredMimeType || 'audio/webm';
+      const blob = new Blob(chunks, { type: mimeType });
+      if (duration < 3 || blob.size < 1000) return null;
 
-          const track = this.stream?.getAudioTracks?.()[0];
-          const settings: MediaTrackSettings = track?.getSettings?.() || {};
-
-          const payload = {
-            ...metadata,
-            score: extra.score ?? metadata.score ?? null,
-            serverScore: extra.serverScore ?? null,
-            part: extra.part ?? null,
-            difficulty: extra.difficulty ?? null,
-            gapAtEnd: extra.gapAtEnd ?? null,
-            duration: Math.round(duration * 10) / 10,
-            mimeType,
-            sampleRate: settings.sampleRate || null,
-            channelCount: settings.channelCount || null,
-            device: {
-              userAgent: navigator.userAgent,
-              platform: navigator.platform,
-              isMobile: /iPhone|iPad|iPod|Android/i.test(navigator.userAgent),
-            },
-            capture: this.capture,
-            // 2: notes carry `a` (their place in the audio) and every window is kept
-            notesVersion: 2,
-            truncated: clientNotes.length >= MAX_NOTES,
-            delays,
-            clientNotes,
-          };
-
-          const formData = new FormData();
-          const ext = mimeType.includes('ogg') ? 'ogg' : mimeType.includes('mp4') ? 'mp4' : 'webm';
-          formData.append('audio', blob, `recording.${ext}`);
-          formData.append('metadata', JSON.stringify(payload));
-
-          // (with the song's pass for the site that keeps the recordings, if its chart came with one: logic/sites.ts)
-          const res = await fetch(recordingUrl(typeof metadata.songId === 'string' ? metadata.songId : null), {
-            method: 'POST',
-            body: formData,
-          });
-
-          if (res.ok) {
-            const result = await res.json() as RecordingUploadResult;
-            resolve(result);
-          } else {
-            resolve(null);
-          }
-        } catch (err) {
-          console.warn('[audio-recorder] Upload failed:', err);
-          resolve(null);
-        }
+      const settings: MediaTrackSettings = this.stream?.getAudioTracks?.()[0]?.getSettings?.() || {};
+      const payload = {
+        ...metadata,
+        score: extra.score ?? metadata.score ?? null,
+        serverScore: extra.serverScore ?? null,
+        part: extra.part ?? null,
+        difficulty: extra.difficulty ?? null,
+        gapAtEnd: extra.gapAtEnd ?? null,
+        duration: Math.round(duration * 10) / 10,
+        mimeType,
+        sampleRate: settings.sampleRate || null,
+        channelCount: settings.channelCount || null,
+        device: {
+          userAgent: navigator.userAgent,
+          platform: navigator.platform,
+          isMobile: /iPhone|iPad|iPod|Android/i.test(navigator.userAgent),
+        },
+        capture: this.capture,
+        // 2: notes carry `a` (their place in the audio) and every window is kept
+        notesVersion: 2,
+        truncated: clientNotes.length >= MAX_NOTES,
+        delays,
+        clientNotes,
       };
-      recorder.onstop = onStop;
 
-      try {
-        if (recorder.state !== 'inactive') recorder.stop();
-        else onStop(); // our own handler, set just above
-      } catch {
-        resolve(null);
-      }
-    });
+      const formData = new FormData();
+      const ext = mimeType.includes('ogg') ? 'ogg' : mimeType.includes('mp4') ? 'mp4' : 'webm';
+      formData.append('audio', blob, `recording.${ext}`);
+      formData.append('metadata', JSON.stringify(payload));
+
+      // (with the song's pass for the site that keeps the recordings, if its chart came with one: logic/sites.ts)
+      const res = await fetch(recordingUrl(typeof metadata.songId === 'string' ? metadata.songId : null), {
+        method: 'POST',
+        body: formData,
+      });
+      return res.ok ? await res.json() as RecordingUploadResult : null;
+    } catch (err) {
+      console.warn('[audio-recorder] Upload failed:', err);
+      return null;
+    }
   }
 }
-

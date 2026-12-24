@@ -94,9 +94,6 @@ describe('CanvasRecorder', () => {
     replayCanvas(ctx, first, {}, images);
     replayCanvas(ctx, second, {}, images);
     expect(log).toEqual([['drawImage', avatar, 1, 2], ['drawImage', avatar, 3, 4, 16, 16], ['drawImage', avatar, 5, 6]]);
-    rec.begin(10, 10, new Float64Array(64));
-    rec.forgetImage(avatar);
-    expect(rec.take().frame.forget).toEqual([1]);
   });
 
   it('lets go of pictures not drawn for a while, and sends them again if they come back', () => {

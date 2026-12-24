@@ -71,7 +71,7 @@ export interface PartyQueueState {
 
 // (null: a socket message from a server that sent no song; the party's queue and current song come off the wire)
 // (also what a playlist keeps of a song, logic/playlists.ts)
-export const songOf =(s: HistorySongInput | null): HistorySong | null => (s?.songId ? { songId: String(s.songId), artist: String(s.artist ?? ''), title: String(s.title ?? ''), videoId: String(s.videoId ?? '') } : null);
+export const songOf = (s: HistorySongInput | null): HistorySong | null => (s?.songId ? { songId: String(s.songId), artist: String(s.artist ?? ''), title: String(s.title ?? ''), videoId: String(s.videoId ?? '') } : null);
 
 function read(): PartyRecord[] {
   try {
@@ -89,14 +89,14 @@ function write(parties: PartyRecord[]) {
   try { window.dispatchEvent(new Event(CHANGED)); } catch { /* no window (tests) */ }
 }
 
-/** Is there a record of this party still going (the same code long after is another party)? */
-const known = (partyId: string, now: number) => read().some(p => p.partyId === partyId && now - (p.lastAt ?? 0) < SAME_PARTY_MS);
+/** Is a record this party's, still going (the same code long after is another party)? */
+const goingOn = (partyId: string, now: number) => (p: PartyRecord) => p.partyId === partyId && now - (p.lastAt ?? 0) < SAME_PARTY_MS;
 
 /** The record of this party (made if new), first in the list; `fn` changes it */
 function update(partyId: string, fn: (p: PartyRecord) => void, now = Date.now()) {
   if (!partyId) return;
   const parties = read();
-  let i = parties.findIndex(p => p.partyId === partyId && now - (p.lastAt ?? 0) < SAME_PARTY_MS);
+  const i = parties.findIndex(goingOn(partyId, now));
   let party: PartyRecord;
   if (i >= 0) [party] = parties.splice(i, 1);
   else party = { partyId, startedAt: now, lastAt: now, songs: [], singers: [], queue: [] };
@@ -113,7 +113,7 @@ function update(partyId: string, fn: (p: PartyRecord) => void, now = Date.now())
  * visit or one before it (a reload), does not count.
  */
 export const partiedBefore = (partyId: string, now = Date.now()): boolean =>
-  read().some(p => p.partyId !== partyId || now - (p.lastAt ?? 0) >= SAME_PARTY_MS);
+  !read().every(goingOn(partyId, now));
 
 /**
  * A song started in the party (the party page, as its chart loads).
@@ -133,7 +133,7 @@ export function notePartySong(partyId: string, song: HistorySongInput, { host = 
 /** Who sang the song that just ended (party:song_ended) */
 export function notePartySingers(partyId: string, names: readonly string[], { now = Date.now() }: { now?: number } = {}) {
   const sung = names.filter(n => typeof n === 'string' && n.trim());
-  const party = read().find(p => p.partyId === partyId && now - (p.lastAt ?? 0) < SAME_PARTY_MS);
+  const party = read().find(goingOn(partyId, now));
   if (!party || sung.every(n => party.singers.includes(n))) return; // nobody new: nothing to write
   update(partyId, (p) => {
     for (const n of sung) if (!p.singers.includes(n)) p.singers.push(n);
@@ -148,7 +148,7 @@ export function notePartySingers(partyId: string, names: readonly string[], { no
  */
 export function notePartyQueue(partyId: string, queue: readonly (HistorySongInput & { job?: unknown })[] | undefined, { now = Date.now() }: { now?: number } = {}) {
   const songs = (queue ?? []).map(songOf).filter(s => s !== null).slice(0, MAX_SONGS);
-  if (!songs.length && !known(partyId, now)) return;
+  if (!songs.length && !read().some(goingOn(partyId, now))) return;
   update(partyId, (p) => { p.host = true; p.queue = songs; }, now);
 }
 
@@ -167,19 +167,23 @@ export function partyRecord(partyId: string, now = Date.now()): PartyRecord | nu
   let raw: string | null = null;
   try { raw = localStorage.getItem(KEY); } catch { return null; }
   if (recordCache && recordCache.raw === raw && recordCache.partyId === partyId) return recordCache.record;
-  const record = read().find(p => p.partyId === partyId && now - (p.lastAt ?? 0) < SAME_PARTY_MS) ?? null;
+  const record = read().find(goingOn(partyId, now)) ?? null;
   recordCache = { raw, partyId, record };
   return record;
 }
 
+/** Subscribes to what is kept in this browser: a change made in this window (its event `changed`) or in another one */
+export const storedChanges = (changed: string) => (onChange: () => void) => {
+  window.addEventListener(changed, onChange);
+  window.addEventListener('storage', onChange);
+  return () => { window.removeEventListener(changed, onChange); window.removeEventListener('storage', onChange); };
+};
+const onRecordChange = storedChanges(CHANGED);
+
 /** The party's record, kept current while its songs play (the queue's Played list, Save as playlist) */
 export function usePartyRecord(partyId: string | null | undefined): PartyRecord | null {
   return useSyncExternalStore(
-    (onChange) => {
-      window.addEventListener(CHANGED, onChange);
-      window.addEventListener('storage', onChange);
-      return () => { window.removeEventListener(CHANGED, onChange); window.removeEventListener('storage', onChange); };
-    },
+    onRecordChange,
     () => (partyId ? partyRecord(partyId) : null),
     () => null,
   );
@@ -245,8 +249,7 @@ export function historySongIds(parties = read(), limit = 100): string[] {
 export function savePendingQueue(songs: readonly HistorySongInput[], { now = Date.now(), playlistId, noSinger, fresh, append }: { now?: number; playlistId?: string; noSinger?: boolean; fresh?: boolean; append?: boolean } = {}) {
   try {
     sessionStorage.setItem(PENDING_KEY, JSON.stringify({
-      at: now, songs: songs.map(songOf).filter(Boolean).slice(0, MAX_SONGS), ...(playlistId ? { playlistId } : {}), ...(noSinger ? { noSinger: true } : {}), ...(fresh ? { fresh: true } : {}),
-      ...(append && !fresh ? { append: true } : {}),
+      at: now, songs: songs.map(songOf).filter(Boolean).slice(0, MAX_SONGS), playlistId, noSinger, fresh, append: append && !fresh,
     }));
   } catch { /* */ }
 }

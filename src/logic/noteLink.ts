@@ -42,7 +42,7 @@
  *
  * Off unless the host's page asks: ?directnotes in its address (noteLinkWanted).
  */
-import { countKind, newNotes, noteState, notePeak, pairSummary, routeOf, watchPairs } from './voiceLink';
+import { countKind, newNotes, noteState, notePeak, pairSummary, peerConfig, routeOf, tryReport, watchPairs } from './voiceLink';
 import { randomId } from './sessionId';
 import type { HitNote } from './MicInputToTick';
 import type { TryNotes, VoiceReport, VoiceSignal } from './voiceLink';
@@ -202,8 +202,7 @@ export function createNoteReceiver({ send, onNote, iceServers, relayOnly = false
   let sweep: ReturnType<typeof setInterval> | null = null;
 
   const reportOf = (link: Link, result: VoiceReport['result']) => ({
-    link: link.id, side: 'host' as const, result, ms: Math.round(performance.now() - link.notes.t0), answered: link.notes.answered,
-    local: link.notes.local, remote: link.notes.remote, states: link.notes.states.join(' '), peak: link.notes.peak, singer: link.name, route: link.route, rttMs: link.rttMs,
+    link: link.id, side: 'host' as const, result, ...tryReport(link.notes), singer: link.name, route: link.route, rttMs: link.rttMs,
   });
 
   const finish = (link: Link, how: VoiceReport['result'] | null, bye: boolean) => {
@@ -211,11 +210,7 @@ export function createNoteReceiver({ send, onNote, iceServers, relayOnly = false
     links.delete(link.name);
     if (link.watch) clearTimeout(link.watch);
     link.stopPairs?.();
-    link.pc.onicecandidate = null;
-    link.pc.onconnectionstatechange = null;
     link.channel.onmessage = null;
-    link.channel.onopen = null;
-    link.channel.onclose = null;
     if (bye) send(link.name, { link: link.id, bye: true });
     if (how !== 'connected') {
       const b = backoff.get(link.name) ?? { fails: 0, notBefore: 0 };
@@ -235,7 +230,7 @@ export function createNoteReceiver({ send, onNote, iceServers, relayOnly = false
     const notes = newNotes();
     let pc: NotePeer, channel: RTCDataChannel;
     try {
-      pc = peer({ iceServers: iceServers(), bundlePolicy: 'max-bundle', ...(relayOnly ? { iceTransportPolicy: 'relay' as const } : {}) });
+      pc = peer(peerConfig(iceServers(), relayOnly));
       channel = pc.createDataChannel('notes', { ordered: false, maxRetransmits: 0 });
     } catch (e) {
       // no WebRTC on this browser at all: nothing to try, ever
@@ -366,9 +361,7 @@ export function createNoteReceiver({ send, onNote, iceServers, relayOnly = false
         link.stopPairs = watchPairs(link.pc, link.notes);
         link.pc.setRemoteDescription(signal.description)
           .then(() => {
-            const queued = link.pending;
-            link.pending = [];
-            for (const c of queued) link.pc.addIceCandidate(c).catch(() => {});
+            for (const c of link.pending.splice(0)) link.pc.addIceCandidate(c).catch(() => {});
           })
           .catch(() => { if (links.get(from) === link) finish(link, 'no_path', true); });
       } else if (signal.candidate) {
@@ -430,16 +423,12 @@ export function createNoteSender({ send, iceServers, relayOnly = false, log = ()
     const conn = pc, link = id, tried = notes;
     if (!conn || !link) return;
     if (bye) send({ link, bye: true });
-    conn.onicecandidate = null;
-    conn.onconnectionstatechange = null;
-    conn.ondatachannel = null;
     pc = null;
     channel = null;
     id = null;
     pending = [];
     const close = () => { try { conn.close(); } catch { /* already */ } };
-    const base = { link, side: 'singer' as const, result: why ?? 'connected' as const, ms: Math.round(performance.now() - tried.t0), answered: true,
-      local: tried.local, remote: tried.remote, states: tried.states.join(' '), peak: tried.peak, notes: { ...emptyCounts(), sent, dropped } };
+    const base = { link, side: 'singer' as const, result: why ?? 'connected' as const, ...tryReport(tried), answered: true, notes: { ...emptyCounts(), sent, dropped } };
     conn.getStats().then(stats => report({ ...base, pairs: pairSummary(stats), ...routeOf(stats) }), () => report({ ...base, pairs: null })).finally(close);
   };
 
@@ -447,7 +436,7 @@ export function createNoteSender({ send, iceServers, relayOnly = false, log = ()
     stop(true, null);
     let conn: NotePeer;
     try {
-      conn = peer({ iceServers: iceServers(), bundlePolicy: 'max-bundle', ...(relayOnly ? { iceTransportPolicy: 'relay' as const } : {}) });
+      conn = peer(peerConfig(iceServers(), relayOnly));
     } catch (e) {
       log(`no RTCPeerConnection (${e instanceof Error ? e.message : e})`);
       send({ link: signal.link, bye: true });
@@ -490,9 +479,7 @@ export function createNoteSender({ send, iceServers, relayOnly = false, log = ()
     watch = setTimeout(() => { if (pc === conn && conn.connectionState !== 'connected') stop(true, 'no_path'); }, CONNECT_TIMEOUT_MS);
     conn.setRemoteDescription(signal.description as RTCSessionDescriptionInit)
       .then(() => {
-        const queued = pending;
-        pending = [];
-        for (const c of queued) conn.addIceCandidate(c).catch(() => {});
+        for (const c of pending.splice(0)) conn.addIceCandidate(c).catch(() => {});
         return conn.createAnswer();
       })
       .then(answer => {

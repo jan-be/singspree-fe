@@ -114,7 +114,7 @@ const MyRouter = () =>
       <Route path="/contact" element={<Page title="Contact | SingSpree"><ContactPage /></Page>} />
       <Route path="/privacy-policy" element={<Page title="Privacy Policy | SingSpree"><PrivacyPolicyPage /></Page>} />
       <Route path="/tos" element={<Page title="Terms of Service | SingSpree"><TermsOfServicePage /></Page>} />
-      {/* /j/: the short form the QR code carries (referrer.js partyJoinUrl) */}
+      {/* /j/: the short form the QR code carries (referrer.ts partyJoinUrl) */}
       <Route path="/j/:partyId" element={<Page title="Join Party | SingSpree"><JoinPage /></Page>} />
       <Route path="/join/:partyId" element={<Page title="Join Party | SingSpree"><JoinPage /></Page>} />
       <Route path="/login" element={<Page title="Sign in | SingSpree"><AuthPage /></Page>} />

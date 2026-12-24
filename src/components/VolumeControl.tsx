@@ -1,13 +1,13 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SpeakerIcon, MicIcon, MicOffIcon, NoteIcon } from './Icons';
-import { markPopoverClosed } from '../logic/popoverGuard';
+import { useCloseOnPressOutside } from '../logic/useCloseOnPressOutside';
 import { useStoreValue } from '../logic/valueStore';
 import type { ValueStore } from '../logic/valueStore';
 import type { VoiceSingerView } from '../logic/voiceMixer';
 import { findOutput, listOutputs, type OutputDevice, type VocalsOutputState } from '../logic/vocalsOutput';
 import Dropdown, { DropdownChevron } from './Dropdown';
-import { TOUR_CAP } from './PartyTour';
+import { TOUR_CAP, useTourOpen } from './PartyTour';
 
 /** The host page's voices on the speakers (usePartyVoices.ts): the singers' level, the echo, each singer */
 export interface SingerVoicesControl {
@@ -36,10 +36,10 @@ export interface VolumeControlProps {
   volume: number;
   restoreVolume: number;
   vocalsLevel: number;
-  instrumentalLevel?: number;
+  instrumentalLevel: number;
   onVolumeChange: (volume: number) => void;
   onVocalsLevelChange: (level: number) => void;
-  onInstrumentalLevelChange?: (level: number) => void;
+  onInstrumentalLevelChange: (level: number) => void;
   hasStems: boolean;
   volumeTooltip: boolean;
   stemsHint?: boolean;
@@ -51,6 +51,13 @@ export interface VolumeControlProps {
   /** the party page's tour (PartyTour.tsx) holds it open for its step */
   tourOpen?: boolean;
 }
+
+/** The last level above 0, which a mute toggle brings back; `start` where there was none yet */
+const useLastLevel = (level: number, start: number) => {
+  const last = useRef(level > 0 ? level : start);
+  useEffect(() => { if (level > 0) last.current = level; }, [level]);
+  return last;
+};
 
 /**
  * Volume popover for PartyBar.
@@ -79,22 +86,17 @@ export interface VolumeControlProps {
  *   Songs with stems only, and only where the browser can (Chrome, Edge).
  */
 const VolumeControl = ({
-  volume, restoreVolume, vocalsLevel, instrumentalLevel = 100, onVolumeChange, onVocalsLevelChange, onInstrumentalLevelChange,
+  volume, restoreVolume, vocalsLevel, instrumentalLevel, onVolumeChange, onVocalsLevelChange, onInstrumentalLevelChange,
   hasStems, volumeTooltip, stemsHint = false, onDismissStemsHint, singerVoices, vocalsOutput, tourOpen = false,
 }: VolumeControlProps) => {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [advancedOpen, setAdvancedOpen] = useState(() => Boolean(vocalsOutput?.device)); // (in use: in sight)
   const ref = useRef<HTMLDivElement>(null);
-  const lastVolumeRef = useRef(volume > 0 ? volume : restoreVolume > 0 ? restoreVolume : 100);
-  const lastVocalsRef = useRef(vocalsLevel > 0 ? vocalsLevel : 100);
-  const lastInstrumentalRef = useRef(instrumentalLevel > 0 ? instrumentalLevel : 100);
-  const lastSingersRef = useRef(singerVoices && singerVoices.level > 0 ? singerVoices.level : 80);
-  useEffect(() => { if (singerVoices && singerVoices.level > 0) lastSingersRef.current = singerVoices.level; }, [singerVoices]);
-
-  useEffect(() => { if (volume > 0) lastVolumeRef.current = volume; }, [volume]);
-  useEffect(() => { if (vocalsLevel > 0) lastVocalsRef.current = vocalsLevel; }, [vocalsLevel]);
-  useEffect(() => { if (instrumentalLevel > 0) lastInstrumentalRef.current = instrumentalLevel; }, [instrumentalLevel]);
+  const lastVolumeRef = useLastLevel(volume, restoreVolume > 0 ? restoreVolume : 100);
+  const lastVocalsRef = useLastLevel(vocalsLevel, 100);
+  const lastInstrumentalRef = useLastLevel(instrumentalLevel, 100);
+  const lastSingersRef = useLastLevel(singerVoices?.level ?? 0, 80);
 
   // Auto-open when the nudge fires so the user sees where the controls are,
   // and close again with it unless they were used meanwhile: on a TV there is
@@ -111,25 +113,12 @@ const VolumeControl = ({
   }, [volumeTooltip]);
   const used = () => { nudgedRef.current = false; };
 
-  // The tour opens it for its step and closes it after
-  const touredRef = useRef(false);
-  useEffect(() => {
-    if (tourOpen) { touredRef.current = true; setOpen(true); }
-    else if (touredRef.current) { touredRef.current = false; setOpen(false); }
-  }, [tourOpen]);
-
-  useEffect(() => {
-    if (!open) return;
-    const handler = (e: PointerEvent) => {
-      if (ref.current && !(e.target instanceof Node && ref.current.contains(e.target))) { setOpen(false); markPopoverClosed(); }
-    };
-    document.addEventListener('pointerdown', handler);
-    return () => document.removeEventListener('pointerdown', handler);
-  }, [open]);
+  useTourOpen(tourOpen, setOpen);
+  useCloseOnPressOutside(open, setOpen, ref);
 
   const toggleMute = () => onVolumeChange(volume > 0 ? 0 : lastVolumeRef.current);
   const toggleVocals = () => onVocalsLevelChange(vocalsLevel > 0 ? 0 : lastVocalsRef.current);
-  const toggleInstrumental = () => onInstrumentalLevelChange?.(instrumentalLevel > 0 ? 0 : lastInstrumentalRef.current);
+  const toggleInstrumental = () => onInstrumentalLevelChange(instrumentalLevel > 0 ? 0 : lastInstrumentalRef.current);
 
   return (
     <div className="relative" ref={ref} onPointerDown={used} onKeyDown={used} data-tour="volume">
@@ -170,7 +159,7 @@ const VolumeControl = ({
       {open && (
         <div
           className="pop absolute top-full left-1/2 -translate-x-1/2 mt-2.5 w-64 p-4 z-50 space-y-4 max-h-[calc(100vh-4.5rem)] overflow-y-auto"
-          style={tourOpen ? { ...TOUR_CAP(5.5), overflowY: 'auto' } : undefined}
+          style={tourOpen ? TOUR_CAP(5.5) : undefined}
           data-tour-pop=""
         >
           {volumeTooltip && hasStems && (
@@ -194,7 +183,7 @@ const VolumeControl = ({
                 icon={<NoteIcon size={16} />}
                 label={t('volume.instrumental')}
                 value={instrumentalLevel}
-                onChange={onInstrumentalLevelChange!}
+                onChange={onInstrumentalLevelChange}
                 onToggle={toggleInstrumental}
                 accent="var(--color-neon-purple)"
               />

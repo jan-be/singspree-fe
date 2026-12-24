@@ -1,6 +1,6 @@
 import { assert, describe, it, expect } from 'vitest';
 import { TOLERANCE } from './difficulty';
-import { calcScore } from './MicInputToTick';
+import { scoreNotes } from './MicInputToTick';
 import type { HitNote, HitNotesByPlayer, RemoteNote } from './MicInputToTick';
 import { readTextFile } from './LyricsParser';
 import type { TickData, TimedLyrics } from './LyricsParser';
@@ -13,58 +13,50 @@ const HZ_TONE_12 = 440 * Math.pow(2, (12 - 33) / 12);
 const sing = (from: number, to: number) => {
   const notes: HitNote[] = [];
   for (let t = from; t <= to + 1e-9; t += 0.05) notes.push({ videoTime: t, freq: HZ_TONE_12 });
-  return { notes, score: 0 };
+  return notes;
 };
 
-describe('calcScore', () => {
+describe('scoreNotes', () => {
   it('counts a note within the level\'s tolerance, and no further', async () => {
     const lyricData = await readTextFile(CHART);
     const offKey = sing(5, 8);
-    for (const n of offKey.notes) n.freq = HZ_TONE_12 * Math.pow(2, 1.8 / 12);
-    calcScore(lyricData, offKey, TOLERANCE.easy);
-    expect(offKey.score).toBeGreaterThan(0);
-    calcScore(lyricData, offKey, TOLERANCE.medium);
-    expect(offKey.score).toBe(0);
-    calcScore(lyricData, offKey);
-    expect(offKey.score).toBeGreaterThan(0); // easy is the default
+    for (const n of offKey) n.freq = HZ_TONE_12 * Math.pow(2, 1.8 / 12);
+    expect(scoreNotes(lyricData, offKey, TOLERANCE.easy)).toBeGreaterThan(0);
+    expect(scoreNotes(lyricData, offKey, TOLERANCE.medium)).toBe(0);
+    expect(scoreNotes(lyricData, offKey)).toBeGreaterThan(0); // easy is the default
   });
 
   it('gives nothing for holding the first note through the intro', async () => {
     const lyricData = await readTextFile(CHART);
-    const player = sing(0, 4.95);
-    calcScore(lyricData, player);
-    expect(player.score).toBe(0);
+    expect(scoreNotes(lyricData, sing(0, 4.95))).toBe(0);
   });
 
   it('scores the note once it actually starts', async () => {
     const lyricData = await readTextFile(CHART);
-    const player = sing(5, 8);
-    calcScore(lyricData, player);
-    expect(player.score).toBeGreaterThan(19);
-    expect(player.score).toBeLessThanOrEqual(20);
+    const score = scoreNotes(lyricData, sing(5, 8));
+    expect(score).toBeGreaterThan(19);
+    expect(score).toBeLessThanOrEqual(20);
   });
 
   it('scores nothing on a freestyle note, even at its written tone', async () => {
     const FREE = ['#BPM:100', '#GAP:0', 'F 0 20 12 hey', 'E'].join('\n');
     const lyricData = await readTextFile(FREE);
-    const player = sing(0, 3);
-    calcScore(lyricData, player);
-    expect(player.score).toBe(0);
+    expect(scoreNotes(lyricData, sing(0, 3))).toBe(0);
   });
 
   it('scores a rap note for any voiced pitch', async () => {
     const RAP = ['#BPM:100', '#GAP:0', 'R 0 20 10 yo', 'E'].join('\n');
     const lyricData = await readTextFile(RAP);
-    const player: { notes: HitNote[], score: number } = { notes: [], score: 0 };
+    const notes: HitNote[] = [];
     // 200 Hz is nowhere near the nominal tone 10 (~116 Hz), in any octave
-    for (let t = 0; t <= 3 + 1e-9; t += 0.05) player.notes.push({ videoTime: t, freq: 200 });
-    calcScore(lyricData, player);
-    expect(player.score).toBeGreaterThan(19);
-    expect(player.score).toBeLessThanOrEqual(20);
+    for (let t = 0; t <= 3 + 1e-9; t += 0.05) notes.push({ videoTime: t, freq: 200 });
+    const score = scoreNotes(lyricData, notes);
+    expect(score).toBeGreaterThan(19);
+    expect(score).toBeLessThanOrEqual(20);
   });
 });
 
-// The score as it was worked out before it became lazy: calcScore over the
+// The score as it was worked out before it became lazy: scored over the
 // whole window on every local note, written down here so the lazy one can be
 // held against it.
 type RefPlayer = { notes: HitNote[], score: number };

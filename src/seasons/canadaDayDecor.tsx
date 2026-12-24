@@ -1,9 +1,11 @@
+import { Glint, fireworks } from "./fireworks";
+
 // ── Decorations ────────────────────────────────────────────────────────
 // Hung on the entry page's hero wall, behind the sign: red and white
 // pennants with maple leaves along the top, fireworks, maple leaves drifting
 // by, pines on a lake shore with the sun going down, and a red canoe on the
 // water. Static SVG like the wall itself (no blur, no filters); only the
-// little glints twinkle, in canadaDay.css.
+// little glints twinkle, in seasons.css.
 
 const RED = "#e8202e";
 const WHITE = "#fbf4f2";
@@ -55,58 +57,10 @@ const Bunting = ({ id, scale, className }: { id: string; scale: number; classNam
   </svg>
 );
 
-/** A firework, 200 across around its middle: rays from the centre, dotted trails, a spark at each end */
-const burst = (rays: number, tilt: number) => {
-  let inner = "", trail = "";
-  const tips: [number, number][] = [];
-  for (let i = 0; i < rays; i++) {
-    const a = ((i / rays) * 360 + tilt) * (Math.PI / 180);
-    const long = i % 2 === 0;
-    const pt = (r: number) => `${(r * Math.cos(a)).toFixed(1)} ${(r * Math.sin(a)).toFixed(1)}`;
-    inner += `M${pt(long ? 12 : 16)}L${pt(long ? 46 : 36)}`;
-    trail += `M${pt(long ? 54 : 44)}L${pt(long ? 84 : 64)}`;
-    tips.push([(long ? 92 : 71) * Math.cos(a), (long ? 92 : 71) * Math.sin(a)]);
-  }
-  return { inner, trail, tips };
-};
-const BURST_BIG = burst(20, 4);
-const BURST_SMALL = burst(12, 15);
-
-const TONES = {
+const Burst = fireworks("season-canada-day", 4, 0.28, {
   red: { ray: "#ff3b48", tip: "#ffc6ca" },
   white: { ray: "#ffe6e8", tip: "#ffffff" },
-};
-
-const Burst = ({ tone, small, className }: { tone: keyof typeof TONES; small?: boolean; className: string }) => {
-  const { ray, tip } = TONES[tone];
-  const shape = small ? BURST_SMALL : BURST_BIG;
-  return (
-    <svg viewBox="-100 -100 200 200" className={`absolute ${className}`} aria-hidden="true" focusable="false">
-      <defs>
-        <radialGradient id={`season-canada-day-glow-${tone}`}>
-          <stop offset="0" stopColor={ray} stopOpacity="0.28" />
-          <stop offset="1" stopColor={ray} stopOpacity="0" />
-        </radialGradient>
-      </defs>
-      <circle r="74" fill={`url(#season-canada-day-glow-${tone})`} />
-      <g stroke={ray} strokeLinecap="round" fill="none">
-        <path d={shape.inner} strokeWidth="2.4" />
-        <path d={shape.trail} strokeWidth="3.6" strokeDasharray="0.1 7.4" strokeOpacity="0.85" />
-      </g>
-      <g fill={tip}>
-        {shape.tips.map(([x, y], i) => <circle key={i} cx={x.toFixed(1)} cy={y.toFixed(1)} r={i % 2 ? 2.2 : 3.2} />)}
-        <circle r="4.5" />
-      </g>
-    </svg>
-  );
-};
-
-/** A four-pointed glint; canadaDay.css makes it twinkle, each at its own `delay` */
-const Glint = ({ className, delay = 0, color = WHITE }: { className: string; delay?: number; color?: string }) => (
-  <svg viewBox="-12 -12 24 24" className={`absolute season-canada-day-twinkle ${className}`} style={{ animationDelay: `${delay}s` }} aria-hidden="true" focusable="false">
-    <path d="M0 -12Q1.3 -1.3 12 0Q1.3 1.3 0 12Q-1.3 1.3 -12 0Q-1.3 -1.3 0 -12Z" fill={color} />
-  </svg>
-);
+});
 
 /** A pine `h` high standing at (x, base): five tiers narrowing to the top */
 const pine = (x: number, base: number, h: number) => Array.from({ length: 5 }, (_, k) => {
@@ -183,9 +137,9 @@ const CanadaDayDecor = () => (
     <MapleLeaf className="hidden sm:block left-[calc(50%+320px)] top-[210px] w-[26px] lg:w-[32px]" angle={30} light />
     <MapleLeaf className="hidden lg:block left-[calc(50%+500px)] top-[290px] w-[44px]" angle={-10} />
     <MapleLeaf className="hidden xl:block left-[calc(50%+300px)] top-[60px] w-[22px]" angle={50} light />
-    <Glint className="left-[22%] top-[92px] w-[11px] sm:left-[calc(50%-260px)] sm:top-[60px] sm:w-[14px]" delay={0} />
+    <Glint className="left-[22%] top-[92px] w-[11px] sm:left-[calc(50%-260px)] sm:top-[60px] sm:w-[14px]" delay={0} color={WHITE} />
     <Glint className="right-[24%] top-[78px] w-[10px] sm:right-auto sm:left-[calc(50%+270px)] sm:top-[120px] sm:w-[14px]" delay={1.4} color="#ffc6ca" />
-    <Glint className="hidden md:block left-[calc(50%-460px)] top-[180px] w-[16px]" delay={2.2} />
+    <Glint className="hidden md:block left-[calc(50%-460px)] top-[180px] w-[16px]" delay={2.2} color={WHITE} />
     <Glint className="hidden lg:block left-[calc(50%+560px)] top-[150px] w-[14px]" delay={0.8} color="#ffc6ca" />
     <Shore className="left-1 bottom-0 w-[64px] sm:w-[96px] md:left-[calc(50%-350px)] lg:left-[calc(50%-470px)] lg:w-[160px]" />
     <Canoe className="right-2 bottom-2 w-[58px] sm:w-[76px] md:right-auto md:left-[calc(50%+250px)] md:bottom-3 lg:left-[calc(50%+300px)] lg:w-[112px]" />

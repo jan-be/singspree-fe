@@ -16,6 +16,7 @@ import { getGuestId } from './sessionId';
  * Only a hand on the control is a change: a value that arrives from the
  * host's page, or one a new song resets, is none.
  */
+/** A setting's value: one of a choice's names, a switch's on or off, a slider's number */
 export type SettingValue = string | number | boolean;
 
 /** Who is at the page, for a change's record */

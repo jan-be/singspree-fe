@@ -1,18 +1,15 @@
 import React from "react";
+import { Section, link, list } from "./parts";
 
 /**
  * The page body on its own, without the navigation and footer, so the build
- * can prerender it for crawlers (see scripts/prerender-static.mjs). The page
- * component below wraps this in the app chrome for people.
+ * can prerender it for crawlers (see src/prerender).
  *
  * Plain categories on purpose: what we keep, why, who else gets it and for how
  * long. Every technical detail written here is one more thing that can stop
  * being true, so cookie names, event types and how features work stay out.
  */
 const strong = "text-white font-semibold";
-const link = "text-[#ff8ae6] hover:text-white underline underline-offset-4 decoration-white/25 hover:decoration-white/60 transition-colors";
-const heading = "text-lg sm:text-xl font-semibold tracking-[-0.015em] text-white";
-const list = "list-disc pl-5 space-y-2 marker:text-white/30";
 
 const PrivacyPolicyContent = () => (
   <>
@@ -29,8 +26,7 @@ const PrivacyPolicyContent = () => (
         </p>
       </section>
 
-      <section className="space-y-3">
-        <h2 className={heading}>The short version</h2>
+      <Section title="The short version">
         <ul className={list}>
           <li>You can sing without an account.</li>
           <li>We keep what you sing: a score and pitch data for every song, and a recording unless you turn &ldquo;Save recordings&rdquo; off.</li>
@@ -38,10 +34,9 @@ const PrivacyPolicyContent = () => (
           <li>There are no ads and no third-party analytics, and we don&apos;t sell your data.</li>
           <li>You can see, change or delete what&apos;s in your account, and ask us about anything else.</li>
         </ul>
-      </section>
+      </Section>
 
-      <section className="space-y-3">
-        <h2 className={heading}>What we keep</h2>
+      <Section title="What we keep">
         <p><strong className={strong}>Your account, if you make one.</strong> Your e-mail address, display name, sign-in details (a passkey&apos;s public key, a hashed password or your link to Google), profile picture and sessions. We use your address to sign you in, to tell you about changes to your account, and for the e-mails you choose in your notification settings: the answer when a problem you reported with a song is fixed (on until you turn it off), and achievements or news from us (only if you turn them on). Each of those e-mails has a button that turns it off without signing in. We also keep the language you last used the site in, so that these e-mails reach you in it. Other signed-in users who know your exact address can find your display name.</p>
         <p><strong className={strong}>Your songs.</strong> Each song you sing is saved with its score, date, party code and the name you sang under, along with your achievements and friends. Your name, picture and joining date are public on your profile. Your scores and statistics are too, unless you choose friends-only or private in your profile&apos;s privacy settings. Everyone in a party sees the scores in that party.</p>
         <p>As a guest, this is kept under a random id in your browser. It moves to your account if you sign in on that browser.</p>
@@ -57,19 +52,17 @@ const PrivacyPolicyContent = () => (
         <p><strong className={strong}>How the site is used.</strong> Which songs are played, which settings of the party screen are in use or changed (the notes view or the speed, for example), what&apos;s searched for, how songs were chosen, which links to other sites are clicked, where visitors came from and roughly which country they&apos;re in. Some of this is linked to your account or browser id. We keep your IP address and browser details with these records, and our web server logs requests.</p>
         <p><strong className={strong}>What you send us.</strong> Feedback and reports, with the name you used, your IP address and browser details. If you sign up to test an app or hear about one, your e-mail address.</p>
         <p><strong className={strong}>In your browser.</strong> Your language, settings and recent parties are stored on your device. So is the list of people you blocked while not signed in.</p>
-      </section>
+      </Section>
 
-      <section className="space-y-3">
-        <h2 className={heading}>Why we use it</h2>
+      <Section title="Why we use it">
         <ul className={list}>
           <li><strong className={strong}>To give you what you ask for</strong> (Art. 6(1)(b) GDPR): accounts, parties, scores, recordings, votes, comments, blocking and sharing.</li>
           <li><strong className={strong}>Our legitimate interests</strong> (Art. 6(1)(f) GDPR): keeping the site running and safe, stopping abuse, handling reports and telling you what became of yours, seeing how it&apos;s used, and improving scoring.</li>
           <li><strong className={strong}>Your consent</strong> (Art. 6(1)(a) GDPR): optional things you turn on yourself, such as the camera, Google sign-in, app sign-up lists and e-mails about achievements or news. You can withdraw it at any time.</li>
         </ul>
-      </section>
+      </Section>
 
-      <section className="space-y-3">
-        <h2 className={heading}>Who else gets data</h2>
+      <Section title="Who else gets data">
         <ul className={list}>
           <li><strong className={strong}>Other people in your party</strong> see your display name, picture and score.</li>
           <li><strong className={strong}>Everyone who opens a song</strong> sees the comments on it and can play its voice comments, with their writers&apos; display names and pictures.</li>
@@ -83,21 +76,18 @@ const PrivacyPolicyContent = () => (
           <li><strong className={strong}>Resend</strong> delivers our e-mails.</li>
           <li><strong className={strong}>Modal</strong> runs our AI when a chart is made. <strong className={strong}>SponsorBlock</strong> helps with skipping non-music parts. Both get song details, nothing about you.</li>
         </ul>
-      </section>
+      </Section>
 
-      <section className="space-y-3">
-        <h2 className={heading}>Where your data is stored</h2>
+      <Section title="Where your data is stored">
         <p>Our servers are in Germany, the USA and Singapore, so the site is quick wherever you are and keeps running if one server fails. Your data is kept on all three, except the recordings of your singing and share videos, which stay in Germany. Comments and voice comments are kept on all three.</p>
         <p>Some of the companies above are outside the EU too, mainly in the USA. In the USA your data is protected by the EU&ndash;US Data Privacy Framework or the EU&apos;s standard contractual clauses, and in Singapore by those clauses. You can ask us for a copy.</p>
-      </section>
+      </Section>
 
-      <section className="space-y-3">
-        <h2 className={heading}>Cookies</h2>
+      <Section title="Cookies">
         <p>We set only the cookies the site needs: one tells us which party your browser belongs to, one keeps you signed in, and a short-lived one completes Google sign-in. Your settings are kept in your browser&apos;s local storage, and the embedded YouTube player keeps some data there too. Sometimes, for example when YouTube&apos;s player can&apos;t load through us, YouTube can also set its own cookies.</p>
-      </section>
+      </Section>
 
-      <section className="space-y-3">
-        <h2 className={heading}>How long we keep it</h2>
+      <Section title="How long we keep it">
         <ul className={list}>
           <li><strong className={strong}>Your account, scores, pitch data and recordings:</strong> until you delete them or your account. When you delete your account it&apos;s hidden from everyone at once, and you can sign in within 14 days to keep it. After that, everything we hold about you is deleted, including what you did as a guest in a browser you signed in on.</li>
           <li><strong className={strong}>Votes, comments, replies and voice comments:</strong> until you take them back or delete them, or delete your account, or we remove a comment. A deleted comment&apos;s recording, its replies and the votes on it are deleted with it.</li>
@@ -110,20 +100,18 @@ const PrivacyPolicyContent = () => (
           <li><strong className={strong}>Server logs and backups:</strong> these age out by themselves.</li>
           <li><strong className={strong}>App sign-up addresses:</strong> until the test is over or the announcement has gone out.</li>
         </ul>
-      </section>
+      </Section>
 
-      <section className="space-y-3">
-        <h2 className={heading}>Your rights</h2>
+      <Section title="Your rights">
         <p>
           If you&apos;re in the European Economic Area, you can ask us for a copy of your data, and to correct it, delete it, restrict or object to how we use it, or hand it over in a common machine-readable format. You can withdraw any consent, and you can complain to your data protection authority. To do any of this, write to us through the{" "}
           <a href="/contact" className={link}>Contact page</a>.
         </p>
-      </section>
+      </Section>
 
-      <section className="space-y-3">
-        <h2 className={heading}>Changes</h2>
+      <Section title="Changes">
         <p>When what we do changes, we update this page and its date.</p>
-      </section>
+      </Section>
     </div>
   </>
 );

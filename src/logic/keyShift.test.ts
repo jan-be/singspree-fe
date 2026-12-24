@@ -25,7 +25,7 @@ class FakeShifter extends FakeNode {
   configure = vi.fn(async () => {});
 }
 
-function setup({ fail = false, paths = 'split' as 'split' | 'mix' } = {}) {
+function setup({ fail = false, slowMs = 0, paths = 'split' as 'split' | 'mix' } = {}) {
   const made: FakeGain[] = [];
   const shifters: FakeShifter[] = [];
   const ctx = {
@@ -37,6 +37,7 @@ function setup({ fail = false, paths = 'split' as 'split' | 'mix' } = {}) {
   const changes: string[] = [];
   const makeNode = vi.fn(async () => {
     if (fail) throw new Error('no AudioWorklet here');
+    if (slowMs) await new Promise(r => setTimeout(r, slowMs));
     const s = new FakeShifter(`shifter${shifters.length}`);
     shifters.push(s);
     return s as unknown as StretchNode;
@@ -133,5 +134,22 @@ describe('createKeyShift', () => {
     shift.set(3); // (not tried again)
     await settle();
     expect(makeNode.mock.calls.length).toBe(calls);
+  });
+
+  it('a shifter that comes after the page gave up on it is used after all', async () => {
+    vi.useFakeTimers();
+    try {
+      const { shift, changes } = setup({ slowMs: 12_000 });
+      shift.set(2);
+      await vi.advanceTimersByTimeAsync(11_000);
+      expect(shift.state).toBe('failed');
+      shift.set(0); // (the host page takes the key back)
+      await vi.advanceTimersByTimeAsync(2_000);
+      expect([shift.state, changes.at(-1)]).toEqual(['off', 'off:0']);
+      shift.set(3);
+      expect([shift.key, shift.state]).toEqual([3, 'on']);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

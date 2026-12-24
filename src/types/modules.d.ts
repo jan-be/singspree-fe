@@ -25,9 +25,3 @@ declare module 'signalsmith-stretch' {
   /** A stretch node on `context`, once its processor is ready (it loads the worklet module itself where nobody did) */
   export default function SignalsmithStretch(context: BaseAudioContext, options?: AudioWorkletNodeOptions): Promise<StretchNode>;
 }
-
-/** seedrandom (RandomUtility.ts); @types/seedrandom would replace this */
-declare module 'seedrandom' {
-  /** A generator seeded with `seed`: each call the next number in [0, 1) */
-  export default function seedrandom(seed?: string): () => number;
-}

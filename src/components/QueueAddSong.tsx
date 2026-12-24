@@ -77,7 +77,7 @@ const QueueAddSong = ({ onAdd, onAddJob, pendingCount = 0, queuedIds, suggestFro
       placeholder={t('queue.searchOrPaste')}
       signInNewTab
       chart={{
-        onJob: onAddJob ? (jobId, videoTitle) => onAddJob(jobId, videoTitle) : undefined,
+        onJob: onAddJob,
         handedText: t('queue.chartAdded'),
         blocked: atLimit ? t('queue.pendingLimit', { count: maxPending }) : null,
         allowed: Boolean(onAddJob) && maxPending > 0,

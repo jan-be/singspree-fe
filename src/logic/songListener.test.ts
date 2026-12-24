@@ -1,5 +1,5 @@
-import { describe, test, expect } from 'vitest';
-import { createPcmBuffer, toPcm16, RATE } from './songListener';
+import { describe, test, expect, vi } from 'vitest';
+import { createPcmBuffer, listen, toPcm16, RATE } from './songListener';
 import { HOP_SAMPLES } from './pitchModel';
 
 describe('songListener', () => {
@@ -25,5 +25,28 @@ describe('songListener', () => {
     for (let k = 0; k < 40; k++) buf.push(new Float32Array(2 * HOP_SAMPLES));
     expect(buf.length).toBe(RATE);
     expect(buf.full()).toBe(true);
+  });
+
+  test('a microphone that opens after the listen has ended is closed at once', async () => {
+    const stop = vi.fn();
+    let open: (stream: unknown) => void = () => {};
+    vi.stubGlobal('document', { addEventListener: () => {}, removeEventListener: () => {} });
+    vi.stubGlobal('navigator', { mediaDevices: { getUserMedia: () => new Promise(resolve => { open = resolve; }) } });
+    const { done } = listen({ fetchImpl: vi.fn<typeof fetch>().mockRejectedValue(new TypeError('offline')) });
+    expect((await done).status).toBe('error');
+    open({ getTracks: () => [{ stop }] });
+    await new Promise(resolve => setTimeout(resolve));
+    expect(stop).toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+
+  test('stopped while the microphone opens: the listen the server started is cancelled', async () => {
+    vi.stubGlobal('document', { addEventListener: () => {}, removeEventListener: () => {} });
+    vi.stubGlobal('navigator', { mediaDevices: { getUserMedia: async () => ({ getTracks: () => [] }) } });
+    const fetchImpl = vi.fn<typeof fetch>().mockImplementation(async () => Response.json({ id: 'abc' }));
+    listen({ fetchImpl }).stop();
+    await new Promise(resolve => setTimeout(resolve, 20));
+    expect(fetchImpl).toHaveBeenLastCalledWith(expect.stringMatching(/\/recognize\/abc$/), expect.objectContaining({ method: 'DELETE' }));
+    vi.unstubAllGlobals();
   });
 });

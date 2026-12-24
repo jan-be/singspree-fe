@@ -17,6 +17,7 @@ export const StageMessageForm = ({ shown, onShow, suggestion }: StageMessageForm
   const { t } = useTranslation();
   const [text, setText] = useState(shown ?? '');
   const trimmed = text.trim();
+  const offer = suggestion?.slice(0, MAX_LENGTH);
   return (
     <section className="pop p-3.5" aria-label={t('desk.message')} data-stage-message-form="">
       <h2 className="pop-label mb-2.5">{t('desk.message')}</h2>
@@ -30,9 +31,9 @@ export const StageMessageForm = ({ shown, onShow, suggestion }: StageMessageForm
           aria-label={t('desk.message')}
           className="field w-full h-10 px-3 text-sm"
         />
-        {suggestion && suggestion !== text && (
-          <button type="button" onClick={() => setText(suggestion.slice(0, MAX_LENGTH))} className="mt-2 block max-w-full truncate text-left text-xs text-white/60 hover:text-white cursor-pointer" data-message-suggestion="">
-            + {suggestion}
+        {offer && offer !== text && (
+          <button type="button" onClick={() => setText(offer)} className="mt-2 block max-w-full truncate text-left text-xs text-white/60 hover:text-white cursor-pointer" data-message-suggestion="">
+            + {offer}
           </button>
         )}
         <div className="mt-2.5 flex justify-end gap-2">

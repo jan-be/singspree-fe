@@ -7,13 +7,13 @@
  * name and version, nothing else it could tell.
  */
 
-/** { name, version } from `nav`, or null where the browser does not say (Safari, Firefox) */
 /** The system's name and version as the browser reports them */
 export interface PlatformHints {
   name: string;
   version: string;
 }
 
+/** From `nav`, or null where the browser does not say (Safari, Firefox) */
 export async function readPlatformHints(nav: Pick<Navigator, 'userAgentData'> | undefined = globalThis.navigator): Promise<PlatformHints | null> {
   const data = nav?.userAgentData;
   if (typeof data?.getHighEntropyValues !== 'function') return null;

@@ -1,6 +1,5 @@
 import React, { useRef, useSyncExternalStore } from 'react';
 import Lyrics, { LyricsBand } from './Lyrics';
-import MusicBars from './MusicBars';
 import type { LiveFrame, LiveStore } from '../logic/liveStore';
 import type { LyricLine, TickData } from '../logic/LyricsParser';
 import type { LyricsTranslation } from '../logic/lyricsTranslation';
@@ -12,8 +11,9 @@ import type { LyricsTranslation } from '../logic/lyricsTranslation';
  * Lyrics re-render when a line or the sung syllable changes, a few times a
  * second; the sweep through the syllable follows the store inside Lyrics.
  * MusicBars subscribes to the store on its own and paints a canvas, so it is
- * not re-rendered here.
+ * handed on as it is.
  */
+export { default as LiveMusicBars } from './MusicBars';
 
 const P1 = (f: LiveFrame) => f.tickData;
 const P2 = (f: LiveFrame) => f.p2TickData;
@@ -75,20 +75,3 @@ export const LiveStageLyrics = ({ store, p1Label, p2Label, resizeLabel, fixedRow
     </LyricsBand>
   );
 };
-
-/** What MusicBars takes, handed on as it is */
-export type LiveMusicBarsProps = React.ComponentProps<typeof MusicBars>;
-
-export const LiveMusicBars = ({ store, isHost, playerColors, playerParts, playerDifficulties, gapDragEnabled, setGap, songKey, onClick }: LiveMusicBarsProps) => (
-  <MusicBars
-    store={store}
-    isHost={isHost}
-    playerColors={playerColors}
-    playerParts={playerParts}
-    playerDifficulties={playerDifficulties}
-    gapDragEnabled={gapDragEnabled}
-    setGap={setGap}
-    songKey={songKey}
-    onClick={onClick}
-  />
-);

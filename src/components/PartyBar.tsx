@@ -14,14 +14,14 @@ import QueueChartBadge from "./QueueChartBadge";
 import QueueUpNext from "./QueueUpNext";
 import type { LiveStore } from "../logic/liveStore";
 import type { QueueEntry } from "./QueuePanel";
-import { markPopoverClosed } from "../logic/popoverGuard";
+import { useCloseOnPressOutside } from "../logic/useCloseOnPressOutside";
 import { tvAppWithoutMic } from "../logic/tvApp";
 import AppIcon from "./AppIcon";
 import Wordmark from "./Wordmark";
 import { Link } from "react-router-dom";
 import QrCode from "./QrCode";
 import PartyQrCard, { type PartyQrCardProps } from "./PartyQrCard";
-import type { TourStepId } from "./PartyTour";
+import { useTourOpen, type TourStepId } from "./PartyTour";
 import { partyJoinUrl } from "../logic/referrer";
 import { useSongNames } from "../logic/useSongNames";
 import type { SongNamesSource } from "../logic/lyricsScripts";
@@ -139,11 +139,7 @@ const PartyBar = ({ partyId, songId, gapData, onGoToMenu, onEndParty, onLeavePar
   useEffect(() => { if (!menuOpen) { setMenuViews(null); setMenuHotkeys(false); } }, [menuOpen]);
   // The tour opens the party's door for its step, and closes it again after
   const tourParty = tourStep === 'party';
-  const tourPartyRef = useRef(false);
-  useEffect(() => {
-    if (tourParty) { tourPartyRef.current = true; setQrOpen(true); }
-    else if (tourPartyRef.current) { tourPartyRef.current = false; setQrOpen(false); }
-  }, [tourParty]);
+  useTourOpen(tourParty, setQrOpen);
   // The QR card (sm up) and the phones' share button: either opens the party's door
   const qrRef = useRef<HTMLDivElement>(null);
   const qrPhoneRef = useRef<HTMLDivElement>(null);
@@ -151,22 +147,8 @@ const PartyBar = ({ partyId, songId, gapData, onGoToMenu, onEndParty, onLeavePar
   // The Fire TV app on a TV grants no microphone (the phones in the party are the mics): no panel to join singing
   const [canSing] = useState(() => !tvAppWithoutMic());
 
-  useEffect(() => {
-    if (!qrOpen) return;
-    const handleClick = (e: PointerEvent) => {
-      const inside = e.target instanceof Node && [qrRef, qrPhoneRef].some(r => r.current?.contains(e.target as Node));
-      if (!inside) { setQrOpen(false); markPopoverClosed(); }
-    };
-    document.addEventListener("pointerdown", handleClick);
-    return () => document.removeEventListener("pointerdown", handleClick);
-  }, [qrOpen]);
-
-  useEffect(() => {
-    if (!menuOpen) return;
-    const handleClick = (e: PointerEvent) => { if (menuRef.current && !(e.target instanceof Node && menuRef.current.contains(e.target))) { setMenuOpen(false); markPopoverClosed(); } };
-    document.addEventListener("pointerdown", handleClick);
-    return () => document.removeEventListener("pointerdown", handleClick);
-  }, [menuOpen]);
+  useCloseOnPressOutside(qrOpen, setQrOpen, qrRef, qrPhoneRef);
+  useCloseOnPressOutside(menuOpen, setMenuOpen, menuRef);
 
   // showCode: on phones, where the bar shows no QR code of its own
   const qrCard = (showCode: boolean) => urls && (
@@ -444,59 +426,55 @@ const PartyBar = ({ partyId, songId, gapData, onGoToMenu, onEndParty, onLeavePar
           {/* Queue + similar songs drawer; while the queue has a window of
               its own, the button brings that window to the front */}
           {onToggleQueue && (
-            <>
-              <button
-                type="button"
-                data-queue-toggle
-                onClick={onToggleQueue}
-                title={queuePoppedOut ? t('queue.poppedOut') : t('queue.title')}
-                aria-expanded={queuePoppedOut ? undefined : !!queueOpen}
-                className={`ui-queue btn btn-sm relative min-w-0 h-9 px-3 gap-1.5 ${queueOpen ? 'fill-hot' : 'bg-white/12 text-white hover:bg-white/20'}`}
-              >
-                {/* (the icon, the count and the ring keep their size: only an "Up next" gives way) */}
-                {queuePoppedOut ? <PopOutIcon size={15} className="flex-shrink-0" /> : (
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="flex-shrink-0">
-                    <line x1="8" y1="6" x2="21" y2="6" />
-                    <line x1="8" y1="12" x2="21" y2="12" />
-                    <line x1="8" y1="18" x2="21" y2="18" />
-                    <line x1="3" y1="6" x2="3.01" y2="6" />
-                    <line x1="3" y1="12" x2="3.01" y2="12" />
-                    <line x1="3" y1="18" x2="3.01" y2="18" />
-                  </svg>
-                )}
-                {/* the word goes while the controls are away, and for "Up next" (index.css, .ui-queue-label) */}
-                <span className="ui-queue-label"><span>{t('queue.title')}</span></span>
-                {queueCount > 0 && (
-                  <span className="flex-shrink-0 min-w-[1.125rem] h-[1.125rem] px-1 rounded-full bg-neon-magenta text-[10px] font-bold text-white leading-[1.125rem] text-center tabular-nums">{queueCount}</span>
-                )}
-                {/* songs of the queue still being charted, and a word when one is ready */}
-                <QueueChartBadge />
-                {live && <QueueUpNext store={live} endAt={upNextEnd} song={upNextSong} />}
-              </button>
-            </>
+            <button
+              type="button"
+              data-queue-toggle
+              onClick={onToggleQueue}
+              title={queuePoppedOut ? t('queue.poppedOut') : t('queue.title')}
+              aria-expanded={queuePoppedOut ? undefined : !!queueOpen}
+              className={`ui-queue btn btn-sm relative min-w-0 h-9 px-3 gap-1.5 ${queueOpen ? 'fill-hot' : 'bg-white/12 text-white hover:bg-white/20'}`}
+            >
+              {/* (the icon, the count and the ring keep their size: only an "Up next" gives way) */}
+              {queuePoppedOut ? <PopOutIcon size={15} className="flex-shrink-0" /> : (
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="flex-shrink-0">
+                  <line x1="8" y1="6" x2="21" y2="6" />
+                  <line x1="8" y1="12" x2="21" y2="12" />
+                  <line x1="8" y1="18" x2="21" y2="18" />
+                  <line x1="3" y1="6" x2="3.01" y2="6" />
+                  <line x1="3" y1="12" x2="3.01" y2="12" />
+                  <line x1="3" y1="18" x2="3.01" y2="18" />
+                </svg>
+              )}
+              {/* the word goes while the controls are away, and for "Up next" (index.css, .ui-queue-label) */}
+              <span className="ui-queue-label"><span>{t('queue.title')}</span></span>
+              {queueCount > 0 && (
+                <span className="flex-shrink-0 min-w-[1.125rem] h-[1.125rem] px-1 rounded-full bg-neon-magenta text-[10px] font-bold text-white leading-[1.125rem] text-center tabular-nums">{queueCount}</span>
+              )}
+              {/* songs of the queue still being charted, and a word when one is ready */}
+              <QueueChartBadge />
+              {live && <QueueUpNext store={live} endAt={upNextEnd} song={upNextSong} />}
+            </button>
           )}
 
           {/* Phones: a share button for the party's card */}
           {urls && (
-            <>
-              <div className={`sm:hidden relative flex-shrink-0 ${queueCount > 0 && onToggleQueue ? FADE : ''}`} ref={qrPhoneRef} data-tour="party">
-                <button
-                  onClick={() => setQrOpen(p => !p)}
-                  aria-expanded={qrOpen}
-                  className="btn-icon"
-                  title={joiningOpen ? t('bottom.partyCode') : t('party.joiningClosed')}
-                >
-                  {joiningOpen ? (
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" />
-                      <polyline points="16 6 12 2 8 6" />
-                      <line x1="12" y1="2" x2="12" y2="15" />
-                    </svg>
-                  ) : <LockIcon size={18} strokeWidth={1.8} />}
-                </button>
-                {qrOpen && qrCard(true)}
-              </div>
-            </>
+            <div className={`sm:hidden relative flex-shrink-0 ${queueCount > 0 && onToggleQueue ? FADE : ''}`} ref={qrPhoneRef} data-tour="party">
+              <button
+                onClick={() => setQrOpen(p => !p)}
+                aria-expanded={qrOpen}
+                className="btn-icon"
+                title={joiningOpen ? t('bottom.partyCode') : t('party.joiningClosed')}
+              >
+                {joiningOpen ? (
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" />
+                    <polyline points="16 6 12 2 8 6" />
+                    <line x1="12" y1="2" x2="12" y2="15" />
+                  </svg>
+                ) : <LockIcon size={18} strokeWidth={1.8} />}
+              </button>
+              {qrOpen && qrCard(true)}
+            </div>
           )}
         </div>
 
@@ -525,12 +503,11 @@ const PartyBar = ({ partyId, songId, gapData, onGoToMenu, onEndParty, onLeavePar
         </div>
       </div>
 
-
       {/* GapCorrector popover — rendered outside the flex so it doesn't affect layout.
-          Only mounts when timing correction is active; uses controlled isOpen. */}
+          Only mounts when timing correction is active. */}
       {isFixingTiming && canFixTiming && (
         <div className="pointer-events-auto">
-          <GapCorrector songId={songId!} gapData={gapData} isOpen={isFixingTiming} onOpenChange={onFixingTimingChange} />
+          <GapCorrector songId={songId!} gapData={gapData} onClose={() => onFixingTimingChange(false)} />
         </div>
       )}
       {reportOpen && hasSong && (
@@ -542,98 +519,102 @@ const PartyBar = ({ partyId, songId, gapData, onGoToMenu, onEndParty, onLeavePar
   );
 };
 
+interface MiddleSliderProps {
+  icon: React.ReactNode;
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  step: number;
+  /** the value it rests at */
+  middle: number;
+  /** a value in words, and the resting one */
+  text: (value: number) => string;
+  middleText: string;
+  resetTitle: string;
+  onChange: (value: number) => void;
+  disabled?: boolean;
+  note?: string | null;
+}
+
 /**
- * The song's speed, for the whole party: half to one and a half times, in
- * steps of 0.05, normal in the middle (a mark under it). The value, when not
- * normal, takes it back to normal.
+ * A slider that rests in the middle (a mark under it), left to right in every language. Its value, when another,
+ * takes it back there.
  */
-export const SpeedSlider = ({ speed, onChange, note }: { speed: number; onChange: (speed: number) => void; note: boolean }) => {
-  const { t } = useTranslation();
+const MiddleSlider = ({ icon, label, value, min, max, step, middle, text, middleText, resetTitle, onChange, disabled = false, note }: MiddleSliderProps) => {
   const id = useId();
-  const at = (speed - SPEED_MIN) / (SPEED_MAX - SPEED_MIN);
+  const moved = value !== middle;
   return (
-    <div className="px-3 pt-2 pb-2.5" data-speed="">
+    <>
       <div className="flex items-center justify-between gap-3 text-sm">
-        <span id={`${id}-label`} className="flex items-center gap-2.5 text-white/85">
+        <span id={id} className={`flex items-center gap-2.5 ${disabled ? 'text-white/45' : 'text-white/85'}`}>
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M12 14l4-4" />
-            <path d="M3.34 19a10 10 0 1 1 17.32 0" />
+            {icon}
           </svg>
-          {t('bottom.speed')}
+          {label}
         </span>
-        {speed !== 1 ? (
-          <button type="button" onClick={() => onChange(1)} title={t('bottom.speedReset')} className="text-xs font-semibold text-neon-cyan tabular-nums hover:text-white">
-            {speedLabel(speed)}
+        {moved ? (
+          <button type="button" onClick={() => onChange(middle)} title={resetTitle} className="text-xs font-semibold text-neon-cyan tabular-nums hover:text-white">
+            {text(value)}
           </button>
         ) : (
-          <span className="text-xs text-white/45 tabular-nums">{t('bottom.speedNormal')}</span>
+          <span className="text-xs text-white/45 tabular-nums">{middleText}</span>
         )}
       </div>
-      {/* (left to right in every language: slower to faster, the track's fill with it) */}
       <input
-        type="range" min={SPEED_MIN} max={SPEED_MAX} step={SPEED_STEP} value={speed}
+        type="range" min={min} max={max} step={step} value={value}
         onChange={e => onChange(Number(e.target.value))}
+        disabled={disabled}
         dir="ltr"
-        aria-labelledby={`${id}-label`}
-        aria-valuetext={speedLabel(speed)}
-        className="range mt-1.5"
-        style={{ '--v': `${at * 100}%`, '--accent': 'var(--color-neon-cyan)' } as React.CSSProperties}
+        aria-labelledby={id}
+        aria-valuetext={moved ? text(value) : middleText}
+        className="range mt-1.5 disabled:opacity-40"
+        style={{ '--v': `${(value - min) / (max - min) * 100}%`, '--accent': 'var(--color-neon-cyan)' }}
       />
       <div dir="ltr" aria-hidden="true" className="flex justify-center -mt-0.5">
-        <span className={`w-1 h-1 rounded-full ${speed === 1 ? 'bg-white' : 'bg-white/30'}`} />
+        <span className={`w-1 h-1 rounded-full ${moved || disabled ? 'bg-white/30' : 'bg-white'}`} />
       </div>
-      {note && <p className="mt-1.5 text-xs text-white/45 leading-snug max-w-56">{t('bottom.speedNote')}</p>}
+      {note && <p className="mt-1.5 text-xs text-white/45 leading-snug max-w-56">{note}</p>}
+    </>
+  );
+};
+
+/** The song's speed, for the whole party: half to one and a half times, in steps of 0.05 */
+export const SpeedSlider = ({ speed, onChange, note }: { speed: number; onChange: (speed: number) => void; note: boolean }) => {
+  const { t } = useTranslation();
+  return (
+    <div className="px-3 pt-2 pb-2.5" data-speed="">
+      <MiddleSlider
+        icon={<><path d="M12 14l4-4" /><path d="M3.34 19a10 10 0 1 1 17.32 0" /></>}
+        label={t('bottom.speed')}
+        value={speed} min={SPEED_MIN} max={SPEED_MAX} step={SPEED_STEP} middle={1}
+        text={speedLabel} middleText={t('bottom.speedNormal')} resetTitle={t('bottom.speedReset')}
+        onChange={onChange}
+        note={note ? t('bottom.speedNote') : null}
+      />
     </div>
   );
 };
 
 /**
  * The song's key, for the whole party: up to half an octave down or up in
- * semitones, the recording's own in the middle (a mark under it). The value
- * ("+2", as on a karaoke machine), when not the recording's, takes it back there. A song whose sound cannot be
- * moved shows the slider at rest and says why.
+ * semitones ("+2", as on a karaoke machine), the recording's own in the
+ * middle. A song whose sound cannot be moved shows the slider at rest and
+ * says why.
  */
 export const KeySlider = ({ songKey, onChange, state }: { songKey: number; onChange: (key: number) => void; state: KeyState }) => {
   const { t } = useTranslation();
-  const id = useId();
-  const at = (clampKey(songKey) - KEY_MIN) / (KEY_MAX - KEY_MIN);
-  const off = state !== 'ready';
   return (
     <div className="px-3 pt-2 pb-2.5" data-key="">
-      <div className="flex items-center justify-between gap-3 text-sm">
-        <span id={`${id}-label`} className={`flex items-center gap-2.5 ${off ? 'text-white/45' : 'text-white/85'}`}>
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M9 18V5l11-2v13" />
-            <circle cx="6" cy="18" r="3" />
-            <circle cx="17" cy="16" r="3" />
-          </svg>
-          {t('bottom.key')}
-        </span>
-        {songKey !== 0 ? (
-          <button type="button" onClick={() => onChange(0)} title={t('bottom.keyReset')} className="text-xs font-semibold text-neon-cyan tabular-nums hover:text-white">
-            {keyLabel(songKey)}
-          </button>
-        ) : (
-          <span className="text-xs text-white/45">{t('bottom.keyOriginal')}</span>
-        )}
-      </div>
-      {/* (left to right in every language: lower to higher) */}
-      <input
-        type="range" min={KEY_MIN} max={KEY_MAX} step={1} value={clampKey(songKey)}
-        onChange={e => onChange(Number(e.target.value))}
-        disabled={off}
-        dir="ltr"
-        aria-labelledby={`${id}-label`}
-        aria-valuetext={songKey === 0 ? t('bottom.keyOriginal') : keyLabel(songKey)}
-        className="range mt-1.5 disabled:opacity-40"
-        style={{ '--v': `${at * 100}%`, '--accent': 'var(--color-neon-cyan)' } as React.CSSProperties}
+      <MiddleSlider
+        icon={<><path d="M9 18V5l11-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="17" cy="16" r="3" /></>}
+        label={t('bottom.key')}
+        value={clampKey(songKey)} min={KEY_MIN} max={KEY_MAX} step={1} middle={0}
+        text={keyLabel} middleText={t('bottom.keyOriginal')} resetTitle={t('bottom.keyReset')}
+        onChange={onChange}
+        disabled={state !== 'ready'}
+        note={state === 'failed' ? t('bottom.keyFailed') : state === 'noStems' ? t('bottom.keyNoStems') : null}
       />
-      <div dir="ltr" aria-hidden="true" className="flex justify-center -mt-0.5">
-        <span className={`w-1 h-1 rounded-full ${songKey === 0 && !off ? 'bg-white' : 'bg-white/30'}`} />
-      </div>
-      {(state === 'noStems' || state === 'failed') && (
-        <p className="mt-1.5 text-xs text-white/45 leading-snug max-w-56">{t(state === 'failed' ? 'bottom.keyFailed' : 'bottom.keyNoStems')}</p>
-      )}
     </div>
   );
 };

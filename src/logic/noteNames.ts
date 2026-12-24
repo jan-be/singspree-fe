@@ -15,20 +15,22 @@
 import { useSyncExternalStore } from 'react';
 import type { LyricNote } from './LyricsParser';
 import { settingChanged } from './settingsUse';
+import { createValueStore } from './valueStore';
 import { noteName } from './voiceWindow';
 
 const KEY = 'singspree_note_names';
 
 // Read once, then kept here (as the highway's view, highwayView.ts)
-let shown: boolean | null = null;
-const listeners = new Set<() => void>();
+const shown = createValueStore<boolean | null>(null);
 
 /** Whether this browser wants the names */
 export const loadNoteNames = (): boolean => {
-  if (shown === null) {
-    try { shown = localStorage.getItem(KEY) === '1'; } catch { shown = false; }
+  let on = shown.get();
+  if (on === null) {
+    try { on = localStorage.getItem(KEY) === '1'; } catch { on = false; }
+    shown.set(on);
   }
-  return shown;
+  return on;
 };
 
 /** Switch them: the highway on this page follows at once. */
@@ -36,20 +38,14 @@ export const storeNoteNames = (on: boolean) => {
   const from = loadNoteNames();
   if (on === from) return;
   settingChanged('noteNames', on, from);
-  shown = on;
   try {
     if (on) localStorage.setItem(KEY, '1');
     else localStorage.removeItem(KEY);
   } catch { /* the choice still holds for this page */ }
-  for (const heard of [...listeners]) heard();
+  shown.set(on);
 };
 
-const subscribe = (heard: () => void) => {
-  listeners.add(heard);
-  return () => { listeners.delete(heard); };
-};
-
-export const useNoteNames = (): boolean => useSyncExternalStore(subscribe, loadNoteNames, () => false);
+export const useNoteNames = (): boolean => useSyncExternalStore(shown.subscribe, loadNoteNames, () => false);
 
 /** What a tone is called depends on */
 export interface NoteNaming {
@@ -66,6 +62,9 @@ export function toneName(tone: number, { octaves, songKey, lang }: NoteNaming): 
   return octaves === undefined ? name.replace(/-?\d+$/, '') : name;
 }
 
+/** px between two names side by side */
+const NAME_GAP = 3;
+
 export interface NameRoom {
   widthOf: (name: string) => number;
   pxPerTick: number;
@@ -73,8 +72,6 @@ export interface NameRoom {
   pxPerTone: number;
   /** px a name is high */
   height: number;
-  /** px between two names side by side */
-  gap?: number;
 }
 
 /**
@@ -83,7 +80,7 @@ export interface NameRoom {
  * on a narrow screen; mostly the same note again). Rap and freestyle have no
  * pitch to name.
  */
-export function placeNames(notes: readonly LyricNote[], naming: NoteNaming, { widthOf, pxPerTick, pxPerTone, height, gap = 3 }: NameRoom): string[] {
+export function placeNames(notes: readonly LyricNote[], naming: NoteNaming, { widthOf, pxPerTick, pxPerTone, height }: NameRoom): string[] {
   let kept: { right: number; tone: number }[] = [];
   return notes.map(note => {
     if (note.isRap || note.isFreestyle) return '';
@@ -91,8 +88,8 @@ export function placeNames(notes: readonly LyricNote[], naming: NoteNaming, { wi
     const middle = (note.start + note.length / 2) * pxPerTick;
     const half = widthOf(name) / 2;
     // (the notes come in order, so a name the last ones have passed is never in the way again)
-    kept = kept.filter(k => k.right + gap > note.start * pxPerTick - half);
-    if (kept.some(k => k.right + gap > middle - half && Math.abs(k.tone - note.tone) * pxPerTone < height)) return '';
+    kept = kept.filter(k => k.right + NAME_GAP > note.start * pxPerTick - half);
+    if (kept.some(k => k.right + NAME_GAP > middle - half && Math.abs(k.tone - note.tone) * pxPerTone < height)) return '';
     kept.push({ right: middle + half, tone: note.tone });
     return name;
   });

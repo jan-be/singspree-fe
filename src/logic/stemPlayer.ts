@@ -14,6 +14,8 @@
 // together. The price is memory: decoded audio is float32 at the context's
 // rate, ~100 MB for a four-minute stereo stem, held for the current song.
 
+import { thrownField } from './authApi';
+
 const FADE = 0.02; // s: a new start crossfades over the old one, so a jump is a jump, not a click
 
 /** The two stems. */
@@ -36,6 +38,12 @@ export interface FadeParam {
 /** The GainNode a player fades a stem with. */
 export interface StemFade extends MixNode {
   readonly gain: FadeParam;
+}
+/** Moves a fade from where it stands to `to`, over `seconds`: a cut clicks */
+export function fadeTo({ gain }: StemFade, to: number, at: number, seconds = FADE) {
+  gain.cancelScheduledValues(at);
+  gain.setValueAtTime(gain.value, at);
+  gain.linearRampToValueAtTime(to, at + seconds);
 }
 /** An AudioBufferSourceNode, as the player uses one. */
 export interface StemSource extends MixNode {
@@ -77,32 +85,21 @@ interface PlayingStem {
   fade: StemFade;
 }
 
-/** What was thrown, as a log line shows it: its message where it has one. */
-const reason = (e: unknown) => (typeof e === 'object' && e !== null && 'message' in e ? e.message : undefined) ?? e;
-
 export class StemPlayer {
-  declare ctx: StemContext;
-  declare gains: StemGains;
-  declare buffers: Record<StemName, AudioBuffer> | null;
-  declare duration: number;
-  declare active: Record<StemName, PlayingStem> | null;
-  declare position: number;
-  declare startedAt: number | null;
-  declare ended: boolean;
-  declare disposed: boolean;
-  declare mode: 'memory';
+  ctx: StemContext;
+  gains: StemGains;                 // the mix, owned by the page
+  buffers: Record<StemName, AudioBuffer> | null = null;
+  duration = 0;
+  active: Record<StemName, PlayingStem> | null = null; // while playing
+  position = 0;                     // song time: where it is paused, or where the last start began
+  startedAt: number | null = null;  // ctx.currentTime of the last start, while playing
+  ended = false;
+  disposed = false;
+  readonly mode = 'memory';         // decoded whole (streamStemPlayer.ts streams instead; stemPlayback.ts picks)
 
   constructor(ctx: StemContext, gains: StemGains) {
     this.ctx = ctx;
-    this.gains = gains;      // { karaoke: GainNode, vocals: GainNode }: the mix, owned by the page
-    this.buffers = null;
-    this.duration = 0;
-    this.active = null;      // { karaoke: { source, fade }, vocals: {...} } while playing
-    this.position = 0;       // song time: where it is paused, or where the last start began
-    this.startedAt = null;   // ctx.currentTime of the last start, while playing
-    this.ended = false;
-    this.disposed = false;
-    this.mode = 'memory';    // decoded whole (streamStemPlayer.ts streams instead; stemPlayback.ts picks)
+    this.gains = gains;
   }
 
   /** Fetches and decodes both files; resolves once both are in. */
@@ -129,7 +126,7 @@ export class StemPlayer {
       const size = bytes.byteLength; // decoding detaches the buffer
       const t1 = performance.now();
       let buffer: AudioBuffer;
-      try { buffer = await decode(bytes); } catch (e) { throw new Error(`${name}: cannot decode (${reason(e)})`); }
+      try { buffer = await decode(bytes); } catch (e) { throw new Error(`${name}: cannot decode (${thrownField(e, 'message') ?? e})`); }
       log(`${name}: ${(size / 1e6).toFixed(1)} MB in ${Math.round(t1 - t0)} ms, decoded ${buffer.duration.toFixed(1)} s / ${buffer.numberOfChannels} ch / ${buffer.sampleRate} Hz in ${Math.round(performance.now() - t1)} ms`);
       return buffer;
     };
@@ -201,9 +198,7 @@ export class StemPlayer {
     if (!nodes) return;
     for (const { source, fade } of Object.values(nodes)) {
       source.onended = null;
-      fade.gain.cancelScheduledValues(at);
-      fade.gain.setValueAtTime(fade.gain.value, at);
-      fade.gain.linearRampToValueAtTime(0, at + FADE);
+      fadeTo(fade, 0, at);
       try { source.stop(at + FADE + 0.005); } catch { /* already stopped */ }
     }
   }

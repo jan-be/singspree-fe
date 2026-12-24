@@ -34,6 +34,7 @@ export const STEP_S = 4;           // s between chunk starts (half overlap)
 export const Z_MIN = 6;            // how far the peak must stand out to be trusted (tested threshold)
 export const DETECTOR_LAG = 0.04;  // s: a pitch is stamped at its window's end, ~40 ms after the sound it hears
 const EDGE = 0.01;                 // s: a peak this close to the search's ends does not count
+const WINDOW_CHUNKS = 8;           // chunks summed: the newest ones
 const JUMP = 0.05;                 // s: a change of the song-minus-capture clock offset this big is a seek
 const SMOOTH = Math.round(RATE / 1000);        // 1 ms box on the summed curve
 const EXCLUDE = Math.round(0.01 * RATE);       // ±10 ms around the peak are not "the rest"
@@ -65,23 +66,12 @@ export interface DelayEstimate {
   source?: DelaySource;
 }
 
-/** The estimator's options (BleedWorker's reset message carries them) */
-export interface BleedEstimatorOptions {
-  /** 'window': the last `window` chunks are summed; 'decay': older ones fade by `decay` a chunk; anything else: all of them */
-  memory?: string;
-  window?: number;
-  decay?: number;
-  /** a seek drops what was summed */
-  resetOnJump?: boolean;
-}
-
 /** The running measurement for one song on one device (createBleedEstimator) */
 export interface BleedEstimator {
   setReference(stem8k: Float32Array): void;
   pushAudio(x16: ArrayLike<number>, posEnd: number): void;
   pushStamps(pos: ArrayLike<number>, stamp: ArrayLike<number>): void;
   step(): BleedEstimate | null;
-  readonly chunks: number;
 }
 
 /** Where the delay taken off the notes comes from: the fixed fallback, the bleed or the singing (voiceAlign.ts) */
@@ -106,7 +96,7 @@ export interface DelayPolicy {
 
 /** Messages to BleedWorker.ts, each tagged with the song's epoch */
 export type BleedWorkerRequest =
-  | { type: 'reset', epoch: number, options?: BleedEstimatorOptions }
+  | { type: 'reset', epoch: number }
   | { type: 'reference', epoch: number, samples: Float32Array, rate: number }
   | { type: 'audio', epoch: number, samples: Float32Array, posEnds: Float64Array }
   | { type: 'stamps', epoch: number, pos: Float64Array, stamp: Float64Array };
@@ -194,21 +184,18 @@ export function fft(re: Float64Array, im: Float64Array, inverse = false): void {
 }
 
 /**
- * Whitened cross-correlation of one mic chunk with the stem around it.
- * mic: CHUNK_S * RATE samples whose first sample is stamped at song time s0;
- * ref: the stem from s0 - D_MAX for CHUNK_S + (D_MAX - D_MIN) seconds.
- * Returns c[l], l = 0..LMAX, where lag l means a delay of D_MAX - l / RATE.
+ * The whitened cross-correlation (GCC-PHAT) of two real signals over `n` points
+ * (a power of two), from the frequency bins lo..hi: c[l] = how well x[t] meets y[t + l].
  */
-export function gccChunk(mic: Float32Array, ref: Float32Array): Float64Array {
-  const re = new Float64Array(N), im = new Float64Array(N);
-  re.set(mic.subarray(0, Math.min(mic.length, N)));
-  im.set(ref.subarray(0, Math.min(ref.length, N)));
+export function whitenedCorrelation(x: Float32Array, y: Float32Array, n: number, lo: number, hi: number): Float64Array {
+  const re = new Float64Array(n), im = new Float64Array(n);
+  re.set(x);
+  im.set(y);
   fft(re, im);                                   // both real signals in one transform
-  const lo = Math.ceil(BAND[0] * N / RATE), hi = Math.floor(BAND[1] * N / RATE);
-  const gr = new Float64Array(N), gi = new Float64Array(N);
+  const gr = new Float64Array(n), gi = new Float64Array(n);
   for (let k = lo; k <= hi; k++) {
-    const m = (N - k) % N;
-    // X = (Z[k] + conj(Z[N-k])) / 2, Y = (Z[k] - conj(Z[N-k])) / 2i
+    const m = n - k;
+    // X = (Z[k] + conj(Z[n-k])) / 2, Y = (Z[k] - conj(Z[n-k])) / 2i
     const xr = (re[k] + re[m]) / 2, xi = (im[k] - im[m]) / 2;
     const yr = (im[k] + im[m]) / 2, yi = -(re[k] - re[m]) / 2;
     // conj(X) * Y, whitened
@@ -219,11 +206,21 @@ export function gccChunk(mic: Float32Array, ref: Float32Array): Float64Array {
     gr[m] = gr[k]; gi[m] = -gi[k];              // Hermitian: the inverse is real
   }
   fft(gr, gi, true);
-  return gr.subarray(0, LMAX + 1);
+  return gr;
 }
 
-/** The delay (s) the summed curve points at and how far its peak stands out (robust z). */
-export function peakOf(acc: Float64Array): { delay: number, z: number } {
+/**
+ * Whitened cross-correlation of one mic chunk with the stem around it.
+ * mic: CHUNK_S * RATE samples whose first sample is stamped at song time s0;
+ * ref: the stem from s0 - D_MAX for CHUNK_S + (D_MAX - D_MIN) seconds.
+ * Returns c[l], l = 0..LMAX, where lag l means a delay of D_MAX - l / RATE.
+ */
+export function gccChunk(mic: Float32Array, ref: Float32Array): Float64Array {
+  return whitenedCorrelation(mic, ref, N, Math.ceil(BAND[0] * N / RATE), Math.floor(BAND[1] * N / RATE)).subarray(0, LMAX + 1);
+}
+
+/** Where a summed curve peaks (its index, from `lo` on) and how far the peak stands out of the rest (robust z). */
+export function curvePeak(acc: Float64Array, lo = 0): { at: number, z: number } {
   const n = acc.length;
   const sm = new Float64Array(n);
   let run = 0;
@@ -234,11 +231,11 @@ export function peakOf(acc: Float64Array): { delay: number, z: number } {
     const c = i - half;
     if (c >= 0 && c < n) sm[c] = run / SMOOTH;
   }
-  let k = 0;
-  for (let i = 1; i < n; i++) if (sm[i] > sm[k]) k = i;
+  let k = lo;
+  for (let i = lo; i < n; i++) if (sm[i] > sm[k]) k = i;
   // the smoothing flattens a sharp peak: its exact place is the raw curve's top under it
   let top = k;
-  for (let i = Math.max(0, k - SMOOTH); i <= Math.min(n - 1, k + SMOOTH); i++) if (acc[i] > acc[top]) top = i;
+  for (let i = Math.max(lo, k - SMOOTH); i <= Math.min(n - 1, k + SMOOTH); i++) if (acc[i] > acc[top]) top = i;
   // typed arrays: their sort() is numeric, many times faster than an array's with a comparator
   const rest = new Float64Array(n);
   let m = 0;
@@ -247,7 +244,13 @@ export function peakOf(acc: Float64Array): { delay: number, z: number } {
   const med = sorted[m >> 1];
   const dev = sorted.map(v => Math.abs(v - med)).sort();
   const mad = 1.4826 * dev[m >> 1] + 1e-12;
-  return { delay: D_MAX - top / RATE, z: (sm[k] - med) / mad };
+  return { at: top, z: (sm[k] - med) / mad };
+}
+
+/** The delay (s) a chunk's or the summed curve points at, and how far its peak stands out. */
+export function peakOf(acc: Float64Array): { delay: number, z: number } {
+  const { at, z } = curvePeak(acc);
+  return { delay: D_MAX - at / RATE, z };
 }
 
 // ── 16 kHz → 8 kHz ──
@@ -309,9 +312,9 @@ export function resampleTo8k(x: ArrayLike<number>, rate: number): Float32Array {
  *   step()                        correlates every chunk that is ready; returns the current estimate or null
  * Chunks whose stamps jump (a seek) or that have no stem under them are skipped.
  */
-export function createBleedEstimator({ memory = 'window', window = 8, decay = 0.85, resetOnJump = true }: BleedEstimatorOptions = {}): BleedEstimator {
+export function createBleedEstimator(): BleedEstimator {
   const decimate = createDecimator();
-  const recent: Float64Array[] = [];            // the summed chunks' curves (memory 'window')
+  const recent: Float64Array[] = [];            // the summed chunks' curves, the last WINDOW_CHUNKS
   let lastM: number | null = null;              // the previous chunk's song-minus-capture clock offset
   const clear = () => { acc.fill(0); recent.length = 0; chunks = 0; estimate = null; };
   const RING = 24 * RATE;                       // the newest 24 s of mic at 8 kHz
@@ -369,7 +372,7 @@ export function createBleedEstimator({ memory = 'window', window = 8, decay = 0.
         if (m === null) continue;
         // The song clock moved against the capture clock (a seek, a resync):
         // the sound path may have changed with it, so what was summed so far is dropped
-        if (resetOnJump && lastM !== null && Math.abs(m - lastM) > JUMP) clear();
+        if (lastM !== null && Math.abs(m - lastM) > JUMP) clear();
         lastM = m;
         const s0 = p0 + m;                                        // song time of the chunk's first sample
         const r0 = Math.round((s0 - D_MAX) * RATE);
@@ -380,12 +383,10 @@ export function createBleedEstimator({ memory = 'window', window = 8, decay = 0.
         for (let i = 0; i < mic.length; i++) { mic[i] = ring[(startIdx + i) % RING]; energy += mic[i] * mic[i]; }
         if (energy < 1e-6) continue;                              // a muted mic
         const c = Float64Array.from(gccChunk(mic, ref.subarray(r0, r0 + rn)));
-        if (memory === 'decay') for (let l = 0; l <= LMAX; l++) acc[l] = acc[l] * decay + c[l];
-        else for (let l = 0; l <= LMAX; l++) acc[l] += c[l];
-        if (memory === 'window') {
-          recent.push(c);
-          if (recent.length > window) { const old = recent[0]; recent.shift(); for (let l = 0; l <= LMAX; l++) acc[l] -= old[l]; }
-        }
+        for (let l = 0; l <= LMAX; l++) acc[l] += c[l];
+        recent.push(c);
+        const old = recent.length > WINDOW_CHUNKS ? recent.shift() : undefined;
+        if (old) for (let l = 0; l <= LMAX; l++) acc[l] -= old[l];
         chunks++;
         const pk = peakOf(acc);
         // a peak on the search's edge is the edge, not a delay
@@ -395,19 +396,20 @@ export function createBleedEstimator({ memory = 'window', window = 8, decay = 0.
       }
       return estimate;
     },
-    get chunks() { return chunks; },
   };
 }
+
+const MAX_STEP = 0.001, FAST_STEP = 0.01, FAR = 0.02; // s
 
 /**
  * What to take off each note: a fixed delay until the bleed is sure, then the
  * bleed's. The first sure value replaces the fixed one at once (a phone whose
  * speakers were 0.31 s late spent the song's first lines gliding there, 1 ms a
- * note); after that a change glides, `fastStep` a note while it is more than
- * `far` away and `maxStep` for the rest, so the notes never jump. A sure value
+ * note); after that a change glides, FAST_STEP a note while it is more than
+ * FAR away and MAX_STEP for the rest, so the notes never jump. A sure value
  * is kept until a new sure one replaces it.
  */
-export function createDelayPolicy({ fallback = 0.14, maxStep = 0.001, fastStep = 0.01, far = 0.02 }: { fallback?: number, maxStep?: number, fastStep?: number, far?: number } = {}): DelayPolicy {
+export function createDelayPolicy({ fallback }: { fallback: number }): DelayPolicy {
   let target = fallback, applied = fallback, source: DelaySource = 'fixed', lastEstimate: DelayEstimate | null = null;
   return {
     update(estimate) {
@@ -416,10 +418,9 @@ export function createDelayPolicy({ fallback = 0.14, maxStep = 0.001, fastStep =
       if (source === 'fixed') applied = estimate.delay;
       target = estimate.delay; source = estimate.source ?? 'bleed';
     },
-    /** The delay for the next note (s). */
     next() {
       const d = target - applied;
-      const step = Math.abs(d) > far ? fastStep : maxStep;
+      const step = Math.abs(d) > FAR ? FAST_STEP : MAX_STEP;
       applied += Math.max(-step, Math.min(step, d));
       return applied;
     },

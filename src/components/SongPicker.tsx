@@ -63,7 +63,7 @@ export interface SongPickerProps {
 }
 
 /** The tick of a song in the list */
-export const InListMark =({ label }: { label: string }) => (
+export const InListMark = ({ label }: { label: string }) => (
   <span title={label} className="w-7 h-7 rounded-full bg-neon-green/15 text-neon-green flex items-center justify-center flex-shrink-0">
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M5 12.5l4.5 4.5L19 7.5" />
@@ -182,12 +182,11 @@ const SongPicker = ({ onPick, picked, pickedLabel, addLabel, full = false, sugge
   const busy = searching ? loading : suggested.loading;
 
   const showHint = searching && (filters.q?.length ?? 0) >= 3 && !linkActive
-    && (match === 'weak' || match === 'none') && (offerKind === 'offer' || offerKind === 'signIn') && chart.allowed !== false;
+    && (match === 'weak' || match === 'none') && offerKind && chart.allowed !== false;
 
   const box = (
     <SearchBar
       ref={barRef}
-      size="compact"
       canListen={false}
       value={filters.q ?? ''}
       onChange={q => { setArtist(null); update({ q: q || null }); }}
@@ -302,7 +301,7 @@ const SongPicker = ({ onPick, picked, pickedLabel, addLabel, full = false, sugge
     <div ref={rootRef} className="space-y-2.5 scroll-mt-[calc(var(--watch-player,0px)+0.75rem)]">
       <div className="space-y-2">
         {box}
-        {(suggestions || searching) && <SongFilterBar filters={filters} onChange={update} size="compact" />}
+        {(suggestions || searching) && <SongFilterBar filters={filters} onChange={update} />}
         {hint}
       </div>
       {notice}

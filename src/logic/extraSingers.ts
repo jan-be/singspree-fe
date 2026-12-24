@@ -253,6 +253,7 @@ export function createExtraSinger({ slot, partyId, songTime, chart = () => undef
   let bleed: BleedController | null = null;
   let bleedSong: string | null = null;
   let opening: Promise<void> | null = null;
+  let micWanted = false; // closeMic may come while it is still opening
   let closed = false;
   let level = slot.difficulty; // (a rejoin keeps it)
   let state: ExtraSingerState = { phase: 'off', error: null, stats: null };
@@ -309,14 +310,15 @@ export function createExtraSinger({ slot, partyId, songTime, chart = () => undef
 
   return {
     get state() { return state; },
-    /** opens the microphone (does nothing while open or opening) */
     openMic() {
-      if (closed || mic || opening) return opening;
+      if (closed) return null;
+      micWanted = true;
+      if (mic || opening) return opening;
       set({ phase: 'starting', error: state.error === 'taken' || state.error === 'closed' ? state.error : null });
       opening = initMic({ deviceId: slot.deviceId || undefined, gpu })
         .then((m) => {
           opening = null;
-          if (closed) { m.stopMicInput(); return; }
+          if (!micWanted) { m.stopMicInput(); return; }
           mic = m;
           bleed = createBleedController();
           bleedSong = null;
@@ -335,6 +337,7 @@ export function createExtraSinger({ slot, partyId, songTime, chart = () => undef
       return opening;
     },
     closeMic() {
+      micWanted = false;
       link?.setTrack(null);
       mic?.stopMicInput();
       mic = null;
@@ -343,29 +346,25 @@ export function createExtraSinger({ slot, partyId, songTime, chart = () => undef
       bleed = null;
       if (state.phase !== 'off') set({ phase: 'off', stats: null });
     },
-    /** song playing or paused: the pipeline runs or idles, like the page's own */
     setActive(on: boolean) { mic?.setActive(on); link?.setActive(on); },
     setDifficulty(next: Difficulty) {
       if (next === level) return;
       level = next;
       if (ws) sendPlayerDifficulty(ws, next);
     },
-    /** the song the page plays and its stems: the delay is measured against them */
     syncSong(songId: string | undefined, stems: BleedStems | null) { bleedSong = syncBleedSong(bleed, bleedSong, songId, stems); },
     setRecording(pitch: SongPitch | null) { recordingVoice = pitch ? createRecordingVoice(pitch) : null; },
-    /** its voice on the host's speakers: wanted or not */
     setVoice(on: boolean) {
       if (on === voiceOn) return;
       voiceOn = on;
       link?.setWanted(on);
       giveTrack();
     },
-    /** for good (slot removed, page left): the seat goes with it */
     close() {
       closed = true;
       this.closeMic();
       link?.close();
-      if (ws) { try { sendPartyLeave(ws); } catch { /* */ } }
+      if (ws) sendPartyLeave(ws);
       socket.close();
     },
   };

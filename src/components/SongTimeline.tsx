@@ -215,7 +215,6 @@ const Cursor = ({ store, total, timeRef, pending, kick }: CursorProps) => {
 
 const SongTimeline = ({ store, regions, duration, onSeek, label, timeRef, className = '' }: SongTimelineProps) => {
   const total = useMemo(() => (duration > 0 ? duration : (regions.length ? regions[regions.length - 1].end + 5 : 0)), [duration, regions]);
-  const dragging = useRef(false);
   const pending = useRef<Pending | null>(null);
   const kick = useRef<(() => void) | null>(null);
   const onSeekRef = useRef(onSeek);
@@ -252,7 +251,6 @@ const SongTimeline = ({ store, regions, duration, onSeek, label, timeRef, classN
   };
   // While dragged, the bar says so (data-dragging): the controls stay up, the thumb grows
   const endDrag = (e: React.PointerEvent<HTMLDivElement>) => {
-    dragging.current = false;
     delete e.currentTarget.dataset.dragging;
     if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
   };
@@ -262,7 +260,6 @@ const SongTimeline = ({ store, regions, duration, onSeek, label, timeRef, classN
     // start of dragging that text away: the browser's "no drop" cursor, no seek
     e.preventDefault();
     try { window.getSelection()?.removeAllRanges(); } catch { /* */ }
-    dragging.current = true;
     e.currentTarget.setPointerCapture(e.pointerId);
     e.currentTarget.dataset.dragging = '';
     pending.current = { sec: secondsAt(e), dragging: true, since: 0 };
@@ -271,22 +268,20 @@ const SongTimeline = ({ store, regions, duration, onSeek, label, timeRef, classN
   };
   const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     const p = pending.current;
-    if (!dragging.current || !p) return;
+    if (!p?.dragging) return;
     p.sec = secondsAt(e);
     kick.current?.();
     queueDragSeek();
   };
   // Let go (or the pointer taken away): the song goes where the cursor is, a full seek
   const onPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!dragging.current) return;
     const p = pending.current;
+    if (!p?.dragging) return;
+    p.dragging = false;
+    p.since = performance.now();
     endDrag(e);
     stopDragSeeks();
-    if (p && onSeek) {
-      p.dragging = false;
-      p.since = performance.now();
-      onSeek(p.sec);
-    }
+    onSeek?.(p.sec);
     kick.current?.();
   };
 
@@ -311,14 +306,14 @@ const SongTimeline = ({ store, regions, duration, onSeek, label, timeRef, classN
       aria-valuemin={0}
       aria-valuemax={Math.round(total)}
       tabIndex={onSeek ? 0 : undefined}
-      onKeyDown={onSeek ? onKeyDown : undefined}
+      onKeyDown={onKeyDown}
       // (an invisible strip above and below takes the pointer too: a thin bar is hard to hit)
       className={`group relative h-2.5 rounded bg-white/15 ${onSeek ? "cursor-pointer touch-none before:absolute before:inset-x-0 before:-inset-y-2.5 before:content-['']" : ''} ${className}`}
-      onPointerDown={onSeek ? onPointerDown : undefined}
-      onPointerMove={onSeek ? onPointerMove : undefined}
-      onPointerUp={onSeek ? onPointerUp : undefined}
-      onPointerCancel={onSeek ? onPointerUp : undefined}
-      onLostPointerCapture={onSeek ? onPointerUp : undefined}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerUp}
+      onPointerCancel={onPointerUp}
+      onLostPointerCapture={onPointerUp}
       onDragStart={e => e.preventDefault()}
     >
       {total > 0 && <Regions regions={regions} total={total} />}

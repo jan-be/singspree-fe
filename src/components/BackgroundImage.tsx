@@ -1,7 +1,6 @@
 import React from "react";
-import css from './BackgroundImage.module.css';
 
-export interface BackgroundImageProps {
+interface BackgroundImageProps {
   videoId?: string | null;
   hidden?: boolean;
 }
@@ -12,7 +11,7 @@ const BackgroundImage = ({ videoId, hidden = false }: BackgroundImageProps) => {
   if (!videoId || hidden) return null;
   const url = `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
   return (
-    <div className={css.content} style={{ backgroundImage: `url(${url})` }}/>
+    <div className="fixed z-[-1] top-[-5%] left-[-5%] w-[110%] h-[110%] bg-cover [filter:blur(15px)]" style={{ backgroundImage: `url(${url})` }}/>
   );
 };
 

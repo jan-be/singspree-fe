@@ -48,6 +48,13 @@ export interface PartyQrCardProps {
 /** The clipboard of the window the button is in: another window's (the second screen's) refuses without its focus */
 const clipboardOf = (el: Element) => (el.ownerDocument.defaultView ?? window).navigator.clipboard as Clipboard | undefined;
 
+const CopyIcon = ({ size }: { size: number }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <rect x="9" y="9" width="13" height="13" rx="2" />
+    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+  </svg>
+);
+
 /** The party's link, for those who would rather send it than show the code; the button copies it */
 const LinkRow = ({ joinUrl, linkUrl }: { joinUrl: string; linkUrl: string }) => {
   const { t } = useTranslation();
@@ -72,31 +79,13 @@ const LinkRow = ({ joinUrl, linkUrl }: { joinUrl: string; linkUrl: string }) => 
             <polyline points="20 6 9 17 4 12" />
           </svg>
         ) : (
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <rect x="9" y="9" width="13" height="13" rx="2" />
-            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
-          </svg>
+          <CopyIcon size={15} />
         )}
       </button>
     </div>
   );
 };
 
-/**
- * The enlarged QR code of the party bar: the code to scan and the link to
- * copy, on white so a phone across the room reads it. While joining is
- * closed they say so, for everyone (a phone held up to a newcomer too).
- *
- * The host and co-hosts get the party's door underneath: the switch for
- * joining by the code or the link, and everyone in the party with a co-host
- * switch (people from cardPeople, logic/partyRoles.ts). The host's own role
- * has no switch: nobody takes it. And the switch for the singers' voices on
- * the host's speakers (each phone sends its microphone to the host's page).
- * Beside a person, the button that sends them away for this party.
- *
- * From sm up the bar's QR card is always in sight, and it is what opens this:
- * there (showCode false) the code is not repeated, only the link to copy.
- */
 /** Sends someone away: the first tap asks, as a slip would keep a friend out of the party */
 const KickButton = ({ name, onKick }: { name: string; onKick: (name: string) => void }) => {
   const { t } = useTranslation();
@@ -115,6 +104,21 @@ const KickButton = ({ name, onKick }: { name: string; onKick: (name: string) => 
   );
 };
 
+/**
+ * The enlarged QR code of the party bar: the code to scan and the link to
+ * copy, on white so a phone across the room reads it. While joining is
+ * closed they say so, for everyone (a phone held up to a newcomer too).
+ *
+ * The host and co-hosts get the party's door underneath: the switch for
+ * joining by the code or the link, and everyone in the party with a co-host
+ * switch (people from cardPeople, logic/partyRoles.ts). The host's own role
+ * has no switch: nobody takes it. And the switch for the singers' voices on
+ * the host's speakers (each phone sends its microphone to the host's page).
+ * Beside a person, the button that sends them away for this party.
+ *
+ * From sm up the bar's QR card is always in sight, and it is what opens this:
+ * there (showCode false) the code is not repeated, only the link to copy.
+ */
 const PartyQrCard = ({ qrUrl, joinUrl, linkUrl, joiningOpen = true, controls = false, people = [], playerAvatars, playerColors, onSetCohost, onKick, onSetJoiningOpen,
   voices = false, onSetVoices, showCode = true, tourOpen = false, inline = false }: PartyQrCardProps) => {
   const { t } = useTranslation();
@@ -150,10 +154,7 @@ const PartyQrCard = ({ qrUrl, joinUrl, linkUrl, joiningOpen = true, controls = f
         disabled={!joiningOpen}
         className="btn btn-sm bg-ink text-white hover:bg-black"
       >
-        <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <rect x="9" y="9" width="13" height="13" rx="2" />
-          <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
-        </svg>
+        <CopyIcon size={14} />
         {t('party.copyLink')}
       </button>
     </>
@@ -203,19 +204,17 @@ const PartyQrCard = ({ qrUrl, joinUrl, linkUrl, joiningOpen = true, controls = f
         </div>
 
         {onSetVoices && (
-          <div className="mt-3">
-            <div className="flex items-center justify-between gap-3">
-              <span id={voicesId} className="text-sm font-medium text-white">{t('voices.partySwitch')}</span>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={voices}
-                aria-labelledby={voicesId}
-                data-voices-switch=""
-                onClick={() => onSetVoices(!voices)}
-                className="switch"
-              />
-            </div>
+          <div className="mt-3 flex items-center justify-between gap-3">
+            <span id={voicesId} className="text-sm font-medium text-white">{t('voices.partySwitch')}</span>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={voices}
+              aria-labelledby={voicesId}
+              data-voices-switch=""
+              onClick={() => onSetVoices(!voices)}
+              className="switch"
+            />
           </div>
         )}
 

@@ -222,11 +222,8 @@ export function createFootageStore(now = () => Date.now()) {
   const listeners = new Set<() => void>();
   let version = 0;
   const changed = () => { version++; for (const l of listeners) l(); };
-  const expire = () => {
-    let gone = false;
-    for (const [id, s] of segments) if (now() - s.madeAt > FOOTAGE_KEEP_MS) { segments.delete(id); gone = true; }
-    if (gone) changed();
-  };
+  // (tells nobody: it runs while a component renders, which asks again by itself)
+  const expire = () => { for (const [id, s] of segments) if (now() - s.madeAt > FOOTAGE_KEEP_MS) segments.delete(id); };
   return {
     put(segment: CameraSegment) {
       segments.delete(segment.recordingId);
@@ -364,7 +361,8 @@ export function createCameraFilm({ songId, songTime, filming, moment, store = fo
     const t = songTime();
     if (!Number.isFinite(t)) return;
     if (t < lastT - 0.3) {
-      // rewound: what comes now replaces what was filmed after it
+      // rewound: what comes now replaces what was filmed after it (also the frames still in the encoder)
+      songTimes.clear();
       current.chunks = dropAfter(current.chunks, t);
       framesSinceKey = Infinity;
     } else if (t - lastT > 0.5) framesSinceKey = Infinity; // after a gap (a seek, a pause) the next one stands alone
@@ -389,8 +387,9 @@ export function createCameraFilm({ songId, songTime, filming, moment, store = fo
   };
   const unschedule = () => {
     if (pump === null) return;
-    if (typeof video.cancelVideoFrameCallback === 'function') video.cancelVideoFrameCallback(pump);
-    window.clearTimeout(pump);
+    // (one or the other: a frame callback's number may be some other timer's on the page)
+    if (typeof video.requestVideoFrameCallback === 'function') video.cancelVideoFrameCallback(pump);
+    else window.clearTimeout(pump);
     pump = null;
   };
 

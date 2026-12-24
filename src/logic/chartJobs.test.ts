@@ -1,5 +1,6 @@
-import { assert, describe, expect, it } from 'vitest';
-import { chartJobMessageKey, chartOffer, etaWords, newerJob, progressAt, reasonKey, stageKey, waitForChartJob, type ChartJob, type ChartJobStatus } from './chartJobs';
+import { afterEach, assert, describe, expect, it, vi } from 'vitest';
+import { ApiError } from './authApi';
+import { chartOffer, etaWords, forgetChartAccess, getChartAccess, newerJob, progressAt, reasonKey, stageKey, waitForChartJob, type ChartJob, type ChartJobStatus } from './chartJobs';
 
 /** The next of a fake server's answers (a test that runs out of them fails) */
 function next<T>(list: T[]): T {
@@ -35,14 +36,14 @@ describe('waitForChartJob', () => {
     expect(seen).toEqual(['queued:2', 'queued:1', 'separate:120', 'separate:100', 'notes:30', 'done:']);
   });
 
-  it('rides out network hiccups but not real errors', async () => {
-    let n = 0;
+  it('rides out network hiccups and a restarting backend, but not real errors', async () => {
+    const hiccups = [new ApiError('network', 'x', 0), new ApiError('backend_away', 'x', 503), new ApiError('rate_limited', 'x', 429)];
     const job = await waitForChartJob(7, {
-      getJob: async () => { if (n++ < 2) throw Object.assign(new Error('x'), { code: 'network' }); return { id: 7, status: 'failed', error: 'download' }; },
+      getJob: async () => { if (hiccups.length) throw next(hiccups); return { id: 7, status: 'failed', error: 'download' }; },
       sleep: async () => {},
     });
     expect(job.status).toBe('failed');
-    await expect(waitForChartJob(7, { getJob: async () => { throw Object.assign(new Error('x'), { code: 'not_found' }); }, sleep: async () => {} }))
+    await expect(waitForChartJob(7, { getJob: async () => { throw new ApiError('not_found', 'x', 404); }, sleep: async () => {} }))
       .rejects.toMatchObject({ code: 'not_found' });
   });
 
@@ -54,15 +55,6 @@ describe('waitForChartJob', () => {
 });
 
 describe('words for a job', () => {
-  it('the search bar: outcomes and the refusals users can act on', () => {
-    expect(chartJobMessageKey(null)).toBe('starting');
-    expect(chartJobMessageKey({ status: 'generating' })).toBe('starting');
-    expect(chartJobMessageKey({ status: 'done' })).toBe('done');
-    expect(chartJobMessageKey({ status: 'failed', error: 'too_long' })).toBe('too_long');
-    expect(chartJobMessageKey({ status: 'failed', error: 'generator' })).toBe('failed');
-    expect(chartJobMessageKey({ status: 'rejected', error: 'qa_hold' })).toBe('rejected');
-  });
-
   it('the stage now running, also from a backend or generator that reports none', () => {
     expect(stageKey({ status: 'queued', progress: { stage: 'queued', position: 2 } })).toBe('queued');
     expect(stageKey({ status: 'generating', progress: { stage: 'transcribe' } })).toBe('transcribe');
@@ -110,6 +102,23 @@ describe('progressAt', () => {
     expect(newerJob(a, b)).toBe(b);
     expect(newerJob(b, a)).toBe(b);
     expect(newerJob(null, a)).toBe(a);
+  });
+});
+
+describe('getChartAccess', () => {
+  afterEach(() => { vi.unstubAllGlobals(); forgetChartAccess(); });
+  it('keeps an old server\'s 404 as its answer, but asks again after a restarting backend\'s 503', async () => {
+    const answers = [
+      { ok: false, status: 503, json: async () => ({ success: false, code: 'backend_away' }) },
+      { ok: true, status: 200, json: async () => ({ success: true, enabled: true, access: 'everyone', maxPending: 2 }) },
+      { ok: false, status: 404 },
+    ];
+    vi.stubGlobal('fetch', async () => next(answers));
+    expect((await getChartAccess()).access).toBe('admins');
+    expect(await getChartAccess()).toEqual({ enabled: true, access: 'everyone', maxPending: 2 });
+    forgetChartAccess();
+    expect((await getChartAccess()).access).toBe('admins');
+    expect((await getChartAccess()).access).toBe('admins'); // (not asked again: no answers left)
   });
 });
 

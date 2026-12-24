@@ -5,7 +5,8 @@ import type { TFunction } from "i18next";
 import { useAuth } from "../logic/AuthContext";
 import { useSongNames } from "../logic/useSongNames";
 import { useSuggestions } from "../logic/useSuggestions";
-import { commentIdOf, compactNumber, fetchPlays, fetchSocial, likesAfter, nextVote, setVote, type SongSocial } from "../logic/songSocial";
+import { commentIdOf, compactNumber, fetchPlays, fetchSocial, setVote, type SongSocial } from "../logic/songSocial";
+import { useVote } from "../logic/useVote";
 import type { SongNamesSource } from "../logic/lyricsScripts";
 import type { WatchLayout } from "../logic/watchLayout";
 import type { AddJobToParty } from "../logic/partyChartJobs";
@@ -27,22 +28,28 @@ const NO_LIMITS = { chars: 500, voiceSeconds: 30 };
  */
 const playsText = (t: TFunction, plays: number, lang: string) => t('watch.plays', { count: Math.min(plays, 1000), n: compactNumber(plays, lang) });
 
-/** A song's numbers (plays, likes, comments) for whoever looks, read again when the song or the account changes, and when asked (`reload`) */
+/**
+ * A song's numbers (plays, likes, comments) for whoever looks, read again when the song or the account changes, and
+ * when asked (`reload`). `update` changes them here, unless the party went on to another song meanwhile (a vote or a
+ * comment answered late is not that one's).
+ */
 function useSongSocial(songId: string | null) {
   const { user } = useAuth();
   const viewer = user?.id ?? null;
   const [social, setSocial] = useState<SongSocial | null>(null);
+  const [asked, setAsked] = useState(0);
+  useEffect(() => { setSocial(null); }, [songId, viewer]);
   useEffect(() => {
     if (!songId) return undefined;
     let gone = false;
-    setSocial(null);
     fetchSocial(songId).then(s => { if (!gone) setSocial(s); }).catch(() => {});
     return () => { gone = true; };
-  }, [songId, viewer]);
-  const reload = useCallback(() => {
-    if (songId) fetchSocial(songId).then(setSocial).catch(() => {});
-  }, [songId]);
-  return [social, setSocial, reload] as const;
+  }, [songId, viewer, asked]);
+  const songNow = useRef(songId);
+  songNow.current = songId;
+  const update = (change: (s: SongSocial) => SongSocial) => { if (songNow.current === songId) setSocial(s => s && change(s)); };
+  const reload = () => setAsked(n => n + 1);
+  return [social, update, reload] as const;
 }
 
 /**
@@ -52,42 +59,22 @@ function useSongSocial(songId: string | null) {
  */
 const SongInfo = ({ songId, song, social, onSocial, onArtist }: {
   songId: string; song: (SongNamesSource & { generated?: boolean; beta?: boolean }) | null; social: SongSocial | null;
-  onSocial: (update: (s: SongSocial | null) => SongSocial | null) => void;
+  onSocial: (change: (s: SongSocial) => SongSocial) => void;
   onArtist?: (artist: string) => void;
 }) => {
   const { t, i18n } = useTranslation();
-  const { user, best } = useAuth();
+  const { best } = useAuth();
   const location = useLocation();
   const names = useSongNames()(song ?? {});
   const mine = best[songId];
-  const [askSignIn, setAskSignIn] = useState(false);
+  const { cast, askSignIn } = useVote(social, update => onSocial(s => ({ ...s, ...update(s) })), vote => setVote(songId, vote));
   const [copied, setCopied] = useState(false);
-  const busy = useRef(false);
 
   useEffect(() => {
     if (!copied) return undefined;
     const id = setTimeout(() => setCopied(false), 2000);
     return () => clearTimeout(id);
   }, [copied]);
-  useEffect(() => { if (user) setAskSignIn(false); }, [user]);
-
-  const cast = async (pressed: 'up' | 'down') => {
-    if (!user) { setAskSignIn(a => !a); return; }
-    if (!social || busy.current) return;
-    busy.current = true;
-    const before = social.vote;
-    const after = nextVote(before, pressed);
-    // At once on the page; the server's count follows (or the click is undone)
-    onSocial(s => (s ? { ...s, vote: after, likes: likesAfter(s.likes, before, after) } : s));
-    try {
-      const now = await setVote(songId, after);
-      onSocial(s => (s ? { ...s, ...now } : s));
-    } catch {
-      onSocial(s => (s ? { ...s, vote: before, likes: likesAfter(s.likes, after, before) } : s));
-    } finally {
-      busy.current = false;
-    }
-  };
 
   const share = async () => {
     try {
@@ -209,19 +196,16 @@ const Recommendations = ({ suggestFrom, queuedIds, onAdd, row = false, canPlace 
   const [plays, setPlays] = useState<Record<string, number>>({});
   const [sent, setSent] = useState<ReadonlySet<string>>(() => new Set());
   useEffect(() => {
-    if (!ids) return undefined;
+    if (row || !ids) return undefined; // (the cards of the row do not say them)
     let gone = false;
     fetchPlays(ids.split(',')).then(p => { if (!gone) setPlays(p); }).catch(() => {});
     return () => { gone = true; };
-  }, [ids]);
+  }, [row, ids]);
   useEffect(() => setSent(new Set()), [queuedIds]);
 
   if (songs && shown.length === 0) return null;
 
   const add = (song: Suggested) => { onAdd?.(song, 'queue-similar'); setSent(prev => new Set(prev).add(song.songId)); };
-  const plus = (
-    <span aria-hidden="true" className="w-7 h-7 rounded-full bg-white/[0.08] text-white grid place-items-center text-base leading-none group-hover:bg-[#ff5cd6] transition-colors">+</span>
-  );
 
   if (row) {
     return (
@@ -317,7 +301,9 @@ const Recommendations = ({ suggestFrom, queuedIds, onAdd, row = false, canPlace 
                     {n ? <span className="block text-xs text-white/40 tabular-nums">{playsText(t, n, i18n.language)}</span> : null}
                   </span>
                   <span className="self-center flex-shrink-0">
-                    {queued ? <InListMark label={t('queue.inQueue')} /> : onAdd && plus}
+                    {queued ? <InListMark label={t('queue.inQueue')} /> : onAdd && (
+                      <span aria-hidden="true" className="w-7 h-7 rounded-full bg-white/[0.08] text-white grid place-items-center text-base leading-none group-hover:bg-[#ff5cd6] transition-colors">+</span>
+                    )}
                   </span>
                 </button>
               </li>
@@ -392,7 +378,7 @@ const WatchPage = ({ layout, boxed, stage, songId, song, queue, suggestFrom, que
   const boxRef = useRef<HTMLDivElement>(null);
   const on = layout != null;
   const wide = layout === 'wide';
-  const [social, setSocial, reloadSocial] = useSongSocial(on ? songId : null);
+  const [social, updateSocial, reloadSocial] = useSongSocial(on ? songId : null);
   const queued = useMemo(() => new Set(queuedIds), [queuedIds]);
   const [typing, setTyping] = useState(false);
   // A link to one comment (`?c=`, a notification's): that comment stands first. It belongs to the song the link
@@ -445,13 +431,13 @@ const WatchPage = ({ layout, boxed, stage, songId, song, queue, suggestFrom, que
               onBlur={e => { if (isTextField(e.target)) setTyping(false); }}
             >
               {!wide && <div className="mt-3" data-watch-search="">{searchBox}</div>}
-              <SongInfo songId={songId} song={song} social={social} onSocial={setSocial} onArtist={askArtist} />
+              <SongInfo songId={songId} song={song} social={social} onSocial={updateSocial} onArtist={askArtist} />
               {!wide && <Recommendations row suggestFrom={suggestFrom} queuedIds={queued} onAdd={onAdd} />}
               <div className="mt-6 pt-6 border-t border-white/[0.08]">
                 <SongComments
                   songId={songId}
                   total={social?.comments ?? 0}
-                  onTotalChange={(d) => setSocial(s => (s ? { ...s, comments: Math.max(0, s.comments + d) } : s))}
+                  onTotalChange={(d) => updateSocial(s => ({ ...s, comments: Math.max(0, s.comments + d) }))}
                   limits={social?.limits ?? NO_LIMITS}
                   onBlocksChange={reloadSocial}
                   focus={focus}

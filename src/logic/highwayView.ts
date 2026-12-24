@@ -21,6 +21,7 @@
 import { useSyncExternalStore } from 'react';
 import { getGuestId } from './sessionId';
 import { settingChanged } from './settingsUse';
+import { createValueStore } from './valueStore';
 
 export const HIGHWAY_VIEWS = ['lines', 'scroll', 'lyrics'] as const;
 export type HighwayView = typeof HIGHWAY_VIEWS[number];
@@ -53,17 +54,18 @@ export function givenHighwayView(browserId: string, trial = TRIAL): HighwayView 
 }
 
 // Read once, then kept here: the highway asks on every mount, the picker on every render
-let chosen: HighwayView | null = null;
-const listeners = new Set<() => void>();
+const chosen = createValueStore<HighwayView | null>(null);
 
 /** The view picked on this browser, else the one it is given (the trial above; for most the default). */
 export const loadHighwayView = (): HighwayView => {
-  if (chosen === null) {
+  let view = chosen.get();
+  if (view === null) {
     let stored: string | null = null;
     try { stored = localStorage.getItem(KEY); } catch { /* no storage: nothing picked */ }
-    chosen = isHighwayView(stored) ? stored : givenHighwayView(getGuestId());
+    view = isHighwayView(stored) ? stored : givenHighwayView(getGuestId());
+    chosen.set(view);
   }
-  return chosen;
+  return view;
 };
 
 /** Pick a view: the highway on this page follows at once. */
@@ -71,16 +73,10 @@ export const storeHighwayView = (view: HighwayView) => {
   const from = loadHighwayView();
   if (view === from) return;
   settingChanged('highway', view, from); // (who switches, and to what: the admin page's Features tab)
-  chosen = view;
   // (the default is stored too: a browser given another view by chance stays with what it picked)
   try { localStorage.setItem(KEY, view); } catch { /* the choice still holds for this page */ }
-  for (const heard of [...listeners]) heard();
-};
-
-const subscribe = (heard: () => void) => {
-  listeners.add(heard);
-  return () => { listeners.delete(heard); };
+  chosen.set(view);
 };
 
 /** The view picked, new when it is picked anew. */
-export const useHighwayView = (): HighwayView => useSyncExternalStore(subscribe, loadHighwayView, () => DEFAULT_HIGHWAY_VIEW);
+export const useHighwayView = (): HighwayView => useSyncExternalStore(chosen.subscribe, loadHighwayView, () => DEFAULT_HIGHWAY_VIEW);

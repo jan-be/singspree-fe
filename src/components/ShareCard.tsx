@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { appDomain } from "../GlobalConsts";
@@ -87,9 +87,9 @@ const ShareCard = ({ songInfo, scores, currentUserName, songId, playerColors, ta
   const { t, i18n } = useTranslation();
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false); // a second tap before the re-render is ignored too
-  const [preview, setPreview] = useState<SharePreview | null>(null); // { url, data } when the share needs one more tap
+  const [preview, setPreview] = useState<SharePreview | null>(null); // when the share needs one more tap
   const [videoBusy, setVideoBusy] = useState(false);
-  const [takeReady, setTakeReady] = useState<{ recordingId: string; token: string } | null>(null); // { recordingId, token } once this song's take is uploaded
+  const [takeReady, setTakeReady] = useState<{ recordingId: string; token: string } | null>(null); // once this song's take is uploaded
   const prepared = useRef<Promise<[SongArt | null, Melody | null]> | null>(null);
   const drawer = useShareCardDrawer();
 
@@ -209,15 +209,19 @@ const ShareCard = ({ songInfo, scores, currentUserName, songId, playerColors, ta
   useSyncExternalStore(footage.subscribe, footage.version); // the camera's moment arrives a little after the take
   const filmed = !!takeReady && !!footage.get(takeReady.recordingId);
   const madeVideo = useRef<Record<string, { link: string; blob: Blob }>>({}); // `${recordingId}:camera|card` -> what was made
-  const shown = useRef<{ file: File; data: ShareData; link: string; blob: Blob } | null>(null);
+  const shown = useRef<{ file: File; data: ShareData; link: string } | null>(null);
   const handleShareVideo = async (withCamera = filmed) => {
     if (busyRef.current || !me || !takeReady) return;
     const segment = withCamera ? footage.get(takeReady.recordingId) : null;
     busyRef.current = true;
     setVideoBusy(true);
-    // the other one of the dialog's choice is being made: the dialog says so meanwhile
-    const choice = (on: boolean, busy = false) => (footage.get(takeReady.recordingId) ? { on, busy, onChange: (next: boolean) => { handleShareVideo(next); } } : undefined);
-    if (shown.current) onVideo?.({ url: URL.createObjectURL(shown.current.blob), file: shown.current.file, data: shown.current.data, link: shown.current.link, camera: choice(!!segment, true) });
+    /** The video made last, in the dialog */
+    const show = (on: boolean, busy = false) => {
+      if (!shown.current) return;
+      const camera = footage.get(takeReady.recordingId) ? { on, busy, onChange: (next: boolean) => { handleShareVideo(next); } } : undefined;
+      onVideo?.({ ...shown.current, url: URL.createObjectURL(shown.current.file), camera });
+    };
+    show(!!segment, true); // the other one of the dialog's choice is being made: the dialog says so meanwhile
     try {
       const key = `${takeReady.recordingId}:${segment ? 'camera' : 'card'}`;
       let made = madeVideo.current[key];
@@ -231,12 +235,12 @@ const ShareCard = ({ songInfo, scores, currentUserName, songId, playerColors, ta
       }
       const { blob, link } = made;
       const file = new File([blob], fileName.replace(/\.jpg$/, ".mp4"), { type: "video/mp4" });
-      const data = { ...shareTexts(me, link), files: [file] };
-      shown.current = { file, data, link, blob };
-      onVideo?.({ url: URL.createObjectURL(blob), file, data, link, camera: choice(!!segment) });
+      shown.current = { file, data: { ...shareTexts(me, link), files: [file] }, link };
+      show(!!segment);
     } catch (e) {
       console.error("Making the share video failed:", e);
-      onVideo?.({ error: true });
+      if (shown.current) show(!segment); // the one that was there stays (the next song may have started: no card to draw any more)
+      else onVideo?.({ error: true });
     } finally {
       busyRef.current = false;
       setVideoBusy(false);

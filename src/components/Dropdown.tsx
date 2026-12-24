@@ -5,14 +5,14 @@ import { markPopoverClosed } from '../logic/popoverGuard';
 /**
  * A choice of one in the site's own style, in place of a native <select>,
  * whose picker is the system's (a full-screen sheet on phones): a button that
- * opens a small list (.pop + .menu-item) anchored to it. The entry page's
- * sort and the microphone panel's input device use it.
+ * opens a small list (.pop + .menu-item) anchored to it. The filters'
+ * language, the microphone's device and the vocals' output use it.
  *
  * Keyboard as a select's: Enter or Space opens it on the current choice; the
  * arrows, Home, End and typing a name move, Enter or Space picks, Escape and
  * Tab close. A press anywhere outside closes it. On the closed button the
  * arrows go on to the next control (logic/spatialNav.ts): a TV remote has no
- * Tab, and down from the entry page's sort must reach the songs.
+ * Tab, and down from it must reach what is under it.
  *
  * The list goes to <body> with fixed coordinates, so a scrolling panel (the
  * microphone panel) cannot clip it and a blurred band (the entry page's pinned
@@ -30,10 +30,9 @@ interface DropdownProps<T extends string> {
   value: T;
   options: DropdownOption<T>[];
   onChange: (value: T) => void;
-  /** what is being chosen ("Sort by"), for screen readers */
+  /** what is being chosen ("Language"), for screen readers */
   label: string;
   title?: string;
-  disabled?: boolean;
   /** the button's look (.chip, .field …) */
   className?: string;
   /** what the button shows (given whether the list is open); the chosen option and a chevron when left out */
@@ -55,7 +54,7 @@ export const DropdownChevron = ({ open, className = '' }: { open: boolean; class
 );
 
 export default function Dropdown<T extends string>({
-  value, options, onChange, label, title, disabled = false, className = '', children, align = 'start', matchWidth = false,
+  value, options, onChange, label, title, className = '', children, align = 'start', matchWidth = false,
 }: DropdownProps<T>) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
@@ -68,7 +67,7 @@ export default function Dropdown<T extends string>({
   const chosen = options[chosenIndex];
 
   const show = () => {
-    if (disabled || !options.length) return;
+    if (!options.length) return;
     setActive(chosenIndex);
     setOpen(true);
   };
@@ -117,10 +116,6 @@ export default function Dropdown<T extends string>({
   useLayoutEffect(() => {
     if (open) (buttonRef.current?.ownerDocument ?? document).getElementById(`${id}-${active}`)?.scrollIntoView({ block: 'nearest' });
   }, [open, active, id]);
-
-  useEffect(() => {
-    if (open && disabled) setOpen(false);
-  }, [open, disabled]);
 
   useEffect(() => {
     if (!open) return;
@@ -192,7 +187,6 @@ export default function Dropdown<T extends string>({
       <button
         ref={buttonRef}
         type="button"
-        disabled={disabled}
         onClick={() => (open ? close(false) : show())}
         aria-haspopup="listbox"
         aria-expanded={open}

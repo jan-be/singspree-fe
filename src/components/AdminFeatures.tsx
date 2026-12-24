@@ -3,9 +3,10 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { getAdminSettingsUse } from '../logic/authApi';
-import type { AdminSettingUse, AdminSettingsUse, SettingValue } from '../logic/authApi';
+import type { AdminSettingUse, AdminSettingsUse } from '../logic/authApi';
+import type { SettingValue } from '../logic/settingsUse';
 import { trialShares } from '../logic/highwayView';
-import { Badge, FilterButtons, Hint, Loading, Section, card, cardLabel, countryFlag, panel, useAgo, useName } from './AdminParts';
+import { Badge, BarList, FilterButtons, Hint, Loading, Section, card, cardLabel, countryFlag, panel, useAgo, useName } from './AdminParts';
 
 /**
  * /admin's Features tab: which settings of the party page people use
@@ -17,7 +18,7 @@ import { Badge, FilterButtons, Hint, Loading, Section, card, cardLabel, countryF
 const DAYS = [7, 28, 365];
 
 /** A setting's value as the page writes it */
-export function settingValueLabel(t: TFunction, setting: Pick<AdminSettingUse, 'name' | 'kind'>, value: SettingValue | null): string {
+function settingValueLabel(t: TFunction, setting: Pick<AdminSettingUse, 'name' | 'kind'>, value: SettingValue | null): string {
   if (value === null) return '–';
   if (setting.kind === 'switch') return t(value ? 'admin.features.on' : 'admin.features.off');
   switch (setting.name) {
@@ -31,26 +32,7 @@ export function settingValueLabel(t: TFunction, setting: Pick<AdminSettingUse, '
   }
 }
 
-/** Rows with a bar each, the bar being the share of the longest */
-const Bars = ({ rows, empty }: { rows: { key: string; label: string; n: number; text: React.ReactNode; usual?: boolean }[]; empty: string }) => {
-  if (rows.length === 0) return <p className="text-sm text-white/45">{empty}</p>;
-  const max = Math.max(1, ...rows.map(r => r.n));
-  return (
-    <ul className="space-y-1">
-      {rows.map(r => (
-        <li key={r.key} className="relative rounded-lg overflow-hidden px-2.5 py-1.5">
-          <div className={`absolute inset-y-0 left-0 rounded-lg ${r.usual ? 'bg-violet-300/[0.13]' : 'bg-hot/20'}`} style={{ width: `${(r.n / max) * 100}%` }} aria-hidden="true" />
-          <div className="relative flex items-center justify-between gap-3 text-sm">
-            <span className="truncate min-w-0 text-white/90">{r.label}</span>
-            <span className="text-xs text-white/70 flex-shrink-0 tabular-nums whitespace-nowrap">{r.text}</span>
-          </div>
-        </li>
-      ))}
-    </ul>
-  );
-};
-
-const AdminFeatures = ({ onError = () => {} }: { onError?: (e: unknown) => void }) => {
+const AdminFeatures = ({ onError }: { onError: (e: unknown) => void }) => {
   const { t, i18n } = useTranslation();
   const ago = useAgo();
   const hostName = useName();
@@ -63,7 +45,7 @@ const AdminFeatures = ({ onError = () => {} }: { onError?: (e: unknown) => void 
     let active = true;
     getAdminSettingsUse(days, name).then(d => { if (active) setData(d); }).catch(e => { if (active) onError(e); });
     return () => { active = false; };
-  }, [days, name]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [days, name, onError]);
 
   const fmt = (n: number) => Number(n).toLocaleString(i18n.language);
   const settingName = (s: Pick<AdminSettingUse, 'name'>) => t(`admin.features.names.${s.name}`, { defaultValue: s.name });
@@ -90,7 +72,7 @@ const AdminFeatures = ({ onError = () => {} }: { onError?: (e: unknown) => void 
       aside={<FilterButtons options={DAYS} value={days} onChange={setDays} label={d => t('admin.origins.days', { count: d })} />}
     >
       <Hint>{t('admin.features.hint')}</Hint>
-      {!data ? <Loading>{t('sections.loading')}</Loading> : (
+      {!data ? <Loading /> : (
         <div className="grid grid-cols-1 gap-3" data-admin-features="">
           <p className="text-sm text-white/65" data-features-total="">
             {data.since ? (
@@ -158,10 +140,10 @@ const AdminFeatures = ({ onError = () => {} }: { onError?: (e: unknown) => void 
               <div className={`grid grid-cols-1 lg:grid-cols-2 gap-3 ${detail ? '' : 'opacity-60'}`}>
                 <div className={card}>
                   <div className={cardLabel}>{t('admin.features.began')}</div>
-                  <Bars
+                  <BarList
                     empty={t('admin.features.beganNone')}
                     rows={picked.values.map(v => ({
-                      key: String(v.value), label: label(picked, v.value), n: v.people, usual: v.value === picked.normal,
+                      key: String(v.value), label: label(picked, v.value), n: v.people, hot: v.value !== picked.normal,
                       text: <>{fmt(v.people)} <span className="text-white/40">{t('admin.features.people', { count: v.people })}</span> · {fmt(v.plays)} <span className="text-white/40">{t('admin.features.songs', { count: v.plays })}</span></>,
                     }))}
                   />
@@ -169,10 +151,10 @@ const AdminFeatures = ({ onError = () => {} }: { onError?: (e: unknown) => void 
 
                 <div className={card}>
                   <div className={cardLabel}>{t('admin.features.moves')}</div>
-                  <Bars
+                  <BarList
                     empty={t('admin.features.movesNone')}
                     rows={picked.moves.slice(0, 12).map(m => ({
-                      key: `${m.from} ${m.to}`, label: `${label(picked, m.from)} → ${label(picked, m.to)}`, n: m.times, usual: m.to === picked.normal,
+                      key: `${m.from} ${m.to}`, label: `${label(picked, m.from)} → ${label(picked, m.to)}`, n: m.times, hot: m.to !== picked.normal,
                       text: <>{fmt(m.times)}× · {fmt(m.people)} <span className="text-white/40">{t('admin.features.people', { count: m.people })}</span></>,
                     }))}
                   />
@@ -180,7 +162,7 @@ const AdminFeatures = ({ onError = () => {} }: { onError?: (e: unknown) => void 
 
                 <div className={card}>
                   <div className={cardLabel} title={t('admin.features.whoHint')}>{t('admin.features.who')}</div>
-                  {!detail ? <Loading>{t('sections.loading')}</Loading> : detail.people.length === 0 ? <p className="text-sm text-white/45">{t('admin.features.whoNone')}</p> : (
+                  {!detail ? <Loading /> : detail.people.length === 0 ? <p className="text-sm text-white/45">{t('admin.features.whoNone')}</p> : (
                     <ol className="divide-y divide-white/[0.07]" data-feature-people="">
                       {detail.people.map((p, i) => (
                         <li key={i} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 py-2 text-sm">
@@ -202,7 +184,7 @@ const AdminFeatures = ({ onError = () => {} }: { onError?: (e: unknown) => void 
 
                 <div className={card}>
                   <div className={cardLabel}>{t('admin.features.recent')}</div>
-                  {!detail ? <Loading>{t('sections.loading')}</Loading> : detail.recent.length === 0 ? <p className="text-sm text-white/45">{t('admin.features.movesNone')}</p> : (
+                  {!detail ? <Loading /> : detail.recent.length === 0 ? <p className="text-sm text-white/45">{t('admin.features.movesNone')}</p> : (
                     <ol className="divide-y divide-white/[0.07]" data-feature-changes="">
                       {detail.recent.map(c => (
                         <li key={c.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 py-2 text-sm">

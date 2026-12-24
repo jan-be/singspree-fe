@@ -38,7 +38,6 @@ export function createInferenceScheduler<J>(send: (job: J) => void, { staleMs = 
   };
 
   return {
-    /** A new window: sent now if the worker is free, otherwise it waits (replacing an older one). */
     submit(job: J) {
       if (sentAt !== null && now() - sentAt < staleMs) {
         if (waiting) dropped++;
@@ -48,7 +47,6 @@ export function createInferenceScheduler<J>(send: (job: J) => void, { staleMs = 
       dispatch(job);
     },
 
-    /** The worker answered: the waiting window, if any, goes next. */
     done() {
       sentAt = null;
       if (waiting) {
@@ -58,13 +56,11 @@ export function createInferenceScheduler<J>(send: (job: J) => void, { staleMs = 
       }
     },
 
-    /** Forget the waiting window (the song paused): it is stale when playback resumes. */
     clear() {
       if (waiting) dropped++;
       waiting = null;
     },
 
-    /** Windows skipped so far because the worker was busy. */
     get dropped() { return dropped; },
   };
 }

@@ -3,7 +3,7 @@ import type { Mock } from 'vitest';
 import { createChunker } from './micChunker';
 import type { AudioFrame, MicCaptureMessage, MicCaptureRequest, MicCaptureScope, MicChunk } from './micChunker';
 
-const OPTIONS = { nativeRate: 48000, targetRate: 16000, windowSamples: 960, hopSamples: 480, levelsPerSec: 10 };
+const OPTIONS = { nativeRate: 48000 };
 
 /** The worker's global scope as the test stands it in: what it posts is kept */
 type WorkerScope = {

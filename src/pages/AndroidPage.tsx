@@ -1,6 +1,6 @@
 import React from "react";
 import { useTranslation } from "react-i18next";
-import WrapperPage from "./WrapperPage";
+import { TextPage } from "./WrapperPage";
 import AndroidContent from "./compliance/content/AndroidContent";
 import AppSignupForm from "../components/AppSignupForm";
 import { markAnswered } from "../logic/appTestPrompt";
@@ -19,11 +19,9 @@ const AndroidPage = () => {
     />
   );
   return (
-    <WrapperPage>
-      <div className="max-w-3xl mx-auto rounded-3xl bg-panel border border-white/10 px-5 py-8 sm:px-12 sm:py-12">
-        <AndroidContent text={key => t(`android.${key}`)} signUp={form} />
-      </div>
-    </WrapperPage>
+    <TextPage>
+      <AndroidContent text={key => t(`android.${key}`)} signUp={form} />
+    </TextPage>
   );
 };
 

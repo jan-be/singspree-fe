@@ -1,12 +1,10 @@
 {
   "hero": {
-    "tagline": "किसी भी स्क्रीन को कराओके स्टेज में बदलें, बिल्कुल मुफ़्त।",
     "joinParty": "पार्टी में शामिल हों"
   },
   "search": {
     "placeholder": "गाने खोजें या YouTube URL पेस्ट करें...",
     "lookingUp": "वीडियो खोजा जा रहा है...",
-    "noMatch": "\"{{title}}\" के लिए कोई परिणाम नहीं मिला। यह गाना अभी हमारे डेटाबेस में नहीं है।",
     "videoNotFound": "यह वीडियो नहीं मिल सका।",
     "lookupFailed": "इस वीडियो को खोजने में विफल। कृपया पुनः प्रयास करें।",
     "matchesFor": "\"{{title}}\" के लिए परिणाम",
@@ -245,12 +243,7 @@
     "all": "सभी"
   },
   "activeSession": {
-    "label": "सक्रिय पार्टी",
-    "asUser": "{{username}} ({{role}}) के रूप में",
-    "host": "होस्ट",
-    "joiner": "प्रतिभागी",
-    "rejoin": "फिर से जुड़ें",
-    "leave": "छोड़ें"
+    "host": "होस्ट"
   },
   "join": {
     "title": "पार्टी में शामिल हों",
@@ -294,7 +287,6 @@
     "apiUnreachable": "singspree.com से संपर्क नहीं हो सका",
     "apiUnreachableHint": "गाना लोड नहीं हो सका। अपना कनेक्शन जाँचें और फिर कोशिश करें।",
     "retry": "फिर कोशिश करें",
-    "micNotActive": "माइक सक्रिय नहीं है",
     "defaultHost": "होस्ट",
     "pickASong": "Pick a song to start the party",
     "browseSongs": "Browse Songs",
@@ -332,7 +324,6 @@
     "pickNextHint": "नीचे अगला गाना चुनें — सब साथ चलेंगे",
     "people": "इस पार्टी में",
     "copyLink": "लिंक कॉपी करें",
-    "enlargeQr": "QR कोड बड़ा करें",
     "joiningSwitch": "QR कोड या लिंक से शामिल होने की अनुमति दें",
     "joiningClosed": "शामिल होना बंद है",
     "joiningClosedHint": "सिर्फ़ वही लोग वापस आ सकते हैं जो पहले से पार्टी में हैं।",
@@ -389,7 +380,6 @@
     "popInHint": "यह विंडो बंद करें और कतार को फिर से पार्टी विंडो में दिखाएँ",
     "poppedOut": "कतार अलग विंडो में खुली है। उसे सामने लाने के लिए क्लिक करें।",
     "nowPlaying": "अभी चल रहा है",
-    "singing": "गा रहे हैं",
     "moreSingers": "+{{count}} और",
     "searchOrPaste": "गाने खोजें या YouTube लिंक पेस्ट करें",
     "addSong": "गाना जोड़ें",
@@ -493,7 +483,6 @@
     "fixTiming": "टाइमिंग ठीक करें",
     "gapCorrection": "गैप सुधार",
     "ms": "मि.से.",
-    "save": "सहेजें",
     "prevLine": "Prev line",
     "nextLine": "Next line",
     "lines": "lines",
@@ -502,8 +491,7 @@
     "localOnly": "केवल इस डिवाइस पर",
     "submitGlobal": "सबके लिए भेजें",
     "submitted": "भेज दिया गया, धन्यवाद!",
-    "submitFailed": "भेजा नहीं जा सका, फिर से कोशिश करें",
-    "signInToSubmit": "अपना टाइमिंग सबके लिए भेजने हेतु साइन इन करें"
+    "submitFailed": "भेजा नहीं जा सका, फिर से कोशिश करें"
   },
   "report": {
     "menu": "समस्या की रिपोर्ट करें",
@@ -755,7 +743,6 @@
     "signIn": "साइन इन",
     "signOut": "साइन आउट",
     "createAccount": "खाता बनाएँ",
-    "username": "यूज़रनेम",
     "password": "पासवर्ड",
     "newPassword": "नया पासवर्ड",
     "passkeyHint": "पासकी आपके डिवाइस का फ़िंगरप्रिंट, चेहरा या PIN है: न कुछ याद रखना, न कुछ लीक होना।",
@@ -791,7 +778,6 @@
       "google_needed": "पहले एक ईमेल पता जोड़ें"
     },
     "email": "ईमेल पता",
-    "emailHint": "सिर्फ़ साइन इन के लिए। कोई न्यूज़लेटर नहीं।",
     "codeSentTo": "हमने {{email}} पर छह अंकों का कोड भेजा है।",
     "code": "कोड",
     "continue": "आगे बढ़ें",
@@ -838,7 +824,6 @@
     "recent": "हाल में गाए",
     "stoppedAt": "{{percent}} पर रोका गया",
     "stoppedHint": "सर्वश्रेष्ठ स्कोर या स्टार में नहीं गिना जाता: गाना खत्म होने से पहले रोक दिया गया",
-    "noScores": "अभी कोई स्कोर सहेजा नहीं गया, जाकर कुछ गाइए!",
     "noScoresOther": "{{username}} ने अभी कोई स्कोर नहीं सहेजा है।",
     "notFound": "इस नाम का कोई खाता नहीं है।",
     "showMore": "और दिखाएँ",
@@ -1073,8 +1058,7 @@
     "aiChartsCount": "{{daily}} में से {{left}} बाकी",
     "aiChartsHint": "हमारा AI उन YouTube वीडियो के लिए कराओके बनाता है जो SingSpree में अभी नहीं हैं। आप रोज़ {{daily}} बना सकते हैं, और हर एक 24 घंटे तक गिना जाता है।",
     "aiChartsNext": "आपने सभी {{daily}} बना लिए हैं। अगला {{time}} पर खाली होगा।",
-    "aiChartsBonus": "{{date}} तक रोज़ {{count}}: Product Hunt पर आने के लिए हमारा धन्यवाद।",
-    "aiChartsOffer": "Product Hunt पर आइए, और धन्यवाद के तौर पर {{days}} दिनों तक रोज़ {{count}} बनाइए।"
+    "aiChartsBonus": "{{date}} तक रोज़ {{count}}: Product Hunt पर आने के लिए हमारा धन्यवाद।"
   },
   "camera": {
     "title": "कैमरा",
@@ -1165,14 +1149,5 @@
     "picture": "फ़ोटो",
     "name": "नाम",
     "behaviour": "व्यवहार"
-  },
-  "productHunt": {
-    "title": "SingSpree अभी-अभी Product Hunt पर लॉन्च हुआ है",
-    "text": "आइए, हैलो कहिए! आने के लिए धन्यवाद के तौर पर आप एक महीने तक रोज़ {{count}} AI कराओके बना सकते हैं।",
-    "visit": "हैलो कहें",
-    "thanks": "धन्यवाद! आप {{date}} तक रोज़ {{count}} AI कराओके बना सकते हैं।",
-    "thanksShort": "धन्यवाद!",
-    "thanksSignIn": "धन्यवाद! आपके रोज़ के {{count}} AI कराओके आपका इंतज़ार कर रहे हैं:",
-    "close": "बंद करें"
   }
 }

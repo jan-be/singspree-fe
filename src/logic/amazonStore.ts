@@ -1,4 +1,4 @@
-import { zonePlace } from '../seasons/place';
+import { deviceZone, zonePlace } from '../seasons/place';
 
 /**
  * Where the Fire TV app (com.singspree.tv) is in the Amazon Appstore, for the
@@ -64,10 +64,4 @@ export function zoneStore(zone: string): AmazonStore {
 }
 
 /** The store of this visitor, by their device's time zone */
-export function amazonStore(): AmazonStore {
-  try {
-    return zoneStore(Intl.DateTimeFormat().resolvedOptions().timeZone ?? '');
-  } catch {
-    return AMAZON_COM;
-  }
-}
+export const amazonStore = () => zoneStore(deviceZone());

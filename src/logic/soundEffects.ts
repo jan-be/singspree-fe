@@ -53,7 +53,7 @@ function burst({ out, rate, random }: Sheet, at: number, { gain, decay, freq, q,
     const x = (random() * 2 - 1) * Math.exp(-i / (decay * rate));
     const y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
     x2 = x1; x1 = x; y2 = y1; y1 = y;
-    if (from + i >= 0) out[from + i] += y * gain;
+    out[from + i] += y * gain;
   }
 }
 

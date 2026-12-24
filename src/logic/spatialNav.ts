@@ -47,21 +47,16 @@ export function isCandidate(from: Box, to: Box, dir: Direction) {
 const inLine = (dir: Direction, from: Box, to: Box) =>
   across(dir) ? to.bottom > from.top && to.top < from.bottom : to.right > from.left && to.left < from.right;
 
-// Wholly beyond `from`'s edge that way
-function beyond(dir: Direction, from: Box, to: Box) {
+// Along the way: to the near edge (below 0 when they overlap that way; `gap` counts that as 0), and to the far edge
+function nearEdge(dir: Direction, from: Box, to: Box) {
   switch (dir) {
-    case 'left': return from.left >= to.right;
-    case 'right': return from.right <= to.left;
-    case 'up': return from.top >= to.bottom;
-    case 'down': return from.bottom <= to.top;
+    case 'left': return from.left - to.right;
+    case 'right': return to.left - from.right;
+    case 'up': return from.top - to.bottom;
+    case 'down': return to.top - from.bottom;
   }
 }
-
-// Along the way: to the near edge (0 when they overlap), and to the far edge
-function gap(dir: Direction, from: Box, to: Box) {
-  const d = dir === 'left' ? from.left - to.right : dir === 'right' ? to.left - from.right : dir === 'up' ? from.top - to.bottom : to.top - from.bottom;
-  return Math.max(0, d);
-}
+const gap = (dir: Direction, from: Box, to: Box) => Math.max(0, nearEdge(dir, from, to));
 function gapToFarEdge(dir: Direction, from: Box, to: Box) {
   const d = dir === 'left' ? from.left - to.left : dir === 'right' ? to.right - from.right : dir === 'up' ? from.top - to.top : to.bottom - from.bottom;
   return Math.max(1, d);
@@ -81,7 +76,7 @@ function offset(dir: Direction, from: Box, to: Box) {
 // nearer than `a` ends: a control just below is not skipped for a far one in line)
 function lineBeats(dir: Direction, from: Box, a: Box, b: Box) {
   if (inLine(dir, from, b) || !inLine(dir, from, a)) return false;
-  if (!beyond(dir, from, b) || across(dir)) return true;
+  if (nearEdge(dir, from, b) < 0 || across(dir)) return true;
   return gap(dir, from, a) < gapToFarEdge(dir, from, b);
 }
 

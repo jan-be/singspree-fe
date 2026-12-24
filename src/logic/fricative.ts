@@ -70,7 +70,6 @@ export function createFricativeDetector(sampleRate = 48000): FricativeDetector {
   };
 
   return {
-    /** Feed samples[from, to) (native rate). Complete frames are classified as they fill. */
     push(samples: ArrayLike<number>, from = 0, to = samples.length) {
       for (let i = from; i < to; i++) {
         frame[filled++] = samples[i];
@@ -81,17 +80,14 @@ export function createFricativeDetector(sampleRate = 48000): FricativeDetector {
         }
       }
     },
-    /** Fricative frames among the complete frames of the last 30 ms. */
     recentFrames() {
       let n = 0;
       for (let i = 0; i < frames; i++) n += recent[i];
       return n;
     },
-    /** 1 if the last 30 ms hold a consonant (what a pitch window reports), else 0. */
     flag() {
       return this.recentFrames() >= MIN_FRAMES ? 1 : 0;
     },
-    /** After a pause: forget the recent frames (the floor stays: same room). */
     reset() {
       recent.fill(0);
       filled = 0;

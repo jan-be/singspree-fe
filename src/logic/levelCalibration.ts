@@ -59,7 +59,7 @@ export interface LevelCalibration {
 }
 
 /**
- * @param {{ stepSeconds?: number }} [options] time between windows; the step is
+ * @param options stepSeconds: time between windows; the step is
  *   scaled so the calibration adapts at the same speed per second
  */
 export function createLevelCalibration({ stepSeconds = 0.015 }: { stepSeconds?: number } = {}): LevelCalibration {
@@ -68,7 +68,6 @@ export function createLevelCalibration({ stepSeconds = 0.015 }: { stepSeconds?: 
   let voiceLog = Math.log(VOICE_TARGET); // log of the tracked voice level: starts at gain 1
   let loudest = 0;                       // the loudest window lately (raw level), fading
 
-  /** The factor for the next window's samples (1 … MAX_GAIN). */
   const gain = () => {
     const fromLoudest = loudest > 0 ? VOICE_TARGET / loudest : 1;
     return Math.min(MAX_GAIN, Math.max(1, VOICE_TARGET / Math.exp(voiceLog), fromLoudest));
@@ -77,11 +76,6 @@ export function createLevelCalibration({ stepSeconds = 0.015 }: { stepSeconds?: 
   return {
     gain,
     voiceLevel: () => VOICE_TARGET / gain(),
-    /**
-     * A window's answer: its raw level and the model's own last frame
-     * (before the voicing tracker). Only sure voice windows move the tracked
-     * level; every window may be the loudest lately.
-     */
     update({ volume, pitchHz, confidence }: LevelSample) {
       if (volume > 0) loudest = Math.max(volume, loudest * fade);
       if (confidence === undefined || pitchHz === undefined) return; // the inference failed: no update

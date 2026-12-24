@@ -1,12 +1,10 @@
 {
   "hero": {
-    "tagline": "Convierte cualquier pantalla en un escenario de karaoke, gratis.",
     "joinParty": "Unirse a fiesta"
   },
   "search": {
     "placeholder": "Buscar canciones o pegar URL de YouTube...",
     "lookingUp": "Buscando video...",
-    "noMatch": "No se encontró \"{{title}}\". Esta canción aún no está en nuestra base de datos.",
     "videoNotFound": "No se pudo encontrar este video.",
     "lookupFailed": "Error al buscar el video. Inténtalo de nuevo.",
     "matchesFor": "Resultados para \"{{title}}\"",
@@ -245,12 +243,7 @@
     "all": "Todas"
   },
   "activeSession": {
-    "label": "Fiesta activa",
-    "asUser": "como {{username}} ({{role}})",
-    "host": "anfitrión",
-    "joiner": "participante",
-    "rejoin": "Volver a unirse",
-    "leave": "Salir"
+    "host": "anfitrión"
   },
   "join": {
     "title": "Unirse a fiesta",
@@ -294,7 +287,6 @@
     "apiUnreachable": "No se puede conectar con singspree.com",
     "apiUnreachableHint": "No se pudo cargar la canción. Revisa tu conexión e inténtalo de nuevo.",
     "retry": "Reintentar",
-    "micNotActive": "Micrófono no activo",
     "defaultHost": "Anfitrión",
     "pickASong": "Pick a song to start the party",
     "browseSongs": "Browse Songs",
@@ -332,7 +324,6 @@
     "pickNextHint": "Elige la siguiente canción abajo: todos te siguen",
     "people": "En esta fiesta",
     "copyLink": "Copiar enlace",
-    "enlargeQr": "Ampliar código QR",
     "joiningSwitch": "Permitir unirse con código QR o enlace",
     "joiningClosed": "Entrada cerrada",
     "joiningClosedHint": "Solo quienes ya están en la fiesta pueden volver a entrar.",
@@ -389,7 +380,6 @@
     "popInHint": "Cierra esta ventana y vuelve a mostrar la cola en la ventana de la fiesta",
     "poppedOut": "La cola está abierta en su propia ventana. Haz clic para traerla al frente.",
     "nowPlaying": "Sonando ahora",
-    "singing": "Cantando",
     "moreSingers": "+{{count}} más",
     "searchOrPaste": "Buscar canciones o pegar un enlace de YouTube",
     "addSong": "Añadir una canción",
@@ -493,7 +483,6 @@
     "fixTiming": "Ajustar timing",
     "gapCorrection": "Corrección de gap",
     "ms": "ms",
-    "save": "Guardar",
     "prevLine": "Prev line",
     "nextLine": "Next line",
     "lines": "lines",
@@ -502,8 +491,7 @@
     "localOnly": "Solo en este dispositivo",
     "submitGlobal": "Enviar para todos",
     "submitted": "Enviado, ¡gracias!",
-    "submitFailed": "No se pudo enviar, inténtalo de nuevo",
-    "signInToSubmit": "Inicia sesión para enviar tu ajuste a todos"
+    "submitFailed": "No se pudo enviar, inténtalo de nuevo"
   },
   "report": {
     "menu": "Informar de un problema",
@@ -755,7 +743,6 @@
     "signIn": "Iniciar sesión",
     "signOut": "Cerrar sesión",
     "createAccount": "Crear cuenta",
-    "username": "Nombre de usuario",
     "password": "Contraseña",
     "newPassword": "Nueva contraseña",
     "passkeyHint": "Una passkey es la huella, la cara o el PIN de tu dispositivo: nada que recordar, nada que filtrar.",
@@ -791,7 +778,6 @@
       "google_needed": "Añade primero una dirección de correo"
     },
     "email": "Correo electrónico",
-    "emailHint": "Solo para iniciar sesión. Sin boletines.",
     "codeSentTo": "Hemos enviado un código de seis dígitos a {{email}}.",
     "code": "Código",
     "continue": "Continuar",
@@ -838,7 +824,6 @@
     "recent": "Cantadas recientemente",
     "stoppedAt": "Detenida al {{percent}}",
     "stoppedHint": "No cuenta para las mejores puntuaciones ni las estrellas: la canción se detuvo antes del final",
-    "noScores": "Aún no hay puntuaciones guardadas: ¡canta algo!",
     "noScoresOther": "{{username}} todavía no ha guardado ninguna puntuación.",
     "notFound": "No hay ninguna cuenta con ese nombre.",
     "showMore": "Mostrar más",
@@ -1073,8 +1058,7 @@
     "aiChartsCount": "Te quedan {{left}} de {{daily}}",
     "aiChartsHint": "Nuestra IA crea karaokes para vídeos de YouTube que SingSpree aún no tiene. Puedes crear {{daily}} al día, y cada uno cuenta durante 24 horas.",
     "aiChartsNext": "Ya creaste los {{daily}}. El siguiente se libera a las {{time}}.",
-    "aiChartsBonus": "{{count}} al día hasta el {{date}}: nuestro agradecimiento por pasarte por Product Hunt.",
-    "aiChartsOffer": "Pásate por Product Hunt y, como agradecimiento, podrás crear {{count}} al día durante {{days}} días."
+    "aiChartsBonus": "{{count}} al día hasta el {{date}}: nuestro agradecimiento por pasarte por Product Hunt."
   },
   "camera": {
     "title": "Cámara",
@@ -1165,14 +1149,5 @@
     "picture": "Foto",
     "name": "Nombre",
     "behaviour": "Comportamiento"
-  },
-  "productHunt": {
-    "title": "SingSpree acaba de lanzarse en Product Hunt",
-    "text": "¡Pásate a saludar! Como agradecimiento por tu visita, puedes crear {{count}} karaokes con IA al día durante un mes.",
-    "visit": "Saludar",
-    "thanks": "¡Gracias! Puedes crear {{count}} karaokes con IA al día hasta el {{date}}.",
-    "thanksShort": "¡Gracias!",
-    "thanksSignIn": "¡Gracias! Tus {{count}} karaokes con IA al día te esperan:",
-    "close": "Cerrar"
   }
 }

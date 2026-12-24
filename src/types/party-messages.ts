@@ -6,7 +6,6 @@
 import type { ChartJob } from '../logic/chartJobs';
 import type { Difficulty } from '../logic/difficulty';
 import type { ScriptTitles } from '../logic/lyricsScripts';
-import type { NotesBatchMessage } from '../logic/WebsocketHandling';
 import type { QueueEntry } from '../components/QueuePanel';
 import type { VoiceSignal } from '../logic/voiceLink';
 
@@ -121,7 +120,6 @@ export interface NextSong {
 
 /** The server's JSON messages the party page reads, by `type` */
 export type PartyServerMessage =
-  | NotesBatchMessage
   | { type: 'party:queue_updated'; data: { queue?: QueueEntry[] } }
   // a song of the queue being charted moved on; one the queue refused (partyChartJobs.ts)
   | { type: 'party:chart_job'; data: { job?: ChartJob } }

@@ -75,5 +75,5 @@ export function cardPeople({ members = [], cohosts = [], owner = null, extras = 
   }));
   // The host and you first; the absent after the present
   const rank = (p: CardPerson) => (p.host ? 0 : p.me ? 1 : p.away ? 3 : 2);
-  return people.map((p, i) => ({ p, i })).sort((a, b) => rank(a.p) - rank(b.p) || a.i - b.i).map(({ p }) => p);
+  return people.sort((a, b) => rank(a) - rank(b));
 }

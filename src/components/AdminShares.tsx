@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { getAdminShares, type AdminShares as Shares, type ShareCounts } from '../logic/authApi';
@@ -13,7 +13,7 @@ import { FilterButtons, Hint, Loading, Section, panel } from './AdminParts';
 const DAYS = [7, 28, 365];
 const COLUMNS: (keyof ShareCounts)[] = ['links', 'sent', 'arrivals', 'parties', 'singers', 'accounts'];
 
-const AdminShares = ({ onError = () => {} }: { onError?: (e: unknown) => void }) => {
+const AdminShares = ({ onError }: { onError: (e: unknown) => void }) => {
   const { t, i18n } = useTranslation();
   const [days, setDays] = useState(28);
   const [data, setData] = useState<Pick<Shares, 'kinds' | 'top'> | null>(null); // (empty lists when it could not be read)
@@ -22,8 +22,8 @@ const AdminShares = ({ onError = () => {} }: { onError?: (e: unknown) => void })
     setData(null);
     getAdminShares(days).then(d => { if (active) setData(d); }).catch(e => { if (active) { setData({ kinds: [], top: [] }); onError(e); } });
     return () => { active = false; };
-  }, [days]); // eslint-disable-line react-hooks/exhaustive-deps
-  const fmt = (n: number) =>Number(n).toLocaleString(i18n.language);
+  }, [days, onError]);
+  const fmt = (n: number) => Number(n).toLocaleString(i18n.language);
   const total = (key: keyof ShareCounts) => (data?.kinds ?? []).reduce((sum, k) => sum + (k[key] ?? 0), 0);
   const cell = 'px-3 py-2 text-right tabular-nums whitespace-nowrap';
 
@@ -33,7 +33,7 @@ const AdminShares = ({ onError = () => {} }: { onError?: (e: unknown) => void })
       aside={<FilterButtons options={DAYS} value={days} onChange={setDays} label={d => t('admin.origins.days', { count: d })} />}
     >
       <Hint>{t('admin.shares.hint')}</Hint>
-      {!data ? <Loading>{t('sections.loading')}</Loading> : (
+      {!data ? <Loading /> : (
         <div className="grid grid-cols-1 gap-3">
           <div className={`${panel} overflow-x-auto`} data-admin-shares="">
             <table className="w-full text-sm">

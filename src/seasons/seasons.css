@@ -15,3 +15,15 @@ html[data-season] nav svg [fill="#00e5ff"], html[data-season] h1 svg [fill="#00e
 html[data-season] nav svg [stroke="#2eeaff"], html[data-season] h1 svg [stroke="#2eeaff"] { stroke: var(--sign-spree-2, #2eeaff); }
 html[data-season] nav svg [stroke="#e0fdff"], html[data-season] h1 svg [stroke="#e0fdff"] { stroke: var(--sign-spree-core, #e0fdff); }
 html[data-season] nav svg [stroke="#b8f9ff"], html[data-season] h1 svg [stroke="#b8f9ff"] { stroke: var(--sign-spree-light, #b8f9ff); }
+
+/* Glints on the hero wall (fireworks.tsx): each fades and shrinks now and then,
+   slowly and out of step with the others (their delays). Opacity and transform
+   only. */
+@keyframes season-twinkle {
+  0%, 100% { opacity: 0.95; transform: scale(1); }
+  50% { opacity: 0.25; transform: scale(0.6); }
+}
+.season-twinkle { animation: season-twinkle 3.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .season-twinkle { animation: none; }
+}

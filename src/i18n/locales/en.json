@@ -1,12 +1,10 @@
 {
   "hero": {
-    "tagline": "Turn any screen into a karaoke stage, for free.",
     "joinParty": "Join Party"
   },
   "search": {
     "placeholder": "Search songs or paste a YouTube URL...",
     "lookingUp": "Looking up video...",
-    "noMatch": "No match found for \"{{title}}\". This song is not in our database yet.",
     "videoNotFound": "This video could not be found.",
     "lookupFailed": "Failed to look up this video. Please try again.",
     "matchesFor": "Matches for \"{{title}}\"",
@@ -245,12 +243,7 @@
     "voicePitch": "Average pitch"
   },
   "activeSession": {
-    "label": "Active Party",
-    "asUser": "as {{username}} ({{role}})",
-    "host": "host",
-    "joiner": "joiner",
-    "rejoin": "Rejoin",
-    "leave": "Leave"
+    "host": "host"
   },
   "join": {
     "title": "Join Party",
@@ -311,7 +304,6 @@
     "apiUnreachable": "Could not reach singspree.com",
     "apiUnreachableHint": "The song could not be loaded. Check your connection and try again.",
     "retry": "Try again",
-    "micNotActive": "Mic not active",
     "defaultHost": "Host",
     "pickASong": "Pick a song to start the party",
     "browseSongs": "Browse Songs",
@@ -336,7 +328,6 @@
     "pickNextHint": "Pick the next song below — everyone follows",
     "people": "In this party",
     "copyLink": "Copy link",
-    "enlargeQr": "Enlarge QR code",
     "joiningSwitch": "Allow joining by QR code or link",
     "joiningClosed": "Joining is closed",
     "joiningClosedHint": "Only people already in the party can get back in.",
@@ -393,7 +384,6 @@
     "popInHint": "Close this window and show the queue in the party window again",
     "poppedOut": "The queue is open in its own window. Click to bring it to the front.",
     "nowPlaying": "Now playing",
-    "singing": "Singing",
     "moreSingers": "+{{count}} more",
     "searchOrPaste": "Search songs or paste a YouTube link",
     "addSong": "Add a song",
@@ -497,7 +487,6 @@
     "fixTiming": "Fix timing",
     "gapCorrection": "Gap Correction",
     "ms": "ms",
-    "save": "Save",
     "prevLine": "Prev line",
     "nextLine": "Next line",
     "lines": "lines",
@@ -506,8 +495,7 @@
     "localOnly": "Only on this device",
     "submitGlobal": "Submit for everyone",
     "submitted": "Submitted, thank you!",
-    "submitFailed": "Could not submit, please try again",
-    "signInToSubmit": "Sign in to submit your timing for everyone"
+    "submitFailed": "Could not submit, please try again"
   },
   "report": {
     "menu": "Report a problem",
@@ -759,7 +747,6 @@
     "signIn": "Sign in",
     "signOut": "Sign out",
     "createAccount": "Create account",
-    "username": "Username",
     "password": "Password",
     "newPassword": "New password",
     "passkeyHint": "A passkey is your device’s fingerprint, face or PIN – nothing to remember, nothing to leak.",
@@ -795,7 +782,6 @@
       "google_needed": "Add an e-mail address first"
     },
     "email": "E-mail address",
-    "emailHint": "Only used to sign you in. No newsletters.",
     "codeSentTo": "We sent a six-digit code to {{email}}.",
     "code": "Code",
     "continue": "Continue",
@@ -842,7 +828,6 @@
     "recent": "Recent plays",
     "stoppedAt": "Stopped at {{percent}}",
     "stoppedHint": "Not counted in best scores or stars: the song was stopped before its end",
-    "noScores": "No saved scores yet – go sing something!",
     "noScoresOther": "{{username}} has not saved a score yet.",
     "notFound": "No account with that name.",
     "showMore": "Show more",
@@ -1980,8 +1965,7 @@
     "aiChartsCount": "{{left}} of {{daily}} left",
     "aiChartsHint": "Our AI makes karaoke charts for YouTube videos SingSpree doesn't have yet. You can make {{daily}} a day, and each one counts for 24 hours.",
     "aiChartsNext": "You've made all {{daily}}. The next one frees up at {{time}}.",
-    "aiChartsBonus": "{{count}} a day until {{date}}: our thank-you for stopping by on Product Hunt.",
-    "aiChartsOffer": "Stop by on Product Hunt, and as a thank-you you can make {{count}} a day for {{days}} days."
+    "aiChartsBonus": "{{count}} a day until {{date}}: our thank-you for stopping by on Product Hunt."
   },
   "camera": {
     "title": "Camera",
@@ -2072,14 +2056,5 @@
     "picture": "Picture",
     "name": "Name",
     "behaviour": "Behavior"
-  },
-  "productHunt": {
-    "title": "SingSpree just launched on Product Hunt",
-    "text": "Come say hi! As a thank-you for stopping by, you can make {{count}} AI karaoke charts a day for a month.",
-    "visit": "Say hi",
-    "thanks": "Thank you! You can make {{count}} AI karaoke charts a day until {{date}}.",
-    "thanksShort": "Thank you!",
-    "thanksSignIn": "Thank you! Your {{count}} AI karaoke charts a day are waiting for you:",
-    "close": "Close"
   }
 }

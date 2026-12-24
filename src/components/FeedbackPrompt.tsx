@@ -1,14 +1,13 @@
-import React, { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { sendFeedback } from "../logic/authApi";
 import { platformHints } from "../logic/platformHints";
 import { trackEvent } from "../logic/track";
 import { ask, closePrompt, engage, feedbackCounts, markAnswered, moveOn, useFeedbackPrompt, type FeedbackPlace } from "../logic/feedbackPrompt";
 import { useCardRoom } from "../logic/songPrompt";
+import { promptPlaceClass, usePromptMoments } from "./promptCard";
 
 const MAX_COMMENT = 1000;
-/** The home page asks a moment after it has settled, not as it appears */
-const HOME_DELAY_MS = 2500;
 const THANKS_MS = 2500;
 
 /** Who is asked, as the party page knows it */
@@ -52,24 +51,11 @@ const FeedbackPrompt = ({ where, between = false, getContext }: FeedbackPromptPr
   const [phase, setPhase] = useState<Phase>('ask');
   const [failed, setFailed] = useState(false);
   const saved = useRef<{ id: number; token: string } | null>(null);
+  const lastSent = useRef<Promise<void>>(Promise.resolve());
   const contextRef = useRef(getContext);
   contextRef.current = getContext;
 
-  // The party page asks when the score screen comes up; the next song takes an untouched card away
-  useEffect(() => {
-    if (where !== 'party') return;
-    if (between) ask('party'); else moveOn();
-  }, [where, between]);
-
-  // The home page asks once it has settled
-  useEffect(() => {
-    if (where !== 'home') return undefined;
-    const timer = setTimeout(() => ask('home'), HOME_DELAY_MS);
-    return () => clearTimeout(timer);
-  }, [where]);
-
-  // Leaving the page takes the card along, touched or not (the stars are sent already)
-  useEffect(() => () => moveOn(true), []);
+  usePromptMoments(where, between, { ask, moveOn }); // (a card taken along loses nothing: its stars are sent already)
 
   // A new card starts empty, and counts as shown
   useEffect(() => {
@@ -88,7 +74,12 @@ const FeedbackPrompt = ({ where, between = false, getContext }: FeedbackPromptPr
 
   if (!open) return null;
 
-  const send = async (stars: number, words = '') => {
+  // One after the other: a second star tapped while the first is on its way changes that answer instead of making another
+  const send = (stars: number, words: string) => {
+    lastSent.current = lastSent.current.catch(() => {}).then(() => sendNow(stars, words));
+    return lastSent.current;
+  };
+  const sendNow = async (stars: number, words: string) => {
     const ctx = contextRef.current?.() ?? {};
     const answer = await sendFeedback({
       rating: stars,
@@ -132,16 +123,12 @@ const FeedbackPrompt = ({ where, between = false, getContext }: FeedbackPromptPr
   };
 
   const shown = hover || rating;
-  const place = where === 'party'
-    ? 'z-[60] bottom-2 inset-x-2 mx-auto max-w-sm lg:bottom-4 lg:inset-x-auto lg:right-4 lg:mx-0 lg:w-80'
-    : 'z-50 bottom-14 inset-x-3 sm:inset-x-auto sm:right-4 sm:w-80';
-
   return (
     <section
       ref={room}
       aria-labelledby="feedback-title"
       data-feedback-prompt=""
-      className={`pop fixed rounded-2xl p-4 shadow-[0_12px_40px_rgba(0,0,0,0.45)] animate-slide-up ${place}`}
+      className={`pop fixed rounded-2xl p-4 shadow-[0_12px_40px_rgba(0,0,0,0.45)] animate-slide-up ${promptPlaceClass(where)}`}
     >
       <div className="flex items-start gap-2">
         <div id="feedback-title" className="flex-1 min-w-0 text-white text-[15px] font-semibold tracking-[-0.01em] leading-snug">

@@ -144,7 +144,7 @@ const isLink = (el: Element): el is HTMLLinkElement => el.nodeName === 'LINK';
  * one sheet in production, but the dev server swaps style text on every edit
  * and a lazily loaded chunk can add a sheet. Returns a function that stops it.
  */
-export function mirrorStyles(fromDoc: Document, toDoc: Document): () => void {
+function mirrorStyles(fromDoc: Document, toDoc: Document): () => void {
   const clones = new Map<Element, Element>();
   const sync = () => {
     for (const [orig, clone] of clones) {
@@ -175,28 +175,28 @@ export function mirrorStyles(fromDoc: Document, toDoc: Document): () => void {
  * viewport, icon and styles, and an empty element for the portal.
  * Returns { container, dispose }.
  */
-export function preparePopoutDocument(win: Window, { title = '', sourceDoc = document, rootId = 'popout-root' }: { title?: string; sourceDoc?: Document; rootId?: string } = {}) {
+function preparePopoutDocument(win: Window, title: string, rootId: string) {
   const doc = win.document;
   // A window of that name still open from an earlier page holds its leftovers
   doc.head.textContent = '';
   doc.body.textContent = '';
-  doc.documentElement.lang = sourceDoc.documentElement.lang || 'en';
+  doc.documentElement.lang = document.documentElement.lang || 'en';
   const viewport = doc.createElement('meta');
   viewport.name = 'viewport';
   viewport.content = 'width=device-width, initial-scale=1';
   doc.head.appendChild(viewport);
-  const icon = sourceDoc.querySelector<HTMLLinkElement>('link[rel~="icon"]');
+  const icon = document.querySelector<HTMLLinkElement>('link[rel~="icon"]');
   if (icon) {
     const copy = doc.importNode(icon, true);
     copy.href = icon.href;
     doc.head.appendChild(copy);
   }
   doc.title = title;
-  const stopMirror = mirrorStyles(sourceDoc, doc);
+  const dispose = mirrorStyles(document, doc);
   const container = doc.createElement('div');
   container.id = rootId;
   doc.body.appendChild(container);
-  return { container, dispose: stopMirror };
+  return { container, dispose };
 }
 
 /**
@@ -356,12 +356,12 @@ export function createPopout({ name, prepare, host = window, sizeKey = null, siz
  * React binding: [state, popout] for a window that lives as long as the
  * calling component. See createPopout for both.
  */
-export function usePopout({ name, title, sizeKey, size }: { name: string; title?: string; sizeKey?: string | null; size?: PopupSize }): [PopoutState<HTMLDivElement>, Popout<HTMLDivElement>] {
+export function usePopout({ name, title, sizeKey, size }: { name: string; title: string; sizeKey?: string | null; size?: PopupSize }): [PopoutState<HTMLDivElement>, Popout<HTMLDivElement>] {
   const [popout] = useState(() => createPopout({
     name,
     sizeKey,
     size,
-    prepare: (win) => preparePopoutDocument(win, { title, rootId: `${name}-root` }),
+    prepare: (win) => preparePopoutDocument(win, title, `${name}-root`),
   }));
   const state = useSyncExternalStore(popout.subscribe, popout.getSnapshot, popout.getSnapshot);
   useEffect(() => popout.start(), [popout]);

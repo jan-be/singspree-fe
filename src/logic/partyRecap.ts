@@ -81,15 +81,3 @@ export async function takeSource(partyId: string, takeId: string, { keptBy }: { 
   const src = URL.createObjectURL(await resp.blob());
   return { src, revoke: () => URL.revokeObjectURL(src) };
 }
-
-/** What the night comes to: songs sung (finished or not), finished ones, and the best of those */
-export function nightSummary<B>(recap: { songs?: readonly { partial?: boolean; takes?: readonly unknown[] }[]; best?: B | null } | null | undefined):
-  { sung: number; finished: number; best: B | null; takes: number } {
-  const songs = recap?.songs ?? [];
-  return {
-    sung: songs.length,
-    finished: songs.filter(s => !s.partial).length,
-    best: recap?.best ?? null,
-    takes: songs.reduce((n, s) => n + (s.takes?.length ? 1 : 0), 0),
-  };
-}

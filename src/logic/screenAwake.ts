@@ -30,6 +30,7 @@ export function keepScreenAwake(playing: () => boolean, nav: { wakeLock?: WakeLo
   if (!lock || typeof document === 'undefined') return () => {};
   let sentinel: Sentinel | null = null;
   let asking = false;
+  let stopped = false;
   let refusedAt = -Infinity;
   let lastPlaying = -Infinity;
 
@@ -37,6 +38,7 @@ export function keepScreenAwake(playing: () => boolean, nav: { wakeLock?: WakeLo
     if (sentinel || asking || document.visibilityState !== 'visible' || performance.now() - refusedAt < RETRY_MS) return;
     asking = true;
     lock.request('screen').then(s => {
+      if (stopped) { s.release().catch(() => { /* already let go */ }); return; }
       sentinel = s;
       s.addEventListener('release', () => { if (sentinel === s) sentinel = null; });
     }, () => { refusedAt = performance.now(); }).finally(() => { asking = false; });
@@ -58,6 +60,7 @@ export function keepScreenAwake(playing: () => boolean, nav: { wakeLock?: WakeLo
   const id = setInterval(check, 2000);
   document.addEventListener('visibilitychange', check);
   return () => {
+    stopped = true;
     clearInterval(id);
     document.removeEventListener('visibilitychange', check);
     release();

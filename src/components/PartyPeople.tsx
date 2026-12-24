@@ -6,6 +6,8 @@ import { playerHue, type PlayerColors } from '../logic/playerColor';
 import type { AvatarPaths } from '../logic/avatar';
 
 const SHOWN = 8;
+/** An avatar's width in the row (px) */
+const SIZE = 28;
 
 export interface PartyPeopleProps {
   /** the usernames in the party, in the order they came */
@@ -15,7 +17,6 @@ export interface PartyPeopleProps {
   currentUserName: string;
   /** goes along when someone reports a picture */
   partyId?: string;
-  size?: number;
 }
 
 /**
@@ -25,7 +26,7 @@ export interface PartyPeopleProps {
  * Someone else's picture opens larger underneath on a tap, with "Report
  * picture" (inline: the queue panel clips anything that would float).
  */
-const PartyPeople = ({ members = [], playerAvatars, playerColors, currentUserName, partyId, size = 28 }: PartyPeopleProps) => {
+const PartyPeople = ({ members = [], playerAvatars, playerColors, currentUserName, partyId }: PartyPeopleProps) => {
   const { t } = useTranslation();
   const [open, setOpen] = useState<string | null>(null); // the username whose picture is shown larger
   if (members.length === 0) return null;
@@ -39,26 +40,25 @@ const PartyPeople = ({ members = [], playerAvatars, playerColors, currentUserNam
         <ul className="flex items-center flex-shrink-0" aria-label={t('party.people')}>
           {shown.map((name, i) => {
             const title = name === currentUserName ? `${name} (${t('queue.you')})` : name;
-            const avatar = <Avatar username={name} src={playerAvatars?.[name]} hue={playerHue(playerColors, name)} size={size} />;
+            const face = (
+              <>
+                <Avatar username={name} src={playerAvatars?.[name]} hue={playerHue(playerColors, name)} size={SIZE} />
+                <span className="sr-only">{name}</span>
+              </>
+            );
             const canOpen = name !== currentUserName && Boolean(playerAvatars?.[name]);
             return (
               <li key={name} title={title} className={`rounded-full ring-2 ring-[#251e48] ${i ? '-ml-1.5' : ''}`} style={{ zIndex: SHOWN - i }}>
                 {canOpen ? (
                   <button type="button" onClick={() => setOpen(o => (o === name ? null : name))} aria-expanded={open === name} className="block rounded-full">
-                    {avatar}
-                    <span className="sr-only">{name}</span>
+                    {face}
                   </button>
-                ) : (
-                  <>
-                    {avatar}
-                    <span className="sr-only">{name}</span>
-                  </>
-                )}
+                ) : face}
               </li>
             );
           })}
           {more > 0 && (
-            <li className="-ml-1.5 rounded-full ring-2 ring-[#251e48] bg-white/[0.12] text-white/80 text-[11px] font-semibold tabular-nums grid place-items-center" style={{ width: size, height: size }} title={ordered.slice(SHOWN).join(', ')}>
+            <li className="-ml-1.5 rounded-full ring-2 ring-[#251e48] bg-white/[0.12] text-white/80 text-[11px] font-semibold tabular-nums grid place-items-center" style={{ width: SIZE, height: SIZE }} title={ordered.slice(SHOWN).join(', ')}>
               +{more}
             </li>
           )}

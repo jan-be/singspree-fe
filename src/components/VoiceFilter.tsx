@@ -8,7 +8,7 @@ import { VOICE_MIN, VOICE_MAX, noteName, windowOf, endsOf, sameWindow, type Voic
 /** How many songs sit at each pitch (backend GET /songs/pitches), fetched once */
 let histogram: Promise<Map<number, number>> | null = null;
 const loadHistogram = () => (histogram ??= fetch(`${apiUrl}/songs/pitches`)
-  .then(r => r.json())
+  .then(r => { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
   .then(j => new Map<number, number>((j.data ?? []).map((b: { pitch: number; count: number }) => [b.pitch, b.count])))
   .catch(() => { histogram = null; return new Map<number, number>(); }));
 

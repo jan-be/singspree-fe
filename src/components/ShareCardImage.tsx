@@ -30,9 +30,6 @@ import type { Translate } from "../types/i18n";
  * runs over, shrinks the art.
  */
 
-/** The translate function the card is given (react-i18next's `t` fits it) */
-export type { Translate };
-
 /** One singer on the card: an entry of logic/shareImage.ts rankByScore (a song's end score with its rank) */
 export interface ShareCardSinger {
   username: string;
@@ -46,9 +43,6 @@ export interface ShareCardSinger {
   achievements?: string[] | null;
 }
 
-/** The song's names for the card (logic/shareImage.ts cardNames) */
-export type ShareCardNames = SongNames;
-
 /** A badge under the score: the new best, or an achievement (logic/achievements.ts achievementInfo) */
 interface CardBadge {
   key: string;
@@ -61,7 +55,8 @@ interface CardBadge {
 export type ShareCardLayer = "base" | "result";
 
 export interface ShareCardImageProps {
-  names: ShareCardNames;
+  /** logic/shareImage.ts cardNames */
+  names: SongNames;
   me: ShareCardSinger;
   ranked: ShareCardSinger[];
   rows: ShareCardSinger[];
@@ -88,6 +83,16 @@ const hsl = (h: number, l = 60, a = 1) => `hsla(${Math.round(h) % 360}, 100%, ${
 // from one line (Devanagari, Bengali, …); labels in those keep their spacing
 const JOINED = /[֐-ࣿऀ-෿฀-๿]/;
 const spaced = (text: string, em: string) => (JOINED.test(text) ? "normal" : em);
+
+/** A small outlined label: a duet's part, a level. `small`: in the leaderboard's rows */
+const Tag = ({ text, small = false }: { text: string; small?: boolean }) => (
+  <span style={{
+    fontSize: small ? 13 : 15, fontWeight: 800, letterSpacing: spaced(text, small ? "0.06em" : "0.08em"), textTransform: "uppercase", whiteSpace: "nowrap", flexShrink: 0,
+    color: "#ead0ff", border: `1.5px solid rgba(180,74,255,${small ? 0.65 : 0.75})`, borderRadius: 999, padding: small ? "2px 9px" : "3px 12px",
+  }}>
+    {text}
+  </span>
+);
 
 // Podium colours: the rank sticker's face and ink, the leaderboard's numbers
 const PODIUM = [
@@ -242,7 +247,7 @@ const Wordmark = ({ height }: { height: number }) => (
 const Gap = ({ min }: { min: number }) => <div style={{ flex: "1 1 0", minHeight: min }} />;
 
 /**
- * `layer`, for the share video (logic/shareImage.ts renderShareLayers): "base"
+ * `layer`, for the share video (logic/shareImage.ts "The share video's layers"): "base"
  * is the card before its result, without the score, the earned stars, the
  * lit bars and the badges; "result" only those, on nothing, laid out where
  * they sit on the whole card. Without it, the whole card.
@@ -328,11 +333,7 @@ const ShareCardImage = React.forwardRef<HTMLDivElement, ShareCardImageProps>(fun
         <span style={{ fontSize: 18, fontWeight: 800, letterSpacing: spaced(eyebrow, "0.16em"), textTransform: "uppercase", color: hsl(hue, 80, 0.95) }}>
           {eyebrow}
         </span>
-        {duetLabel && (
-          <span style={{ fontSize: 15, fontWeight: 800, letterSpacing: spaced(duetLabel, "0.08em"), textTransform: "uppercase", color: "#ead0ff", border: "1.5px solid rgba(180,74,255,0.75)", borderRadius: 999, padding: "3px 12px" }}>
-            {duetLabel}
-          </span>
-        )}
+        {duetLabel && <Tag text={duetLabel} />}
       </div>
       <div
         data-fit="title" data-fit-max={dense ? 46 : 54} data-fit-min="32" data-fit-lines={solo ? 3 : 2} data-fit-lh="1.1"
@@ -362,11 +363,7 @@ const ShareCardImage = React.forwardRef<HTMLDivElement, ShareCardImageProps>(fun
         <span data-fit="name" data-fit-max={dense ? 24 : 27} data-fit-min="20" data-fit-lines="1" data-fit-lh="1.2" dir="auto" style={{ fontSize: 27, fontWeight: 800, lineHeight: 1.2, color: hsl(hue, 78), overflowWrap: "anywhere", wordBreak: "break-word" }}>
           {me.username}
         </span>
-        {me.difficulty && (
-          <span data-difficulty={me.difficulty} style={{ fontSize: 15, fontWeight: 800, letterSpacing: spaced(t(`difficulty.${me.difficulty}`), "0.08em"), textTransform: "uppercase", whiteSpace: "nowrap", color: "#ead0ff", border: "1.5px solid rgba(180,74,255,0.75)", borderRadius: 999, padding: "3px 12px", flexShrink: 0 }}>
-            {t(`difficulty.${me.difficulty}`)}
-          </span>
-        )}
+        {me.difficulty && <Tag text={t(`difficulty.${me.difficulty}`)} />}
       </div>
       <div style={{ display: "flex", alignItems: "baseline", justifyContent: "center", gap: 12 }}>
         <span data-glow={perfect ? "rgba(255,190,30,0.7)" : hsl(hue, 58, 0.6)} data-glow-blur="34" data-glow-text data-anim="score" data-score={me.score} style={{
@@ -425,16 +422,8 @@ const ShareCardImage = React.forwardRef<HTMLDivElement, ShareCardImageProps>(fun
                   <span dir="auto" style={{ flex: 1, minWidth: 0, fontSize: 21, fontWeight: mine ? 800 : 600, color: mine ? hsl(hue, 80) : "rgba(255,255,255,0.88)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
                     {p.username}
                   </span>
-                  {p.part && (
-                    <span style={{ fontSize: 13, fontWeight: 800, letterSpacing: spaced(t('party.duetP1'), "0.06em"), textTransform: "uppercase", color: "#ead0ff", border: "1.5px solid rgba(180,74,255,0.65)", borderRadius: 999, padding: "2px 9px", flexShrink: 0 }}>
-                      {p.part === 2 ? t('party.duetP2') : t('party.duetP1')}
-                    </span>
-                  )}
-                  {p.difficulty && (
-                    <span style={{ fontSize: 13, fontWeight: 800, letterSpacing: spaced(t(`difficulty.${p.difficulty}`), "0.06em"), textTransform: "uppercase", whiteSpace: "nowrap", color: "#ead0ff", border: "1.5px solid rgba(180,74,255,0.65)", borderRadius: 999, padding: "2px 9px", flexShrink: 0 }}>
-                      {t(`difficulty.${p.difficulty}`)}
-                    </span>
-                  )}
+                  {p.part && <Tag small text={p.part === 2 ? t('party.duetP2') : t('party.duetP1')} />}
+                  {p.difficulty && <Tag small text={t(`difficulty.${p.difficulty}`)} />}
                   <MiniStars stars={p.stars ?? 0} gold={`${uid}-g${p.rank}`} />
                   <span style={{ width: 88, textAlign: "right", fontSize: 21, fontWeight: 800, fontVariantNumeric: "tabular-nums", color: mine ? "#fff" : "rgba(255,255,255,0.75)" }}>
                     {p.score.toLocaleString()}

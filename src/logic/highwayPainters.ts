@@ -9,7 +9,7 @@
  *                             notes), drawn by paint(painter) while `key` stays
  *   backdrop()                the translucent band behind the notes (highwayPaint.ts)
  *   line(x0, y, x1, width, color)              a horizontal hairline
- *   noteRect(x, y, w, h, r, fill, stroke, alpha, kind)    kind: 'rap', 'free' or none
+ *   noteRect(x, y, w, h, r, fill, stroke, alpha, kind)    kind: 'rap', 'free' or none (a filled, outlined rounded box)
  *   specialOutline(x, y, w, h, r, alpha, withHalo)
  *   star(x, y, color)
  *   group(fn)                 fn's boxes and pictures may be drawn as two
@@ -25,7 +25,6 @@
  *   fillRoundRect(x, y, w, h, r, color) / fillRect(x, y, w, h, color)
  *   circle(x, y, r, color)
  *   fade(width)               the side fades (erases what is drawn so far)
- *   box(x, y, w, h, r, fill, stroke, alpha)    a filled, outlined rounded box
  *   text(text, x, y, style)   style: { font, align, baseline, fill, stroke, lineWidth, alpha }
  *   measure(text, font)       the text's width in CSS pixels
  *   image(picture, x, y, w, h, alpha)
@@ -173,17 +172,13 @@ export class Canvas2DPainter implements HighwayPainter {
     const { ctx } = this;
     if (kind === "free") {
       ctx.globalAlpha = alpha * FREE_FILL;
-      roundRect(ctx, x, y, w, h, r);
-      ctx.fillStyle = fill;
-      ctx.fill();
+      this.fillRoundRect(x, y, w, h, r, fill);
       ctx.globalAlpha = 1;
       return;
     }
     const isRap = kind === "rap";
     ctx.globalAlpha = isRap ? alpha * RAP_FILL : alpha;
-    roundRect(ctx, x, y, w, h, r);
-    ctx.fillStyle = fill;
-    ctx.fill();
+    this.fillRoundRect(x, y, w, h, r, fill); // (its path is the edge's too)
     if (isRap) {
       ctx.globalAlpha = alpha;
       ctx.setLineDash([3, 2]);
@@ -254,15 +249,8 @@ export class Canvas2DPainter implements HighwayPainter {
   }
 
   dot(x: number, y: number, haloR: number, haloColor: string, r: number, color: string) {
-    const { ctx } = this;
-    ctx.beginPath();
-    ctx.arc(x, y, haloR, 0, Math.PI * 2);
-    ctx.fillStyle = haloColor;
-    ctx.fill();
-    ctx.beginPath();
-    ctx.arc(x, y, r, 0, Math.PI * 2);
-    ctx.fillStyle = color;
-    ctx.fill();
+    this.circle(x, y, haloR, haloColor);
+    this.circle(x, y, r, color);
   }
 
   // Three strokes (wide halo, main line, bright core) give the glow
@@ -315,18 +303,6 @@ export class Canvas2DPainter implements HighwayPainter {
     const { ctx } = this;
     if (ctx instanceof CanvasRecorder) ctx.special("fade", width);
     else fadeEdges(ctx, width, this.caches.fade);
-  }
-
-  box(x: number, y: number, w: number, h: number, r: number, fill: string, stroke: string, alpha: number) {
-    const { ctx } = this;
-    ctx.globalAlpha = alpha;
-    ctx.fillStyle = fill;
-    roundRect(ctx, x, y, w, h, r);
-    ctx.fill();
-    ctx.lineWidth = 1;
-    ctx.strokeStyle = stroke;
-    ctx.stroke();
-    ctx.globalAlpha = 1;
   }
 
   text(text: string, x: number, y: number, { font, align, baseline, fill, stroke, lineWidth, alpha = 1, stretch = 1 }: TextStyle) {

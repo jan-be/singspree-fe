@@ -10,6 +10,7 @@ import type { AchievementItem } from './achievements';
 import type { Difficulty } from './difficulty';
 import type { BusyReason, ChartAccessLevel, ChartRoute, GeneratorName, JobFilter, JobOrigin } from './chartJobAdmin';
 import type { ChartJobStatus } from './chartJobs';
+import type { SettingValue } from './settingsUse';
 import type { TrendsData } from './trends';
 
 /**
@@ -21,7 +22,9 @@ import type { TrendsData } from './trends';
 export class ApiError extends Error {
   declare code: string;
   declare status: number;
-  constructor(code: string, message: string, status: number) { super(message); this.code = code; this.status = status; }
+  /** the whole answer: a refused karaoke version names the original song (`query`) */
+  declare data: unknown;
+  constructor(code: string, message: string, status: number, data: unknown = null) { super(message); this.code = code; this.status = status; this.data = data; }
 }
 
 // ── What the server answers (dates arrive as ISO strings) ────────────────
@@ -638,9 +641,6 @@ export interface AdminShares {
   top: (Omit<ShareCounts, 'links'> & { userId: number | null; name: string | null; guest?: boolean })[];
 }
 
-/** A setting's value: one of a choice's names, a switch's on or off, a slider's number (backend settingsUse.ts) */
-export type SettingValue = string | number | boolean;
-
 /** One setting of the party page over the days asked for (GET /admin/settings-use) */
 export interface AdminSettingUse {
   name: string;
@@ -1002,23 +1002,22 @@ interface Envelope {
   error?: string;
 }
 
-async function call<T = Envelope>(method: string, path: string, body?: unknown): Promise<T> {
-  let r: Response;
-  // A Blob (a picture) goes as itself, with its own type; anything else as JSON
-  const raw = typeof Blob !== 'undefined' && body instanceof Blob;
-  try {
-    r = await fetch(`${apiUrl}${path}`, {
-      method,
-      headers: body !== undefined ? { 'Content-Type': raw ? body.type : 'application/json' } : undefined,
-      body: body !== undefined ? (raw ? body : JSON.stringify(body)) : undefined,
-    });
-  } catch {
-    throw new ApiError('network', 'Could not reach the server', 0);
-  }
+export const request = async (method: string, path: string, init: RequestInit = {}) => {
+  try { return await fetch(`${apiUrl}${path}`, { method, ...init }); } catch { throw new ApiError('network', 'Could not reach the server', 0); }
+};
+/** An answer's body, or the server's reason thrown */
+export async function answer<T = Envelope>(r: Response): Promise<T> {
   let json: Envelope | null = null;
   try { json = await r.json(); } catch { /* no body */ }
-  if (!r.ok || json?.success === false) throw new ApiError(json?.code ?? 'network', json?.error ?? `Request failed (${r.status})`, r.status);
+  if (!r.ok || json?.success === false) throw new ApiError(json?.code ?? 'network', json?.error ?? `Request failed (${r.status})`, r.status, json);
   return json as T;
+}
+export async function call<T = Envelope>(method: string, path: string, body?: unknown): Promise<T> {
+  // A Blob (a picture) goes as itself, with its own type; anything else as JSON
+  const raw = typeof Blob !== 'undefined' && body instanceof Blob;
+  return answer<T>(await request(method, path, body === undefined ? {} : {
+    headers: { 'Content-Type': raw ? body.type : 'application/json' }, body: raw ? body : JSON.stringify(body),
+  }));
 }
 const get = <T = Envelope>(path: string) => call<T>('GET', path);
 const post = <T = Envelope>(path: string, body: unknown = {}) => call<T>('POST', path, body);
@@ -1128,9 +1127,9 @@ export const submitGapCorrection = (songId: string, gap: number) => call<{ gap: 
 
 /** What is wrong with a song: { kinds, comment?, context?, nickname?, partyId?, sessionId? } (anyone, guests too). */
 export const reportSong = (songId: string, report: SongReportRequest) => post<{ id: number; merged: boolean }>(`/songs/${encodeURIComponent(songId)}/reports`, report);
-/** Stars (and later a comment) for SingSpree: { id, token } to change the answer with */
 /** Leaves an address for one of the apps (the /android and /ios pages) */
 export const signUpForApp = (platform: AppPlatform, email: string, lang: string) => post('/app-signups', { platform, email, lang });
+/** Stars (and later a comment) for SingSpree: { id, token } to change the answer with */
 export const sendFeedback = (feedback: FeedbackRequest) => post<{ id: number; token: string }>('/feedback', { ...feedback, guestId: getGuestId() });
 
 export const passkeysSupported = () => browserSupportsWebAuthn();
@@ -1188,10 +1187,6 @@ export const getSuggestions = () => get<{ data: FriendSuggestion[] }>('/friends/
 export const requestFriend = (username: string) => post<{ relation: Relation }>('/friends/request', { username }).then(j => j.relation);
 export const acceptFriend = (username: string) => post<{ relation: Relation }>('/friends/accept', { username }).then(j => j.relation);
 export const removeFriend = (username: string) => call<{ relation: Relation }>('DELETE', `/friends/${encodeURIComponent(username)}`).then(j => j.relation);
-/**
- * { friendRequests: [{ username, createdAt, isNew }], achievements: [{ key, unlockedAt, isNew }], unseen }:
- * pending requests to you and the achievements you recently earned, each newest first
- */
 /** Someone on your block list (backend userBlocks.ts; logic/blocks.ts keeps the list) */
 export interface BlockedPerson { username: string; avatar: string | null }
 export const getBlocks = () => get<{ data: BlockedPerson[] }>('/me/blocks').then(j => j.data);
@@ -1212,8 +1207,7 @@ export const unsubscribeByLink = (t: string, on = false) =>
 
 /** Numbers for the tiles plus every party running right now. */
 export const getAdminOverview = () => get<{ data: AdminOverview }>('/admin/overview').then(j => j.data);
-/** How each site stands and where people sang over the last `days`; null where there is one site */
-/** (the hours of the day come in this browser's time zone) */
+/** How each site stands and where people sang over the last `days` (the hours of the day in this browser's time zone); null where there is one site */
 export const getAdminSites = (days = 7) => {
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   return get<{ data: AdminSites | null }>(`/admin/sites?days=${days}${zone ? `&tz=${encodeURIComponent(zone)}` : ''}`).then(j => j.data);
@@ -1237,16 +1231,13 @@ export const adminDeleteUser = (id: number) => call('DELETE', `/admin/users/${id
 /** Remove someone's profile picture (moderation). */
 export const adminRemoveAvatar = (id: number) => call('DELETE', `/admin/users/${id}/avatar`);
 export const adminCloseParty = (partyId: string) => post(`/admin/parties/${encodeURIComponent(partyId)}/close`);
-/** Where the visitors of the last `days` came from: { days, referrers, arrivals (our own links), direct, countries }. */
+/** Where the visitors of the last `days` came from. */
 export const getAdminOrigins = (days = 30) => get<{ data: AdminOrigins }>(`/admin/origins?days=${days}`).then(j => j.data);
-/**
- * Share links of the last `days` (backend referrals.ts): { days, kinds: [{ kind, links, sent, arrivals, parties, singers, accounts }],
- * top: [{ userId, name, guest, sent, arrivals, parties, singers, accounts }] }.
- */
+/** Share links of the last `days` (backend referrals.ts) */
 export const getAdminShares = (days = 28) => get<{ data: AdminShares }>(`/admin/shares?days=${days}`).then(j => j.data);
-/** What the players of the last `days` ran on: { days, os, browsers, devices }, each [{ name, sessions, plays }]. */
+/** What the players of the last `days` ran on. */
 export const getAdminDevices = (days = 30) => get<{ data: AdminDevices }>(`/admin/devices?days=${days}`).then(j => j.data);
-/** How songs were found in the last `days`: { days, picks, searches, topMissed, topAsked, youtube }. */
+/** How songs were found in the last `days`. */
 export const getAdminDiscovery = (days = 30) => get<{ data: AdminDiscovery }>(`/admin/discovery?days=${days}`).then(j => j.data);
 export const getAdminOutbound = (days = 30) => get<{ data: AdminOutbound }>(`/admin/outbound?days=${days}`).then(j => j.data);
 /**
@@ -1254,16 +1245,18 @@ export const getAdminOutbound = (days = 30) => get<{ data: AdminOutbound }>(`/ad
  * had that setting off its usual value and its latest changes.
  */
 export const getAdminSettingsUse = (days = 28, name?: string) => get<{ data: AdminSettingsUse }>(`/admin/settings-use?days=${days}${name ? `&name=${encodeURIComponent(name)}` : ''}`).then(j => j.data);
-/** { data: reports, hasMore, counts: { open, resolved, dismissed } }; status 'open' | 'resolved' | 'dismissed' | 'all' */
 export const getAdminReports = (status: SongReportStatus | 'all' = 'open', offset = 0, limit = 20) =>
   get<ReportsPage<AdminSongReport, SongReportStatus>>(`/admin/reports?status=${status}&offset=${offset}&limit=${limit}`);
-/** `reply`: a line for the reporter (their bell, and their inbox where they want that) */
-/** `notify`: also tell the reporter ("Fixed and notify"; a dismissed report tells them only with a `reply` line) */
-export const adminReviewReport = (id: number, status: SongReportStatus, note?: string, reply?: string, notify = false) => call<{ data: { id: number; songId: string; status: SongReportStatus } }>('PATCH', `/admin/reports/${id}`, { status, ...(note ? { note } : {}), ...(notify ? { notify: true } : {}), ...(notify && reply ? { reply } : {}) }).then(j => j.data);
-/** How people like SingSpree in the last `days` (0: all): { data: answers, hasMore, summary } */
+/**
+ * `reply`: a line for the reporter (their bell, and their inbox where they want that); `notify`: also tell the
+ * reporter ("Fixed and notify"; a dismissed report tells them only with a `reply` line)
+ */
+export const adminReviewReport = (id: number, status: SongReportStatus, reply?: string, notify = false) =>
+  call('PATCH', `/admin/reports/${id}`, { status, ...(notify ? { notify: true } : {}), ...(notify && reply ? { reply } : {}) });
+/** How people like SingSpree in the last `days` (0: all) */
 export const getAdminFeedback = (days = 0, filter: FeedbackFilter = 'all', offset = 0, limit = 20) =>
   get<Paged<AdminFeedback> & { summary: FeedbackSummary }>(`/admin/feedback?days=${days}&filter=${filter}&offset=${offset}&limit=${limit}`);
-/** The addresses left for an app: { data, counts: { waiting, added } } */
+/** The addresses left for an app */
 export const getAdminAppSignups = (platform: AppPlatform, status: AppSignupStatus) =>
   get<{ data: AdminAppSignup[]; counts: Record<AppSignupStatus, number> }>(`/admin/app-signups?platform=${platform}&status=${status}`);
 /** An Android tester is on the list in Play Console: mails them the test's link; `mailed` false when no mail could go out (a test address, no mail key) */
@@ -1273,7 +1266,7 @@ export const adminRemoveAppSignup = (id: number) => call('DELETE', `/admin/app-s
 export const getAdminAvatarReports = (status: AvatarReportStatus | 'all' = 'open', offset = 0, limit = 20) =>
   get<ReportsPage<AdminAvatarReport, AvatarReportStatus>>(`/admin/avatar-reports?status=${status}&offset=${offset}&limit=${limit}`);
 /** Dismiss a picture report, or open it again ('dismissed' | 'open'); removing the picture is adminRemoveAvatar. */
-export const adminReviewAvatarReport = (id: number, status: 'dismissed' | 'open') => call<{ data: { id: number; userId: string; status: AvatarReportStatus } }>('PATCH', `/admin/avatar-reports/${id}`, { status }).then(j => j.data);
+export const adminReviewAvatarReport = (id: number, status: 'dismissed' | 'open') => call('PATCH', `/admin/avatar-reports/${id}`, { status });
 /** Reported comments: open (default) | removed | dismissed | all. */
 export const getAdminCommentReports = (status: CommentReportStatus | 'all' = 'open', offset = 0, limit = 20) =>
   get<ReportsPage<AdminCommentReport, CommentReportStatus>>(`/admin/comment-reports?status=${status}&offset=${offset}&limit=${limit}`);
@@ -1287,9 +1280,7 @@ export const adminRemoveComment = (commentId: string) => call('DELETE', `/admin/
 export const getAdminUserReports = (status: UserReportStatus | 'all' = 'open', offset = 0, limit = 20) =>
   get<ReportsPage<AdminUserReport, UserReportStatus>>(`/admin/user-reports?status=${status}&offset=${offset}&limit=${limit}`);
 export const adminReviewUserReport = (id: string, status: UserReportStatus) => call('PATCH', `/admin/user-reports/${id}`, { status });
-/** AI karaoke charts: { data: jobs, hasMore, counts (per filter), stats (the tiles, with the limits) }; status 'all' | 'active' | 'done' | 'rejected' | 'failed' */
 export const getAdminChartJobs = (status: JobFilter = 'all', offset = 0, limit = 20) => get<ChartJobsPage>(`/admin/chart-jobs?status=${status}&offset=${offset}&limit=${limit}`);
-/** Who may have AI charts made: { access, stored: { access, updatedAt, updatedBy } | null, fallback: { access, from }, generator } */
 export const getAdminChartAccess = () => get<{ data: ChartAccessState }>('/admin/chart-jobs/access').then(j => j.data);
 export const getAdminChartGenerators = () => get<{ data: GeneratorState }>('/admin/chart-jobs/generators').then(j => j.data);
 export const adminSetChartRoute = (route: ChartRoute) => call<{ data: GeneratorState }>('PUT', '/admin/chart-jobs/route', { route }).then(j => j.data);

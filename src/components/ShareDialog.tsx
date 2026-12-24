@@ -1,4 +1,4 @@
-import React, { useEffect } from "react";
+import { useEffect } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { shareSent } from "../logic/shareLinks";
@@ -29,12 +29,12 @@ export interface ShareDialogProps {
  * party page it lives outside the score screen, so the next song starting
  * does not take it away.
  *
- * share: { url, file, data, link? } (data: what navigator.share gets; the file a
- * video/mp4, an audio file or an image; link: the song link with the share's
- * code, counted as sent once shared or downloaded, logic/shareLinks.ts),
- * { error: true, kind } (kind: 'audio' when a recording could not be had,
- * else a video), or null. A video of a take the camera filmed carries
- * `camera`: the choice between it with the singer and the card alone.
+ * share: `data` is what navigator.share gets; `file` a video/mp4, an audio
+ * file or an image; `link` the song link with the share's code, counted as
+ * sent once shared or downloaded (logic/shareLinks.ts); `kind` 'audio' when a
+ * recording could not be had, else a video. A video of a take the camera
+ * filmed carries `camera`: the choice between it with the singer and the card
+ * alone.
  */
 const ShareDialog = ({ share, onClose }: ShareDialogProps) => {
   const { t } = useTranslation();

@@ -9,9 +9,6 @@ import { LockIcon } from "../components/Icons";
 import { onStage, ownSeatName, seatNumber } from "../logic/seatName";
 import type { PartyStateData } from "../types/party-messages";
 
-/** GET /parties/:partyId: the party as the server serialises it (partyManager.ts serializeParty) */
-type JoinParty = PartyStateData;
-
 const JoinPage = () => {
   const { t } = useTranslation();
   const namesOf = useSongNames();
@@ -19,7 +16,8 @@ const JoinPage = () => {
   const navigate = useNavigate();
   const { user, loading: authLoading } = useAuth();
 
-  const [party, setParty] = useState<JoinParty | null>(null);
+  // GET /parties/:partyId: the party as the server serialises it (partyManager.ts serializeParty)
+  const [party, setParty] = useState<PartyStateData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [username, setUsername] = useState("");
@@ -67,15 +65,14 @@ const JoinPage = () => {
       try {
         const resp = await fetch(`${apiUrl}/parties/${partyId}`);
         if (!resp.ok) {
-          setError(t('join.partyNotFound'));
-          setLoading(false);
+          setError(t(resp.status === 404 ? 'join.partyNotFound' : 'join.connectionFailed'));
           return;
         }
-        const data: { data?: JoinParty } & JoinParty = await resp.json();
+        const data: { data?: PartyStateData } & PartyStateData = await resp.json();
         setParty(data.data ?? data);
-        setLoading(false);
-      } catch (e) {
+      } catch {
         setError(t('join.connectionFailed'));
+      } finally {
         setLoading(false);
       }
     })();

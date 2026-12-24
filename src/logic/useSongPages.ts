@@ -63,8 +63,8 @@ export function useSongPages(query: string, { pageSize = 30, searchScope = null,
     } catch (e) {
       if (q !== queryRef.current) return;
       console.error('[songs] fetch error', e);
-      if (replace) setSongs([]);
-      setHasMore(false);
+      // (a page that failed further down: asked for again when the list's end is scrolled to again)
+      if (replace) { setSongs([]); setHasMore(false); }
     } finally {
       if (inFlightRef.current === token) {
         inFlightRef.current = null;
@@ -113,5 +113,5 @@ export function useSongPages(query: string, { pageSize = 30, searchScope = null,
     return () => obs.disconnect();
   }, [hasMore, load, songs.length, enabled, sentinel]);
 
-  return { songs, match, loading, hasMore, loadedOnce, sentinelRef };
+  return { songs, match, loading, loadedOnce, sentinelRef };
 }

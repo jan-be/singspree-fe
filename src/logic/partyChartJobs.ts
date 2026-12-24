@@ -62,7 +62,8 @@ export interface PartyChartState {
 /** Sends queue:add_job on the party's socket */
 export type AddJobToParty = (jobId: number, videoTitle?: string | null) => void;
 
-let state: PartyChartState = { jobs: {}, pending: [], maxPending: 0, notice: null, ready: null, canAdd: false };
+const NOTHING: PartyChartState = { jobs: {}, pending: [], maxPending: 0, notice: null, ready: null, canAdd: false };
+let state = NOTHING;
 const listeners = new Set<() => void>();
 let adder: AddJobToParty | null = null;
 
@@ -149,7 +150,7 @@ export function usePartyChartJobs(wss: ObjSocket | undefined): AddJobToParty {
     return () => { if (adder === add) adder = null; update({ canAdd: false }); };
   }, [wss, add]);
   // a new party page starts from nothing
-  useEffect(() => () => { state = { jobs: {}, pending: [], maxPending: 0, notice: null, ready: null, canAdd: false }; }, []);
+  useEffect(() => () => { state = NOTHING; }, []);
   return add;
 }
 

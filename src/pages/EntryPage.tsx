@@ -71,11 +71,9 @@ const SongCard = ({ song, position, context }: { song: BrowseSong; position: num
         <div className="absolute inset-0 rounded-2xl ring-1 ring-inset ring-white/10 pointer-events-none" />
         {song.generated && <AiBadge look="pill" beta={song.beta} />}
         {song.isDuet && (
-          <div className="absolute top-2 right-2 flex items-center gap-1">
-            <span className="h-6 px-1.5 rounded-full bg-black/65 text-white flex items-center" title="Duet">
-              <DuetIcon size={12} strokeWidth={2.2} />
-            </span>
-          </div>
+          <span className="absolute top-2 right-2 h-6 px-1.5 rounded-full bg-black/65 text-white flex items-center" title="Duet">
+            <DuetIcon size={12} strokeWidth={2.2} />
+          </span>
         )}
         {mine && (
           <div className="absolute bottom-2 left-2 h-6 px-2 rounded-full bg-black/70 flex items-center gap-1.5" title={mine.score.toLocaleString()}>
@@ -171,6 +169,7 @@ const EntryPage = () => {
         const r = await fetch(`${apiUrl}/parties/${hostParty.partyId}`);
         if (cancelled) return;
         if (r.status === 404) { clearPartySession(); setHostParty(null); return; } // closed meanwhile
+        if (!r.ok) return; // (a restarting backend: keep the last count)
         const j = await r.json();
         const players = j?.data?.players ?? [];
         const connected = players.filter((p: { connected: boolean; username: string }) => p.connected && p.username !== j.data.owner).length;
@@ -225,7 +224,7 @@ const EntryPage = () => {
   const offerKind = useChartOffer();
   const [linkActive, setLinkActive] = useState(false);
   const searchBarRef = useRef<SearchBarHandle>(null);   // the hint's "make it" starts the chart in the search bar's card
-  const chartHint = filters.q && filters.q.length >= 3 && !linkActive && (offerKind === 'offer' || offerKind === 'signIn')
+  const chartHint = filters.q && filters.q.length >= 3 && !linkActive && offerKind
     ? <ChartHint query={filters.q} offerKind={offerKind} onMake={(videoId, title) => searchBarRef.current?.makeChart(videoId, title)} />
     : null;
 
@@ -285,7 +284,7 @@ const EntryPage = () => {
 
   // Search — drives the grid below via the q filter
   const searchBox = (
-    <SearchBar ref={searchBarRef} size="compact" canListen value={filters.q ?? ''} onChange={(q) => updateFilters({ q: q || null })} onLinkActive={setLinkActive} />
+    <SearchBar ref={searchBarRef} value={filters.q ?? ''} onChange={(q) => updateFilters({ q: q || null })} onLinkActive={setLinkActive} />
   );
 
   // A streaming site's page (StreamShell): the search in the top bar, a rail down the left with the lists,

@@ -9,7 +9,6 @@
   --color-neon-purple: #b44aff;
   --color-neon-green: #39ff14;
   --color-surface: #1a1a2e;
-  --color-surface-light: #25253e;
   --color-surface-lighter: #30305a;
   /* Deep violet, lit like a stage: the page, the panels on it, and the
      tint of the controls that float over the video */
@@ -90,14 +89,6 @@
 
   a:hover {
     color: var(--link-hover);
-  }
-
-  /* Native drop-down lists: Chrome on Windows draws the open list with the
-     select's own background, so a translucent control gave white options on
-     a white list. Solid colours for the control and its options. */
-  option, optgroup {
-    background-color: #251e48;
-    color: #f0f0f8;
   }
 
   ::-webkit-scrollbar {
@@ -281,10 +272,6 @@
     box-shadow: 0 0 0 4px rgba(var(--hot-glow), 0.18);
   }
 
-  /* After .chip/.field (same layer, later wins): the native list of a select takes this solid colour */
-  select.chip, select.field { background-color: #2a2350; }
-  select.chip:hover, select.field:focus { background-color: #352c60; }
-
   /* Popovers, menus, hints */
   .pop {
     /* Solid: a translucent fill on a scrolling menu let the page show through in Chrome */
@@ -414,33 +401,9 @@
 
 /* --- Animations --- */
 
-@keyframes float {
-  0%, 100% { transform: translateY(0) scale(1); }
-  50% { transform: translateY(-20px) scale(1.05); }
-}
-
-@keyframes float-reverse {
-  0%, 100% { transform: translateY(0) scale(1); }
-  50% { transform: translateY(15px) scale(0.97); }
-}
-
 @keyframes slide-up {
   from { opacity: 0; transform: translateY(20px); }
   to { opacity: 1; transform: translateY(0); }
-}
-
-@keyframes gradient-shift {
-  0% { background-position: 0% 50%; }
-  50% { background-position: 100% 50%; }
-  100% { background-position: 0% 50%; }
-}
-
-.animate-float {
-  animation: float 6s ease-in-out infinite;
-}
-
-.animate-float-reverse {
-  animation: float-reverse 7s ease-in-out infinite;
 }
 
 .animate-slide-up {
@@ -466,17 +429,6 @@
 /* Something worth a word only if it lasts (the party page's "Reconnecting…") */
 .animate-late-in {
   animation: slide-up 0.3s ease-out 1s both;
-}
-
-/* Gradient border utility: wrap element in a div with this class + p-px + rounded-xl */
-.gradient-border {
-  background: linear-gradient(135deg, #00e5ff, #b44aff, #ff00e5);
-}
-
-.gradient-border-animated {
-  background: linear-gradient(135deg, #00e5ff, #b44aff, #ff00e5, #00e5ff);
-  background-size: 300% 300%;
-  animation: gradient-shift 4s ease infinite;
 }
 
 /* --- Stars (components/StarMeter.tsx) ---

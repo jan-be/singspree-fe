@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import FooterMenuItems from './FooterMenuItems';
 import { inTvApp } from '../logic/tvApp';
+import { useCloseOnPressOutside } from '../logic/useCloseOnPressOutside';
 
 /**
  * Our apps' menu (Fire TV, Google Play; logic/androidApp.ts inOurApp) at the
@@ -22,20 +23,16 @@ const AppMenu = () => {
   const ref = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
 
+  useCloseOnPressOutside(open, setOpen, ref);
   useEffect(() => {
     if (!open) return undefined;
-    const away = (e: MouseEvent) => { if (ref.current && !(e.target instanceof Node && ref.current.contains(e.target))) setOpen(false); };
     const escape = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented) return;
       setOpen(false);
       buttonRef.current?.focus();
     };
-    document.addEventListener('mousedown', away);
     document.addEventListener('keydown', escape);
-    return () => {
-      document.removeEventListener('mousedown', away);
-      document.removeEventListener('keydown', escape);
-    };
+    return () => document.removeEventListener('keydown', escape);
   }, [open]);
 
   return (
