@@ -1,9 +1,11 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import SongTimeline, { type SongTimelineProps } from './SongTimeline';
+import Dropdown from './Dropdown';
 import { TranslateIcon } from './Icons';
+import { languageNames, supportedLanguages } from '../i18n/i18n';
 import { fullscreenSupported, isFullscreen, toggleFullscreen } from '../logic/fullscreen';
-import { storeTranslationOn } from '../logic/lyricsTranslation';
+import { storeTranslationLang, translatable, useTranslationLang } from '../logic/lyricsTranslation';
 
 export interface StageControlsProps extends Omit<SongTimelineProps, 'timeRef' | 'className'> {
   /** whether the song plays (the play / pause button's icon) */
@@ -13,9 +15,14 @@ export interface StageControlsProps extends Omit<SongTimelineProps, 'timeRef' | 
   /** the watch page: whether the stage fills the window, and the button that switches (none: no button) */
   wide?: boolean;
   onToggleWide?: () => void;
-  /** the lyrics' translation (logic/lyricsTranslation.ts): how its switch stands. `waiting`: on, the first line on its way; `away`: on, and not to be had now; none: no switch (the song is in the viewer's language) */
+  /** what the song is sung in, where its lyrics can be translated (logic/lyricsTranslation.ts); none: no such button */
+  lyricsLanguage?: string | null;
+  /** how the translation stands. `waiting`: the first line is on its way; `away`: not to be had now; `off`: none wanted, or the song is in that language already */
   translation?: 'off' | 'waiting' | 'on' | 'away';
 }
+
+const NAMES: Record<string, string | undefined> = languageNames;
+const OFF = 'off';
 
 /**
  * The bottom of the singing page, under the lyrics, like a video player's:
@@ -25,8 +32,16 @@ export interface StageControlsProps extends Omit<SongTimelineProps, 'timeRef' | 
  * (useIdleControls) the buttons fade away and the bar, as wide as before,
  * gets slim and moves to the very bottom (index.css, `.ui-bar`).
  */
-const StageControls = ({ playing, onTogglePlay, wide = false, onToggleWide, translation, ...timeline }: StageControlsProps) => {
-  const { t } = useTranslation();
+const StageControls = ({ playing, onTogglePlay, wide = false, onToggleWide, lyricsLanguage, translation = 'off', ...timeline }: StageControlsProps) => {
+  const { t, i18n } = useTranslation();
+  const lang = useTranslationLang();
+  // Off, the page's language, the others; not the song's own, unless it is what was picked before
+  const page = i18n.resolvedLanguage;
+  const languages = useMemo(() => [
+    { value: OFF, label: t('party.translationOff') },
+    ...[...supportedLanguages].sort((a, b) => Number(b === page) - Number(a === page))
+      .filter(l => l === lang || translatable(lyricsLanguage, l)).map(l => ({ value: l, label: NAMES[l] ?? l })),
+  ], [t, page, lang, lyricsLanguage]);
   const timeRef = useRef<HTMLSpanElement>(null);
 
   // Browser fullscreen: only hides the browser and OS chrome, the page keeps
@@ -76,19 +91,25 @@ const StageControls = ({ playing, onTogglePlay, wide = false, onToggleWide, tran
           {/* "1:05 / 3:20", written by the timeline as the song moves (or a drag) */}
           <span ref={timeRef} className={`${onTogglePlay ? 'pl-1' : 'pl-1.5'} text-[13px] font-medium tabular-nums text-white/85 whitespace-nowrap`} />
           <span className="flex-1" />
-          {translation && (
-            <button
-              type="button"
-              onClick={() => storeTranslationOn(translation === 'off')}
-              title={translation === 'away' ? t('party.translationAway') : t('party.translationHint')}
-              aria-label={t('party.translation')}
-              aria-pressed={translation !== 'off'}
-              data-translation={translation}
-              className="btn-icon inline-flex items-center w-auto px-2.5 gap-1.5 text-[13px] font-medium aria-pressed:bg-transparent"
-            >
-              <TranslateIcon size={18} strokeWidth={1.8} className={translation === 'off' ? undefined : translation === 'away' ? 'text-white/40' : `text-[#ff7ade] ${translation === 'waiting' ? 'animate-pulse' : ''}`} />
-              <span className="hidden sm:inline">{t('party.translation')}</span>
-            </button>
+          {lyricsLanguage && (
+            <span className="contents" data-translation={translation}>
+              <Dropdown
+                value={lang ?? OFF}
+                options={languages}
+                onChange={l => storeTranslationLang(l === OFF ? null : l)}
+                label={t('party.translation')}
+                title={translation === 'away' ? t('party.translationAway') : t('party.translationHint')}
+                align="end"
+                className="btn-icon inline-flex items-center w-auto px-2.5 gap-1.5 text-[13px] font-medium"
+              >
+                {() => (
+                  <>
+                    <TranslateIcon size={18} strokeWidth={1.8} className={translation === 'off' ? undefined : translation === 'away' ? 'text-white/40' : `text-[#ff7ade] ${translation === 'waiting' ? 'animate-pulse' : ''}`} />
+                    <span className="hidden sm:inline">{translation === 'off' ? t('party.translation') : NAMES[lang ?? '']}</span>
+                  </>
+                )}
+              </Dropdown>
+            </span>
           )}
           {/* The watch page (WatchPage): the stage as wide as the window, or back in its place on the page.
               Not in fullscreen, which is the whole screen either way */}

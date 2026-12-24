@@ -98,7 +98,7 @@ import { trackEvent } from "../logic/track";
 import { flushSettings, settingChanged, settingsWho } from "../logic/settingsUse";
 import { loadHighwayView } from "../logic/highwayView";
 import { loadNoteNames } from "../logic/noteNames";
-import { loadTranslationOn, translatable, useLyricsTranslation, useTranslationOn } from "../logic/lyricsTranslation";
+import { loadTranslationLang, translatable, useLyricsTranslation, useTranslationLang } from "../logic/lyricsTranslation";
 import { canPickOutput, createVocalsOutput, loadVocalsDevice, storeVocalsDevice, type OutputDevice, type VocalsOutput, type VocalsOutputState } from "../logic/vocalsOutput";
 import { loadLyricRows } from "../logic/lyricRows";
 import { loadSaveRecordings, storeSaveRecordings, takeMoment } from "../logic/takes";
@@ -1460,11 +1460,12 @@ const PartyPage = () => {
   // The chart in its own script (晴天 for "Qing Tian"), per viewer: { tag, on } (logic/lyricsScripts.ts)
   const [lyricsScript, setLyricsScript] = useState<ScriptChoice>({ tag: null, on: false });
   const lyricsScriptRef = useRef(lyricsScript);
-  // The lyrics in this viewer's language, a smaller line under each (logic/lyricsTranslation.ts): offered for a song in another one
-  const translationOn = useTranslationOn();
-  const canTranslate = songMeta !== null && songMeta.songId === activeSongId && translatable(songMeta.lyricsLanguage, i18n.resolvedLanguage);
+  // The lyrics in the language picked for this screen, a smaller line under each (logic/lyricsTranslation.ts)
+  const translationLang = useTranslationLang();
+  const lyricsLanguage = songMeta?.songId === activeSongId ? songMeta?.lyricsLanguage : null;
+  const translating = translatable(lyricsLanguage, translationLang);
   const { translation, waiting: translationWaiting, away: translationAway } = useLyricsTranslation(
-    canTranslate && translationOn ? songMeta.songId ?? null : null, i18n.resolvedLanguage ?? 'en',
+    translating ? songMeta?.songId ?? null : null, translationLang ?? '',
     () => live.getFrame().tickData.lyricRef?.lineIndex ?? 0,
   );
   const [duetMode, setDuetMode] = useState(false);
@@ -2464,7 +2465,7 @@ const PartyPage = () => {
             // How this screen stands as the song begins, for the admin page's count of the settings in use
             // (logic/settingsUse.ts). The party's own come from the host's page alone: a party counts once
             settings: {
-              highway: loadHighwayView(), noteNames: loadNoteNames(), translation: loadTranslationOn(), blur: blurVideoRef.current, video: showVideoRef.current,
+              highway: loadHighwayView(), noteNames: loadNoteNames(), translation: loadTranslationLang() !== null, blur: blurVideoRef.current, video: showVideoRef.current,
               lyricRows: loadLyricRows() ?? 0, difficulty: difficultyRef.current,
               ...(isHost ? {
                 speed: songRateRef.current, key: songKeyRef.current, autoSkip: autoSkipRef.current,
@@ -4708,7 +4709,8 @@ const PartyPage = () => {
         onTogglePlay={canControl ? togglePlayback : undefined}
         wide={stageWide}
         onToggleWide={watch ? toggleStageWide : undefined}
-        translation={!canTranslate ? undefined : !translationOn ? 'off' : translationAway ? 'away' : translationWaiting ? 'waiting' : 'on'}
+        lyricsLanguage={lyricsLanguage}
+        translation={!translating ? 'off' : translationAway ? 'away' : translationWaiting ? 'waiting' : 'on'}
       />
 
       {/* The focused highway's sign, at the screen's middle (stageSign) */}

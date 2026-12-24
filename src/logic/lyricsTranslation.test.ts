@@ -6,7 +6,7 @@ import { forgetHomePasses, rememberHomePass } from './sites';
 const line = (...syllables: string[]): LyricLine => syllables.map((syllable, i) => ({ isBreak: false, start: i, length: 1, tone: 0, syllable, isSpecial: false }) as unknown as LyricElement);
 
 describe('translatable', () => {
-  it('is a song in another language than the page', () => {
+  it('is a song in another language than the one wanted', () => {
     expect(translatable('en', 'de')).toBe(true);
     expect(translatable('en', 'en')).toBe(false);
     expect(translatable('zh', 'zh-TW')).toBe(false);
@@ -17,6 +17,30 @@ describe('translatable', () => {
     expect(translatable(null, 'de')).toBe(false);
     expect(translatable('en', undefined)).toBe(false);
   });
+});
+
+describe('the language wanted', () => {
+  const store = new Map<string, string>();
+  // (the module keeps what it read: a page of its own each time)
+  const page = async (kept: string | null) => {
+    vi.resetModules(); store.clear();
+    if (kept !== null) store.set('singspree_lyrics_translation', kept);
+    vi.stubGlobal('localStorage', { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => { store.set(k, v); }, removeItem: (k: string) => { store.delete(k); } });
+    vi.doMock('i18next', () => ({ default: { resolvedLanguage: 'fr' } }));
+    return import('./lyricsTranslation');
+  };
+  afterEach(() => { vi.doUnmock('i18next'); vi.unstubAllGlobals(); });
+
+  it('is none until one is picked, and is kept, whatever the page is in', async () => {
+    const m = await page(null);
+    expect(m.loadTranslationLang()).toBe(null);
+    m.storeTranslationLang('de');
+    expect([m.loadTranslationLang(), store.get('singspree_lyrics_translation')]).toEqual(['de', 'de']);
+    m.storeTranslationLang(null);
+    expect([m.loadTranslationLang(), store.get('singspree_lyrics_translation')]).toEqual([null, undefined]);
+  });
+  it('is the one kept', async () => { expect((await page('zh-TW')).loadTranslationLang()).toBe('zh-TW'); });
+  it("is the page's for who switched it on while it was a switch", async () => { expect((await page('1')).loadTranslationLang()).toBe('fr'); });
 });
 
 // (the same cases as the backend's lyricsTranslations.test.ts)

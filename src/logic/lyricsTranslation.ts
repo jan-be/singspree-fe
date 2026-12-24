@@ -1,8 +1,9 @@
 /**
- * The lyrics in the viewer's own language, a smaller line under each line of
- * the band (Lyrics.tsx), so whoever does not speak the song's language can
- * follow. Off until switched on with the pill above the lyrics, and kept by
- * this browser: each screen has its own, in the language of its own page.
+ * The lyrics in another language, a smaller line under each line of the band
+ * (Lyrics.tsx), so whoever does not speak the song's can follow. Off until a
+ * language is picked in the player's controls (StageControls), any of the
+ * site's, whatever the page is in: the people in front of a screen need not
+ * read what its owner does. Kept by this browser, so each screen has its own.
  *
  * The translation is made on our server when someone first asks for it, a line
  * or so a second beginning at the line the song is at, and kept there for the
@@ -14,6 +15,7 @@
  * The song's chart says whether there is something to translate from
  * (`lyricsLanguage`, only there where a translator is).
  */
+import i18n from 'i18next';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { LyricLine } from './LyricsParser';
 import { settingChanged } from './settingsUse';
@@ -22,25 +24,27 @@ import { translationUrl } from './sites';
 const KEY = 'singspree_lyrics_translation';
 
 // Read once, then kept here (as the notes' names, noteNames.ts)
-let shown: boolean | null = null;
+let chosen: string | null | undefined;
 const listeners = new Set<() => void>();
 
-/** Whether this browser wants the translation */
-export const loadTranslationOn = (): boolean => {
-  if (shown === null) {
-    try { shown = localStorage.getItem(KEY) === '1'; } catch { shown = false; }
+/** The language this browser wants the lyrics translated to; null: none, it is off */
+export const loadTranslationLang = (): string | null => {
+  if (chosen === undefined) {
+    try { chosen = localStorage.getItem(KEY); } catch { chosen = null; }
+    // (it was a switch for its first hours, in the page's language)
+    if (chosen === '1') chosen = i18n.resolvedLanguage ?? 'en';
   }
-  return shown;
+  return chosen;
 };
 
-/** Switch it: the lyrics on this page follow at once. */
-export const storeTranslationOn = (on: boolean) => {
-  const from = loadTranslationOn();
-  if (on === from) return;
-  settingChanged('translation', on, from);
-  shown = on;
+/** Pick the language, or none: the lyrics on this page follow at once. */
+export const storeTranslationLang = (lang: string | null) => {
+  const from = loadTranslationLang();
+  if (lang === from) return;
+  if (!lang !== !from) settingChanged('translation', !!lang, !!from);
+  chosen = lang;
   try {
-    if (on) localStorage.setItem(KEY, '1');
+    if (lang) localStorage.setItem(KEY, lang);
     else localStorage.removeItem(KEY);
   } catch { /* the choice still holds for this page */ }
   for (const heard of [...listeners]) heard();
@@ -51,9 +55,9 @@ const subscribe = (heard: () => void) => {
   return () => { listeners.delete(heard); };
 };
 
-export const useTranslationOn = (): boolean => useSyncExternalStore(subscribe, loadTranslationOn, () => false);
+export const useTranslationLang = (): string | null => useSyncExternalStore(subscribe, loadTranslationLang, () => null);
 
-/** Whether a song sung in `from` (its lyricsLanguage) can be read in `to`, a language of the page: not in the one it is sung in */
+/** Whether a song sung in `from` (its lyricsLanguage) can be read in `to`: not in the one it is sung in */
 export const translatable = (from: string | null | undefined, to: string | null | undefined): boolean =>
   !!from && !!to && from.split('-')[0] !== to.split('-')[0];
 
@@ -148,8 +152,8 @@ interface Followed extends LyricsTranslationState { key: string | null }
 const NONE: Followed = { key: null, translation: null, waiting: false, away: false };
 
 /**
- * The translation of the song on stage. `songId` null: none is wanted (the
- * switch is off, or the song is in the viewer's language).
+ * The translation of the song on stage. `songId` null: none is wanted (it
+ * is off, or the song is in that language already).
  */
 export function useLyricsTranslation(songId: string | null, lang: string, line: () => number): LyricsTranslationState {
   const [state, setState] = useState<Followed>(NONE);
