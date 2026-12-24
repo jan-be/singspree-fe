@@ -9,13 +9,10 @@ const ROWS: { label: string; actions: [down: HotkeyAction, up: HotkeyAction] | [
   { label: "bottom.key", actions: ["keyDown", "keyUp"] },
   { label: "volume.vocals", actions: ["vocalsDown", "vocalsUp"] },
   { label: "volume.instrumental", actions: ["musicDown", "musicUp"] },
-  { label: "party.skipInterruption", actions: ["skip"] },
+  { label: "hotkeys.autoSkip", actions: ["skip"] },
   { label: "voices.mine", actions: ["myVoice"] },
   { label: "voices.partySwitch", actions: ["voices"] },
 ];
-
-/** "Skip Interruption »" is a button's name: without its arrow in a list, and in what a key says it did */
-export const plainLabel = (text: string) => text.replace(/\s*»\s*$/, "");
 
 const KeyboardIcon = () => (
   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -103,7 +100,7 @@ const HotkeysPanel = ({ onBack, actions }: { onBack: () => void; actions: Readon
       <p role="status" className="px-3 pb-2 text-xs text-white/50 leading-snug">{t(asking ? "hotkeys.pressHint" : "hotkeys.hint")}</p>
       <ul className="px-3 pb-1.5 space-y-1.5">
         {rows.map(({ label, actions: [first, second] }) => {
-          const name = plainLabel(t(label));
+          const name = t(label);
           return (
             <li key={label} className="flex items-center gap-1.5 text-sm text-white/85">
               <span className="flex-1 min-w-0 leading-tight">{name}</span>

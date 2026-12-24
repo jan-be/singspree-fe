@@ -627,6 +627,7 @@
     "reset": "Återställ standard",
     "clear": "Rensa alla",
     "notNow": "inte tillgängligt just nu",
+    "autoSkip": "Hoppa över automatiskt",
     "on": "på",
     "off": "av"
   },

@@ -625,6 +625,7 @@
     "reset": "Kembalikan ke default",
     "clear": "Hapus semua",
     "notNow": "tidak tersedia saat ini",
+    "autoSkip": "Lewati otomatis",
     "on": "aktif",
     "off": "mati"
   },

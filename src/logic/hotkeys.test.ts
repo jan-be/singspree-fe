@@ -53,7 +53,7 @@ describe('actionFor', () => {
     for (let n = 0; n <= 9; n++) expect(actionFor({}, press(`Digit${n}`, String(n)))).toBeNull();
   });
 
-  test('held down, a level goes on; a switch and a skip do not', () => {
+  test('held down, a level goes on; a switch does not', () => {
     expect(actionFor(DEFAULT_HOTKEYS, press('Digit2', '2', { repeat: true }))).toBe('speedUp');
     expect(actionFor(DEFAULT_HOTKEYS, press('Digit9', '9', { repeat: true }))).toBeNull();
     expect(actionFor(DEFAULT_HOTKEYS, press('Digit0', '0', { repeat: true }))).toBeNull();

@@ -122,7 +122,6 @@ import { HostClock, Leg, songTimeAhead } from "../logic/hostClock";
 import { SPEED_STEP, catchUpRate, clampSpeed, speedLabel } from "../logic/playbackSpeed";
 import { clampKey, heardKey, keyLabel, readKey, toChartKey } from "../logic/songKey";
 import { HOTKEY_ACTIONS, LEVEL_STEP, hasKeyboard, listenForHotkeys, type HotkeyAction } from "../logic/hotkeys";
-import { plainLabel } from "../components/HotkeysPanel";
 import { createKeyShift, keyShiftPaths, type KeyShift } from "../logic/keyShift";
 import { shouldRestart } from "../logic/stemSync";
 import { audioLatencyHint } from "../logic/audioLatencyFlag";
@@ -4045,17 +4044,6 @@ const PartyPage = () => {
     : isHost && keyFailed ? 'failed' as const
       : (isHost ? hasStems : stemsFor.has || stemsFor.listed) ? 'ready' as const : 'noStems' as const;
 
-  // Skip Intro / Outro / Interruption, where auto-skip is off: the host's and co-hosts' button, and their hotkey
-  const canSkipSegment = isHost ? !autoSkip : isCohost && partySettings.autoSkip === false;
-  const skipSegment = () => {
-    const seg = activeSkipRef.current;
-    if (!seg) return false;
-    if (!isHost) { seekViaHost(seg.end); skippedSegRef.current = seg; }
-    else if (iframePlayerRef.current?.seekTo) seekVideo(seg.end);
-    setActiveSkipSegment(null);
-    return true;
-  };
-
   // Hotkeys (logic/hotkeys.ts; changed in the settings menu): each does what its slider or switch does, and
   // says for a moment what it came to, as the menu that would show it is closed
   const [hotkeyNote, setHotkeyNote] = useState<string | null>(null);
@@ -4066,12 +4054,11 @@ const PartyPage = () => {
   ))), [canControl]);
   const runHotkey = (action: HotkeyAction) => {
     if (!hotkeyActions.has(action)) return; // (a guest's page: the song is the host's)
-    const note = (text: string) => {
-      setHotkeyNote(text);
+    const say = (what: string, value: string) => {
+      setHotkeyNote(`${t(what)}: ${value}`);
       clearTimeout(hotkeyNoteTimer.current);
       hotkeyNoteTimer.current = setTimeout(() => setHotkeyNote(null), 1600);
     };
-    const say = (what: string, value: string) => note(`${plainLabel(t(what))}: ${value}`);
     const onOff = (on: boolean) => t(on ? 'hotkeys.on' : 'hotkeys.off');
     const notNow = t('hotkeys.notNow');
     const by = action.endsWith('Up') ? 1 : -1;
@@ -4095,10 +4082,12 @@ const PartyPage = () => {
         say(vocals ? 'volume.vocals' : 'volume.instrumental', hasStems ? `${level}%` : notNow);
         break;
       }
-      case 'skip':
-        if (!canSkipSegment) note(t('bottom.autoSkipOn')); // (the host's page skips them by itself)
-        else if (!skipSegment()) say('party.skipInterruption', notNow);
+      case 'skip': {
+        const was = isHost ? autoSkipRef.current : partyAutoSkipRef.current; // (null: a co-host's page has not heard yet)
+        if (was !== null) toggleAutoSkip();
+        say('hotkeys.autoSkip', was === null ? notNow : onOff(!was));
         break;
+      }
       case 'myVoice':
         if (voices.available) voices.setVoiceOut(!voices.voiceOut);
         say('voices.mine', voices.available ? onOff(!voices.voiceOut) : notNow);
@@ -4728,10 +4717,14 @@ const PartyPage = () => {
 
           {/* Skip Intro / Outro / Interruption — Netflix-style button above the lyrics,
               while auto-skip is off. Label depends on SponsorBlock segment category. */}
-          {activeSkipSegment && canSkipSegment && (
+          {activeSkipSegment && (isHost ? !autoSkip : isCohost && partySettings.autoSkip === false) && (
             <div className="flex justify-end pb-2">
               <button
-                onClick={skipSegment}
+                onClick={() => {
+                  if (!isHost) { seekViaHost(activeSkipSegment.end); skippedSegRef.current = activeSkipSegment; }
+                  else if (iframePlayerRef.current?.seekTo) seekVideo(activeSkipSegment.end);
+                  setActiveSkipSegment(null);
+                }}
                 className="btn btn-primary shadow-[0_10px_30px_-10px_rgba(0,0,0,0.9)]"
               >
                 {activeSkipSegment.category === 'outro'

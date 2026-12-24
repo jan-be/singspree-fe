@@ -627,6 +627,7 @@
     "reset": "Restablecer",
     "clear": "Borrar todo",
     "notNow": "no disponible ahora",
+    "autoSkip": "Salto automático",
     "on": "sí",
     "off": "no"
   },

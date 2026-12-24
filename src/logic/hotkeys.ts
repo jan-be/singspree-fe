@@ -14,7 +14,7 @@ import { createValueStore, useStoreValue } from './valueStore';
  * and in another layout, the character is not.
  */
 
-/** In the page's order. down / up are the two ends of one row */
+/** In the page's order. down / up are the two ends of one row; skip is the auto-skip switch */
 export const HOTKEY_ACTIONS = [
   'speedDown', 'speedUp', 'keyDown', 'keyUp', 'vocalsDown', 'vocalsUp', 'musicDown', 'musicUp', 'skip', 'myVoice', 'voices',
 ] as const;
@@ -33,7 +33,7 @@ export type Hotkeys = Partial<Record<HotkeyAction, Hotkey>>;
 /** How far one press moves the vocals or the instruments, of 100 */
 export const LEVEL_STEP = 10;
 
-/** Held down, these go on; a switch would flicker, and a skip would skip what comes after */
+/** Held down, these go on; a switch would flicker */
 const REPEATS = new Set<HotkeyAction>(['speedDown', 'speedUp', 'keyDown', 'keyUp', 'vocalsDown', 'vocalsUp', 'musicDown', 'musicUp']);
 
 /** Keys the page itself lives by: the focus moves with them (spatialNav.ts, a TV's remote), and presses, and leaves */

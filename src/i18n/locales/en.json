@@ -631,6 +631,7 @@
     "reset": "Reset to defaults",
     "clear": "Clear all",
     "notNow": "not available right now",
+    "autoSkip": "Auto-skip",
     "on": "On",
     "off": "Off"
   },
