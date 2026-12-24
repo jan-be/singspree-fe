@@ -651,7 +651,14 @@
     "notNow": "indisponível no momento",
     "autoSkip": "Pulo automático",
     "on": "ligado",
-    "off": "desligado"
+    "off": "desligado",
+    "playPause": "Reproduzir / pausar",
+    "seek10": "10 segundos para trás / para a frente",
+    "seek5": "5 segundos para trás / para a frente",
+    "toStart": "Voltar ao início",
+    "mute": "Silenciar",
+    "fullscreen": "Tela cheia",
+    "space": "Espaço"
   },
   "footer": {
     "privacyPolicy": "Política de Privacidade",

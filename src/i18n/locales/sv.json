@@ -651,7 +651,14 @@
     "notNow": "inte tillgängligt just nu",
     "autoSkip": "Hoppa över automatiskt",
     "on": "på",
-    "off": "av"
+    "off": "av",
+    "playPause": "Spela upp / pausa",
+    "seek10": "10 sekunder bakåt / framåt",
+    "seek5": "5 sekunder bakåt / framåt",
+    "toStart": "Till början",
+    "mute": "Ljud av",
+    "fullscreen": "Helskärm",
+    "space": "Mellanslag"
   },
   "footer": {
     "privacyPolicy": "Integritetspolicy",

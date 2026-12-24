@@ -651,7 +651,14 @@
     "notNow": "hindi available ngayon",
     "autoSkip": "Auto-skip",
     "on": "Naka-on",
-    "off": "Naka-off"
+    "off": "Naka-off",
+    "playPause": "I-play / i-pause",
+    "seek10": "10 segundo paatras / pasulong",
+    "seek5": "5 segundo paatras / pasulong",
+    "toStart": "Bumalik sa simula",
+    "mute": "I-mute",
+    "fullscreen": "Fullscreen",
+    "space": "Space"
   },
   "footer": {
     "privacyPolicy": "Patakaran sa Privacy",

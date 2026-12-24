@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { DEFAULT_HOTKEYS, hasKeyboard, hotkeyLabel, hotkeyOf, isDefault, storeHotkeys, useHotkeyList, withHotkey, type HotkeyAction } from "../logic/hotkeys";
+import { hasVideoKeys, takenByHotkey } from "../logic/videoKeys";
+import { fullscreenSupported } from "../logic/fullscreen";
 import { Chevron } from "./HighwayViewPicker";
 
 /** The rows: what is turned down and up has two keys, the rest one */
@@ -12,6 +14,18 @@ const ROWS: { label: string; actions: [down: HotkeyAction, up: HotkeyAction] | [
   { label: "hotkeys.autoSkip", actions: ["skip"] },
   { label: "voices.mine", actions: ["myVoice"] },
   { label: "voices.partySwitch", actions: ["voices"] },
+];
+
+/** The video's own keys (logic/videoKeys.ts), which stay as they are. `song`: only for who may pause and seek */
+const VIDEO_ROWS: { label: string; keys: string[]; song?: boolean; fullscreen?: boolean }[] = [
+  { label: "hotkeys.playPause", keys: ["Space", "K"], song: true },
+  { label: "hotkeys.seek10", keys: ["J", "L"], song: true },
+  { label: "hotkeys.seek5", keys: ["←", "→"], song: true },
+  { label: "hotkeys.toStart", keys: ["Home"], song: true },
+  { label: "volume.title", keys: ["↓", "↑"] },
+  { label: "hotkeys.mute", keys: ["M"] },
+  { label: "hotkeys.fullscreen", keys: ["F"], fullscreen: true },
+  { label: "watch.wide", keys: ["T"] },
 ];
 
 const KeyboardIcon = () => (
@@ -38,9 +52,10 @@ export const HotkeysRow = ({ onOpen }: { onOpen: () => void }) => {
 /**
  * The settings menu's page of hotkeys (logic/hotkeys.ts): a click on an
  * action's key waits for the next one pressed. `actions`: what this person can
- * do in the party (a guest turns their own sound, not the song).
+ * do in the party (a guest turns their own sound, not the song). Under them
+ * the video's keys, to look up; one that a hotkey took is left out.
  */
-const HotkeysPanel = ({ onBack, actions }: { onBack: () => void; actions: ReadonlySet<HotkeyAction> }) => {
+const HotkeysPanel = ({ onBack, actions, controlsSong }: { onBack: () => void; actions: ReadonlySet<HotkeyAction>; controlsSong: boolean }) => {
   const { t } = useTranslation();
   const keys = useHotkeyList();
   const [asking, setAsking] = useState<HotkeyAction | null>(null);
@@ -90,6 +105,10 @@ const HotkeysPanel = ({ onBack, actions }: { onBack: () => void; actions: Readon
   };
 
   const rows = ROWS.filter(row => row.actions.every(a => actions.has(a)));
+  const videoRows = !hasVideoKeys() ? [] : VIDEO_ROWS
+    .filter(row => (!row.song || controlsSong) && (!row.fullscreen || fullscreenSupported()))
+    .map(row => ({ ...row, keys: row.keys.filter(k => !takenByHotkey(keys, k)) }))
+    .filter(row => row.keys.length > 0);
   const any = rows.some(row => row.actions.some(a => keys[a]));
   return (
     <div data-hotkeys="">
@@ -125,6 +144,18 @@ const HotkeysPanel = ({ onBack, actions }: { onBack: () => void; actions: Readon
             <button type="button" onClick={() => { setAsking(null); storeHotkeys({}); }} className="btn btn-sm btn-ghost h-8 px-3 text-[13px]" data-hotkeys-clear="">{t("hotkeys.clear")}</button>
           )}
         </div>
+      )}
+      {videoRows.length > 0 && (
+        <ul className="mx-3 mt-1 mb-2 pt-2.5 border-t border-white/10 space-y-1.5" data-video-keys="">
+          {videoRows.map(({ label, keys: own }) => (
+            <li key={label} className="flex items-center gap-1.5 text-sm text-white/85">
+              <span className="flex-1 min-w-0 leading-tight">{t(label)}</span>
+              {own.map(k => (
+                <kbd key={k} className="h-6 min-w-6 px-1.5 inline-grid place-items-center rounded-md bg-white/[0.06] font-sans text-xs font-semibold text-white/70">{k === "Space" ? t("hotkeys.space") : k}</kbd>
+              ))}
+            </li>
+          ))}
+        </ul>
       )}
     </div>
   );

@@ -649,7 +649,14 @@
     "notNow": "지금은 사용할 수 없음",
     "autoSkip": "자동 건너뛰기",
     "on": "켜짐",
-    "off": "꺼짐"
+    "off": "꺼짐",
+    "playPause": "재생 / 일시정지",
+    "seek10": "10초 뒤로 / 앞으로",
+    "seek5": "5초 뒤로 / 앞으로",
+    "toStart": "처음으로",
+    "mute": "음소거",
+    "fullscreen": "전체 화면",
+    "space": "스페이스"
   },
   "footer": {
     "privacyPolicy": "개인정보 보호정책",

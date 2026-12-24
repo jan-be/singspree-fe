@@ -651,7 +651,14 @@
     "notNow": "nu niet beschikbaar",
     "autoSkip": "Automatisch overslaan",
     "on": "aan",
-    "off": "uit"
+    "off": "uit",
+    "playPause": "Afspelen / pauzeren",
+    "seek10": "10 seconden terug / vooruit",
+    "seek5": "5 seconden terug / vooruit",
+    "toStart": "Terug naar het begin",
+    "mute": "Dempen",
+    "fullscreen": "Volledig scherm",
+    "space": "Spatie"
   },
   "footer": {
     "privacyPolicy": "Privacybeleid",

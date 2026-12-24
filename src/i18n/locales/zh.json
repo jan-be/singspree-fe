@@ -649,7 +649,14 @@
     "notNow": "现在不可用",
     "autoSkip": "自动跳过",
     "on": "开",
-    "off": "关"
+    "off": "关",
+    "playPause": "播放 / 暂停",
+    "seek10": "后退 / 前进 10 秒",
+    "seek5": "后退 / 前进 5 秒",
+    "toStart": "回到开头",
+    "mute": "静音",
+    "fullscreen": "全屏",
+    "space": "空格"
   },
   "footer": {
     "privacyPolicy": "隐私政策",

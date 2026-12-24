@@ -81,6 +81,8 @@ export interface PartyBarProps
   onToggleBlurVideo?: () => void;
   /** what this person's hotkeys can do here (the settings menu's page of them) */
   hotkeyActions?: ReadonlySet<HotkeyAction>;
+  /** whether the song is theirs to pause and seek (that page lists the video's keys too) */
+  controlsSong?: boolean;
   queueOpen?: boolean;
   queuePoppedOut?: boolean;
   onToggleQueue?: () => void;
@@ -107,7 +109,7 @@ export interface PartyBarProps
 const PartyBar = ({ partyId, songId, gapData, onGoToMenu, onEndParty, onLeaveParty, autoSkip, onToggleAutoSkip, speed = 1, onSpeedChange, speedNote = false, songKey = 0, onKeyChange, keyState = 'idle', isHost, isFixingTiming, onFixingTimingChange, volume, restoreVolume, vocalsLevel, instrumentalLevel, onVolumeChange, onVocalsLevelChange, onInstrumentalLevelChange, hasStems, volumeTooltip, stemsHint, onDismissStemsHint,
   micActive, micPhase, micError, onJoinSinging, onLeaveSinging, micStatsRef, micDeviceId, onMicDeviceChange, multiMic, onMicPanelOpenChange, ownColor, onColorChange, latency,
   difficulty, onDifficultyChange, saveRecordings, onSaveRecordingsChange, camera,
-  showVideo, onToggleVideo, videoHint, onDismissVideoHint, blurVideo = false, onToggleBlurVideo, hotkeyActions, queueOpen, queuePoppedOut, onToggleQueue, queueCount = 0, song = null, live, upNextEnd = 0, upNextSong = null, onFreeClick,
+  showVideo, onToggleVideo, videoHint, onDismissVideoHint, blurVideo = false, onToggleBlurVideo, hotkeyActions, controlsSong = false, queueOpen, queuePoppedOut, onToggleQueue, queueCount = 0, song = null, live, upNextEnd = 0, upNextSong = null, onFreeClick,
   getReportContext, canControl = false, joiningOpen = true, people, playerAvatars, playerColors, onSetCohost, onKick, onSetJoiningOpen,
   voices, onSetVoices, voice, singerVoices, vocalsOutput, tourStep = null }: PartyBarProps) => {
   const { t } = useTranslation();
@@ -328,7 +330,7 @@ const PartyBar = ({ partyId, songId, gapData, onGoToMenu, onEndParty, onLeavePar
             )}
             {menuOpen && menuHotkeys && hotkeyActions && (
               <div className="pop absolute top-full right-0 mt-2.5 p-1.5 z-50 w-[22rem] max-h-[calc(100vh-4.5rem)] overflow-y-auto">
-                <HotkeysPanel onBack={() => setMenuHotkeys(false)} actions={hotkeyActions} />
+                <HotkeysPanel onBack={() => setMenuHotkeys(false)} actions={hotkeyActions} controlsSong={controlsSong} />
               </div>
             )}
             {menuOpen && menuViews === null && !menuHotkeys && (

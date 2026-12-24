@@ -649,7 +649,14 @@
     "notNow": "hiện không dùng được",
     "autoSkip": "Tự động bỏ qua",
     "on": "bật",
-    "off": "tắt"
+    "off": "tắt",
+    "playPause": "Phát / tạm dừng",
+    "seek10": "Lùi / tiến 10 giây",
+    "seek5": "Lùi / tiến 5 giây",
+    "toStart": "Về đầu bài",
+    "mute": "Tắt tiếng",
+    "fullscreen": "Toàn màn hình",
+    "space": "Phím cách"
   },
   "footer": {
     "privacyPolicy": "Chính sách bảo mật",

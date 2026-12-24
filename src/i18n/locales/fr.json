@@ -651,7 +651,14 @@
     "notNow": "indisponible pour le moment",
     "autoSkip": "Passage auto",
     "on": "activé",
-    "off": "désactivé"
+    "off": "désactivé",
+    "playPause": "Lecture / pause",
+    "seek10": "10 secondes en arrière / en avant",
+    "seek5": "5 secondes en arrière / en avant",
+    "toStart": "Revenir au début",
+    "mute": "Couper le son",
+    "fullscreen": "Plein écran",
+    "space": "Espace"
   },
   "footer": {
     "privacyPolicy": "Politique de confidentialité",

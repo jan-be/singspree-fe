@@ -106,7 +106,7 @@ import { loadSaveRecordings, storeSaveRecordings, takeMoment } from "../logic/ta
 import { DEFAULT_DIFFICULTY, TOLERANCE, loadDifficulty, storeDifficulty, type Difficulty } from "../logic/difficulty";
 import { CAMERA_LATENCY_S, cameraAction, cameraEncoderSupported, createCameraFilm, type CameraFilm } from "../logic/cameraClip";
 import CameraButton, { CameraPreview } from "../components/CameraButton";
-import { exitFullscreen, isFullscreen, toggleFullscreen } from "../logic/fullscreen";
+import { exitFullscreen, fullscreenSupported, isFullscreen, toggleFullscreen } from "../logic/fullscreen";
 import WatchPage from "../components/WatchPage";
 import { onSongHold } from "../logic/songHold";
 import { watchLayoutNow, type WatchLayout } from "../logic/watchLayout";
@@ -125,6 +125,7 @@ import { VideoClock, readPlayer } from "../logic/videoClock";
 import { HostClock, Leg, songTimeAhead } from "../logic/hostClock";
 import { SPEED_STEP, catchUpRate, clampSpeed, speedLabel } from "../logic/playbackSpeed";
 import { clampKey, heardKey, keyLabel, readKey, toChartKey } from "../logic/songKey";
+import { VIDEO_SEEK_STEP, VOLUME_STEP, hasVideoKeys, listenForVideoKeys, type VideoAction } from "../logic/videoKeys";
 import { HOTKEY_ACTIONS, LEVEL_STEP, hasKeyboard, listenForHotkeys, type HotkeyAction } from "../logic/hotkeys";
 import { createKeyShift, keyShiftPaths, type KeyShift } from "../logic/keyShift";
 import { createSoundBoard } from "../logic/soundEffects";
@@ -4043,17 +4044,18 @@ const PartyPage = () => {
   // says for a moment what it came to, as the menu that would show it is closed
   const [hotkeyNote, setHotkeyNote] = useState<string | null>(null);
   const hotkeyNoteTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const showHotkeyNote = (note: string) => {
+    setHotkeyNote(note);
+    clearTimeout(hotkeyNoteTimer.current);
+    hotkeyNoteTimer.current = setTimeout(() => setHotkeyNote(null), 1600);
+  };
   useEffect(() => () => clearTimeout(hotkeyNoteTimer.current), []);
   const hotkeyActions = useMemo(() => new Set(HOTKEY_ACTIONS.filter(a => (
     a === 'myVoice' ? !tvAppWithoutMic() : canControl || ['vocalsDown', 'vocalsUp', 'musicDown', 'musicUp'].includes(a)
   ))), [canControl]);
   const runHotkey = (action: HotkeyAction) => {
     if (!hotkeyActions.has(action)) return; // (a guest's page: the song is the host's)
-    const say = (what: string, value: string) => {
-      setHotkeyNote(`${t(what)}: ${value}`);
-      clearTimeout(hotkeyNoteTimer.current);
-      hotkeyNoteTimer.current = setTimeout(() => setHotkeyNote(null), 1600);
-    };
+    const say = (what: string, value: string) => showHotkeyNote(`${t(what)}: ${value}`);
     const onOff = (on: boolean) => t(on ? 'hotkeys.on' : 'hotkeys.off');
     const notNow = t('hotkeys.notNow');
     const by = action.endsWith('Up') ? 1 : -1;
@@ -4097,6 +4099,64 @@ const PartyPage = () => {
   runHotkeyRef.current = runHotkey;
   const hotkeysOn = !!activeSongId && activeSongId !== 'none' && !songEnded;
   useEffect(() => (hotkeysOn && hasKeyboard() ? listenForHotkeys(action => runHotkeyRef.current(action)) : undefined), [hotkeysOn]);
+
+  // The keys of a video player (logic/videoKeys.ts). The song is the host's and the co-hosts', the sound everyone's own
+  const heardVolumeRef = useRef(volumeSetting > 0 ? volumeSetting : 100); // what M brings back
+  if (volume > 0) heardVolumeRef.current = volume;
+  // Presses in a row count from where the last one went: a co-host's clock hears of it only from the host's page
+  const videoSeekRef = useRef({ to: 0, at: -Infinity });
+  // With the stage scrolled away (the watch page's comments) up, down and a guest's Space are the page's
+  const stageInSight = () => {
+    const box = document.querySelector('[data-stage-root]')?.getBoundingClientRect();
+    return !box || Math.min(box.bottom, window.innerHeight) - Math.max(box.top, 0) >= box.height / 2;
+  };
+  const runVideoKey = (action: VideoAction): boolean => {
+    const step = VIDEO_SEEK_STEP[action];
+    if (step || action === 'start') {
+      if (!canControl) return false;
+      const last = videoSeekRef.current;
+      const now = performance.now();
+      let to = step ? Math.max(0, (now - last.at < 1000 ? last.to : songTime()) + step) : 0;
+      if (videoDuration > 0) to = Math.min(to, videoDuration - 1);
+      if (!Number.isFinite(to)) return false;
+      videoSeekRef.current = { to, at: now };
+      if (isHost) seekVideo(to); else seekViaHost(to);
+      if (step) showHotkeyNote(`${step > 0 ? '+' : '−'}${Math.abs(step)} s`);
+      return true;
+    }
+    switch (action) {
+      case 'toggle':
+        if (!canControl) return stageInSight(); // (a guest's Space does nothing, rather than scroll the video away)
+        if (!promptJustAnswered()) togglePlayback(); // (else the press was the "tap for sound" and started it)
+        return true;
+      case 'volumeUp': case 'volumeDown': {
+        if (!stageInSight()) return false;
+        const level = Math.max(0, Math.min(100, volume + (action === 'volumeUp' ? VOLUME_STEP : -VOLUME_STEP)));
+        handleVolumeChange(level);
+        showHotkeyNote(`${t('volume.title')}: ${level}%`);
+        return true;
+      }
+      case 'mute': {
+        const level = volume > 0 ? 0 : heardVolumeRef.current;
+        handleVolumeChange(level);
+        showHotkeyNote(`${t('volume.title')}: ${level}%`);
+        return true;
+      }
+      case 'fullscreen':
+        if (!fullscreenSupported()) return false;
+        toggleFullscreen();
+        return true;
+      case 'wide':
+        if (!watch || stageFullscreen) return false;
+        toggleStageWide();
+        return true;
+      default:
+        return false;
+    }
+  };
+  const runVideoKeyRef = useRef(runVideoKey);
+  runVideoKeyRef.current = runVideoKey;
+  useEffect(() => (hotkeysOn && hasVideoKeys() ? listenForVideoKeys(action => runVideoKeyRef.current(action)) : undefined), [hotkeysOn]);
 
   const people = useMemo(
     () => (canControl ? cardPeople({ members, cohosts: partySettings.cohosts, owner: partyOwner, extras: extraNames, me: currentUserName }) : []),
@@ -4355,7 +4415,7 @@ const PartyPage = () => {
     // whether the toolbar had scrolled away), while a fixed box is always the
     // visible area. On the watch page (boxed) it fills the player's box instead,
     // and does not clip: its menus are taller than a player and hang out of it
-    <div ref={idleRootRef} className={boxed ? "absolute inset-0 flex flex-col" : "fixed inset-0 flex flex-col overflow-hidden"}>
+    <div ref={idleRootRef} data-stage-root="" className={boxed ? "absolute inset-0 flex flex-col" : "fixed inset-0 flex flex-col overflow-hidden"}>
       {/* The blurred thumbnail is a full-screen layer; while the video plays,
           the player (black bars included) covers all of it. (Boxed: it is the player's own backdrop, below) */}
       <BackgroundImage videoId={videoId} hidden={boxed || (showVideo && videoState === 1)} />
@@ -4415,6 +4475,7 @@ const PartyPage = () => {
         blurVideo={blurVideo}
         onToggleBlurVideo={showVideo ? toggleBlurVideo : undefined}
         hotkeyActions={hotkeyActions}
+        controlsSong={canControl}
         queueOpen={queueOpen && !docked}
         queuePoppedOut={queuePopout.open}
         onToggleQueue={queuePopout.open ? queuePopoutCtl.focus : docked ? undefined : toggleQueue}

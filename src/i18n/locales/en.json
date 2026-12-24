@@ -651,7 +651,14 @@
     "notNow": "not available right now",
     "autoSkip": "Auto-skip",
     "on": "On",
-    "off": "Off"
+    "off": "Off",
+    "playPause": "Play / pause",
+    "seek10": "10 seconds back / ahead",
+    "seek5": "5 seconds back / ahead",
+    "toStart": "Back to the start",
+    "mute": "Mute",
+    "fullscreen": "Fullscreen",
+    "space": "Space"
   },
   "footer": {
     "privacyPolicy": "Privacy Policy",

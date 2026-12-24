@@ -649,7 +649,14 @@
     "notNow": "今は使えません",
     "autoSkip": "自動スキップ",
     "on": "オン",
-    "off": "オフ"
+    "off": "オフ",
+    "playPause": "再生 / 一時停止",
+    "seek10": "10秒戻る / 進む",
+    "seek5": "5秒戻る / 進む",
+    "toStart": "最初に戻る",
+    "mute": "ミュート",
+    "fullscreen": "全画面",
+    "space": "スペース"
   },
   "footer": {
     "privacyPolicy": "プライバシーポリシー",

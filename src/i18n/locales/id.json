@@ -649,7 +649,14 @@
     "notNow": "tidak tersedia saat ini",
     "autoSkip": "Lewati otomatis",
     "on": "aktif",
-    "off": "mati"
+    "off": "mati",
+    "playPause": "Putar / jeda",
+    "seek10": "10 detik mundur / maju",
+    "seek5": "5 detik mundur / maju",
+    "toStart": "Kembali ke awal",
+    "mute": "Bisukan",
+    "fullscreen": "Layar penuh",
+    "space": "Spasi"
   },
   "footer": {
     "privacyPolicy": "Kebijakan Privasi",

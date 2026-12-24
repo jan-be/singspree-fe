@@ -651,7 +651,14 @@
     "notNow": "gerade nicht möglich",
     "autoSkip": "Auto-Skip",
     "on": "An",
-    "off": "Aus"
+    "off": "Aus",
+    "playPause": "Abspielen / Pause",
+    "seek10": "10 Sekunden zurück / vor",
+    "seek5": "5 Sekunden zurück / vor",
+    "toStart": "Zum Anfang",
+    "mute": "Stumm",
+    "fullscreen": "Vollbild",
+    "space": "Leertaste"
   },
   "footer": {
     "privacyPolicy": "Datenschutz",

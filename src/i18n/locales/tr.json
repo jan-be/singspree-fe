@@ -651,7 +651,14 @@
     "notNow": "şu anda kullanılamıyor",
     "autoSkip": "Otomatik atlama",
     "on": "açık",
-    "off": "kapalı"
+    "off": "kapalı",
+    "playPause": "Oynat / duraklat",
+    "seek10": "10 saniye geri / ileri",
+    "seek5": "5 saniye geri / ileri",
+    "toStart": "Başa dön",
+    "mute": "Sesi kapat",
+    "fullscreen": "Tam ekran",
+    "space": "Boşluk"
   },
   "footer": {
     "privacyPolicy": "Gizlilik Politikası",

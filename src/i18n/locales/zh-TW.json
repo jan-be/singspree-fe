@@ -649,7 +649,14 @@
     "notNow": "現在無法使用",
     "autoSkip": "自動跳過",
     "on": "開",
-    "off": "關"
+    "off": "關",
+    "playPause": "播放 / 暫停",
+    "seek10": "倒轉 / 快轉 10 秒",
+    "seek5": "倒轉 / 快轉 5 秒",
+    "toStart": "回到開頭",
+    "mute": "靜音",
+    "fullscreen": "全螢幕",
+    "space": "空白鍵"
   },
   "footer": {
     "privacyPolicy": "隱私權政策",
