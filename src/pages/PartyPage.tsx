@@ -1893,12 +1893,14 @@ const PartyPage = () => {
     return () => set(null);
   }, [isHost]);
 
+  const songsPlayedRef = useRef(new Set<string>()); // the songs whose video has played on this page
   const handleVideoStateChange = useCallback((state: number) => {
     if (!isHost) {
       playerStateRef.current = state;
     }
     if (state === 1) voiceHoldRef.current = false; // someone started the song themselves: a voice comment's end leaves it alone
     setVideoState(state);
+    if (state === 1 && activeSongIdRef.current) songsPlayedRef.current.add(activeSongIdRef.current);
     if (state === 1) showTitleCover();
     // The host's own player is the song's clock: no pitch detection or
     // recording while it stands still (paused, buffering, ended, not started)
@@ -1963,6 +1965,21 @@ const PartyPage = () => {
   // YouTube refused the video outright (embedding disabled, removed, player
   // error). Nothing a tap can fix, so it replaces the stall prompts.
   const [videoError, setVideoError] = useState<number | null>(null);
+  // Told once per song. 150 is YouTube's answer for a video that may not be embedded and for a viewer it takes for a
+  // bot (then every video), and the player says no more than that: with how many songs played here before, the two
+  // can be told apart (backend routes/events.ts video_error)
+  const videoErrorToldRef = useRef(false);
+  const handleVideoError = useCallback((code: number, video: string) => {
+    setVideoError(code);
+    if (videoErrorToldRef.current) return;
+    videoErrorToldRef.current = true;
+    let at = 0;
+    try { at = Math.round(iframePlayerRef.current?.getCurrentTime?.() ?? 0); } catch { /* a player being replaced */ }
+    trackEvent('video_error', {
+      code, videoId: video, songId: activeSongIdRef.current, at, played: songsPlayedRef.current.size, host: !!isHostRef.current,
+      partyId: partyIdRef.current ?? null, nickname: currentUserNameRef.current, guestId: getGuestId(),
+    });
+  }, []);
   // YouTube cannot be reached at all (a blocked network, mainland China above
   // all): no player ever appears, so the stall watch below never starts and
   // the spinner would turn forever. Where the request fails outright, the
@@ -2448,6 +2465,7 @@ const PartyPage = () => {
 
           setVideoId(jsonObj.data.videoId);
           setVideoError(null);
+          videoErrorToldRef.current = false;
 
           // Record listen
           const sessionId = getSessionId();
@@ -4359,7 +4377,7 @@ const PartyPage = () => {
             drawn again with every frame */}
         <div ref={videoShiftRef} data-video-blur={blurVideo ? '' : undefined} className={`absolute inset-0 ${blurVideo ? 'blur-[2.5vmax]' : ''}`}>
           {showVideo && (
-            <VideoPlayer videoId={videoId} startSeconds={videoStart?.songId === activeSongId ? videoStart.seconds : undefined} scale={videoScale} onPlayerObject={handlePlayerReady} onVideoChange={applyPlayerSound} onStateChange={handleVideoStateChange} onEnd={handleVideoEnd} onError={setVideoError} onUnreachable={handleYouTubeUnreachable} />
+            <VideoPlayer videoId={videoId} startSeconds={videoStart?.songId === activeSongId ? videoStart.seconds : undefined} scale={videoScale} onPlayerObject={handlePlayerReady} onVideoChange={applyPlayerSound} onStateChange={handleVideoStateChange} onEnd={handleVideoEnd} onError={handleVideoError} onUnreachable={handleYouTubeUnreachable} />
           )}
         </div>
         {/* Vignette: lets the panels and text read on bright footage */}

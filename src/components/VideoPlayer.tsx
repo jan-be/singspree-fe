@@ -22,8 +22,8 @@ export interface VideoPlayerProps {
   /** YouTube's player state: -1 unstarted, 0 ended, 1 playing, 2 paused, 3 buffering, 5 cued */
   onStateChange?: (state: number) => void;
   onEnd?: () => void;
-  /** YouTube's error code */
-  onError?: (code: number) => void;
+  /** YouTube's error code, and the video it is about */
+  onError?: (code: number, videoId: string) => void;
   /** YouTube's API script did not load */
   onUnreachable?: () => void;
 }
@@ -111,7 +111,7 @@ const VideoPlayer = (props: VideoPlayerProps) => {
           // offering "tap to play" for a video that will never start.
           // An error without a code is YouTube's API script failing to load:
           // YouTube is out of reach (a blocked network), not this video.
-          onError={e => (e?.data == null ? props.onUnreachable?.() : props.onError?.(e.data))}
+          onError={e => (e?.data == null ? props.onUnreachable?.() : props.onError?.(e.data, loadedRef.current ?? createdWith))}
         />
       )}
     </div>
