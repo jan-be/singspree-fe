@@ -3,6 +3,7 @@ import React, { useLayoutEffect, useMemo, useRef, useState } from "react";
 import css from './Lyrics.module.css';
 import type { LiveFrame, LiveStore } from '../logic/liveStore';
 import type { LyricElement, LyricLine, TickData } from '../logic/LyricsParser';
+import { translationOf, type LyricsTranslation } from '../logic/lyricsTranslation';
 import {
   clampLyricRows, linesInRange, loadLyricRows, lyricRowsShown, lyricScrollBounds, placeLyricLines, storeLyricRows, usualLyricRows,
   MAX_LYRIC_ROWS, MIN_LYRIC_ROWS,
@@ -13,6 +14,16 @@ import {
 } from '../logic/lyricSeek';
 import { popoverJustClosed, promptJustAnswered } from '../logic/popoverGuard';
 import { settingChanged } from '../logic/settingsUse';
+
+// A line of the list is as high as a row of its text and, with a translation, a
+// row of that under it (--sub, Lyrics.module.css): the unit the list and its
+// band count in. A text that breaks in two adds a row of its own to that.
+const rowSizes = (list: HTMLElement) => {
+  const style = getComputedStyle(list);
+  const text = parseFloat(style.lineHeight);
+  const sub = (parseFloat(style.getPropertyValue('--sub')) || 0) * parseFloat(style.fontSize);
+  return { text, unit: text + sub };
+};
 
 const CYAN = '#00e5ff';
 const GRAY = '#e0e0e0';
@@ -58,6 +69,9 @@ interface RowProps {
   /** the current line's syllable the lead-in mark stands before (its first, after a pause), else -1 */
   lead: number;
   leadRef: React.Ref<HTMLSpanElement>;
+  /** the line in the viewer's language, under it: '' where there is none (its room stays, so the list does not move when one comes), null without a translation */
+  sub: string | null;
+  subLang?: string;
 }
 
 /**
@@ -70,7 +84,7 @@ interface RowProps {
  * outer edge, moved by Lyrics while it is on its way, and let go into the
  * text by the CSS once Lyrics marks it `data-gone`.
  */
-const Row = React.memo(({ i: index, line, state, near, at, sung, sweepRef, lead, leadRef }: RowProps) => (
+const Row = React.memo(({ i: index, line, state, near, at, sung, sweepRef, lead, leadRef, sub, subLang }: RowProps) => (
   <div data-i={index} className={state === 'next' ? css.row : `${css.row} ${css[state]}`}>
     {near && <div className={css.glow} dir="auto" aria-hidden="true">{textOf(line)}&nbsp;</div>}
     <div className={css.line} dir="auto">
@@ -91,6 +105,7 @@ const Row = React.memo(({ i: index, line, state, near, at, sung, sweepRef, lead,
       })}
       &nbsp;
     </div>
+    {sub !== null && <div className={css.sub} dir="auto" lang={subLang}>{sub}</div>}
   </div>
 ));
 
@@ -137,13 +152,13 @@ function place(box: HTMLElement, view: HTMLElement, list: HTMLElement, was: Plac
   // (the box cuts the list off but could be scrolled all the same, by a search in the page)
   if (box.scrollTop) box.scrollTop = 0;
 
-  const rowHeight = parseFloat(getComputedStyle(list).lineHeight);
+  const { text: rowHeight, unit } = rowSizes(list);
   const row = els[current];
   // (the syllable's box starts a little inside its row: the row it is in, counted from the line's first)
   const atTop = row.offsetHeight > rowHeight * 1.5 ? row.querySelector<HTMLElement>('[data-at]')?.offsetTop ?? 0 : 0;
   const into = Math.round(atTop / rowHeight) * rowHeight;
   const { shift, first, last, long, cut } = placeLyricLines(
-    els.length, current, i => els[i].offsetTop, i => els[i].offsetHeight, view.clientHeight, rowHeight, into,
+    els.length, current, i => els[i].offsetTop, i => els[i].offsetHeight, view.clientHeight, unit, into,
   );
 
   if (shift !== was.shift) list.style.transform = `translateY(${shift}px)`;
@@ -175,6 +190,8 @@ export interface LyricsProps {
    * clicked or tapped takes the song there (joiners: not given).
    */
   onSeek?: (seconds: number) => void;
+  /** the lyrics in the viewer's language (lyricsTranslation.ts), a smaller line under each */
+  translation?: LyricsTranslation | null;
 }
 
 /** The list as the viewer scrolls it: where it is moved to, how far it can go, and what of it shows */
@@ -239,12 +256,13 @@ const DRAG_SLOP = 8;
  * controls (`data-ui-quiet`), and a scroll keeps them as they are
  * (`data-dragging`): the box would move under the finger.
  */
-const Lyrics = ({ tickData, store, pick, label, compact, onSeek }: LyricsProps) => {
+const Lyrics = ({ tickData, store, pick, label, compact, onSeek, translation = null }: LyricsProps) => {
   const line = tickData.currentLine;
   const lyricRef = tickData.lyricRef;
   const lines = tickData.lyricData?.lyricLines;
   // The lines one sings: a line without a note (a chart that opens with a break) is no row
   const rows = useMemo(() => (lines ?? []).filter(l => l.some(el => !el.isBreak)), [lines]);
+  const subs = useMemo(() => translation && rows.map(row => translationOf(translation, row)), [rows, translation]);
   const current = line && lyricRef ? rows.indexOf(line) : -1;
   const sungIndex = line && lyricRef && !lyricRef.isSilent ? lyricRef.syllableIndex : -1;
   const sung = line && sungIndex >= 0 ? line[sungIndex] : null;
@@ -371,7 +389,7 @@ const Lyrics = ({ tickData, store, pick, label, compact, onSeek }: LyricsProps) 
 
     const measure = (): Omit<Scroll, 'shift'> | null => {
       const n = els.length;
-      const rowHeight = parseFloat(getComputedStyle(list).lineHeight);
+      const rowHeight = rowSizes(list).unit;
       if (!n || !(rowHeight > 0)) return null;
       const tops: number[] = [], heights: number[] = [];
       for (let i = 0; i < n; i++) { tops.push(els[i].offsetTop); heights.push(els[i].offsetHeight); }
@@ -585,6 +603,8 @@ const Lyrics = ({ tickData, store, pick, label, compact, onSeek }: LyricsProps) 
               sweepRef={sweepRef}
               lead={i === current && lead ? lead.first : -1}
               leadRef={leadRef}
+              sub={subs ? subs[i] : null}
+              subLang={translation?.lang}
             />
           ))}
         </div>
@@ -598,6 +618,8 @@ export interface LyricsBandProps {
   fixedRows?: number;
   /** two singers' lists are in it, one above the other */
   duet?: boolean;
+  /** each line has its translation under it: a line of the band is that much higher */
+  translated?: boolean;
   /** what the handle on its upper edge is called (for a screen reader, and as its tooltip) */
   resizeLabel?: string;
   children: React.ReactNode;
@@ -617,7 +639,7 @@ export interface LyricsBandProps {
  * stay as they are (`data-ui-quiet`, `data-dragging`: useIdleControls), so
  * the band's lower edge does not move under the finger.
  */
-export const LyricsBand = ({ fixedRows, duet, resizeLabel, children }: LyricsBandProps) => {
+export const LyricsBand = ({ fixedRows, duet, translated, resizeLabel, children }: LyricsBandProps) => {
   const [rows, setRows] = useState(loadLyricRows);
   const rowsRef = useRef(rows);
   const bandRef = useRef<HTMLDivElement>(null);
@@ -629,7 +651,7 @@ export const LyricsBand = ({ fixedRows, duet, resizeLabel, children }: LyricsBan
     const band = bandRef.current;
     if (!band) return null;
     const style = getComputedStyle(band);
-    const row = parseFloat(style.fontSize) * parseFloat(style.getPropertyValue('--line'));
+    const row = parseFloat(style.fontSize) * (parseFloat(style.getPropertyValue('--line')) + (parseFloat(style.getPropertyValue('--sub')) || 0));
     const chrome = 2 * parseFloat(style.getPropertyValue('--pad'));
     if (!(row > 0) || !(chrome >= 0)) return null;
     const spare = parseFloat(style.getPropertyValue('--ui-spare')) || 0;
@@ -682,15 +704,16 @@ export const LyricsBand = ({ fixedRows, duet, resizeLabel, children }: LyricsBan
     keep(clampLyricRows(Math.min(asked, measure()?.fit ?? asked) + step));
   };
 
+  const bandClass = [css.band, duet && css.duet, translated && css.translated].filter(Boolean).join(' ');
   if (fixedRows) {
     return (
-      <div className={duet ? `${css.band} ${css.duet}` : css.band} style={{ '--rows': fixedRows, fontSize: 'clamp(18px, 2.2vw, 30px)' } as React.CSSProperties}>
+      <div className={bandClass} style={{ '--rows': fixedRows, fontSize: 'clamp(18px, 2.2vw, 30px)' } as React.CSSProperties}>
         {children}
       </div>
     );
   }
   return (
-    <div ref={bandRef} className={duet ? `${css.band} ${css.duet}` : css.band} style={rows === null ? undefined : { '--rows': rows } as React.CSSProperties}>
+    <div ref={bandRef} className={bandClass} style={rows === null ? undefined : { '--rows': rows } as React.CSSProperties}>
       <div
         role="slider"
         aria-orientation="vertical"

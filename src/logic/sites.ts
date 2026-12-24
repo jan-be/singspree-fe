@@ -18,7 +18,8 @@
  * A chart that comes from a site without the stems carries this browser's
  * pass for the song at the site that has them (its `home`: backend
  * stemPass.ts). The page shows the pass when it fetches the song's stems
- * (stemUrls) and sends its take of the song (recordingUrl).
+ * (stemUrls) or its lyrics' translation (translationUrl), and sends its take
+ * of the song (recordingUrl).
  */
 import { apiUrl } from '../GlobalConsts';
 
@@ -68,6 +69,12 @@ export function forgetHomePasses(): void {
 export function recordingUrl(songId: string | null | undefined): string {
   const pass = songId ? passes.get(songId) : undefined;
   return `${apiUrl}/recordings${pass ? `?pass=${encodeURIComponent(pass)}` : ''}`;
+}
+
+/** A song's lyrics in another language (lyricsTranslation.ts), those of chart line `line` first; made where the stems are, so shown the same pass */
+export function translationUrl(songId: string, lang: string, line = 0): string {
+  const pass = passes.get(songId);
+  return `${apiUrl}/stems/${songId}/translation/${lang}?line=${line}${pass ? `&pass=${encodeURIComponent(pass)}` : ''}`;
 }
 
 /** A party's socket: same origin as the page (ws for http, wss for https), the party named; '' where there is no page (tests) */

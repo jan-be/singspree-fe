@@ -187,6 +187,8 @@ export interface SongApiData {
   duetGap?: number | null;
   /** the chart in other scripts: { Hans: chart, … } */
   lyricsScripts?: Record<string, string> | null;
+  /** what the lyrics are sung in ('en'), where they can be had in another language (lyricsTranslation.ts) */
+  lyricsLanguage?: string | null;
   /** octaves from the chart's tones (0 = C4) to what is sung, where that is known (noteNames.ts); of `lyrics`, not the duet twin */
   octaves?: number;
   generated?: boolean;

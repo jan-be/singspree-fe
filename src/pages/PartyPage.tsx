@@ -97,6 +97,7 @@ import { trackEvent } from "../logic/track";
 import { flushSettings, settingChanged, settingsWho } from "../logic/settingsUse";
 import { loadHighwayView } from "../logic/highwayView";
 import { loadNoteNames } from "../logic/noteNames";
+import { loadTranslationOn, translatable, useLyricsTranslation, useTranslationOn } from "../logic/lyricsTranslation";
 import { canPickOutput, createVocalsOutput, loadVocalsDevice, storeVocalsDevice, type OutputDevice, type VocalsOutput, type VocalsOutputState } from "../logic/vocalsOutput";
 import { loadLyricRows } from "../logic/lyricRows";
 import { loadSaveRecordings, storeSaveRecordings, takeMoment } from "../logic/takes";
@@ -1470,7 +1471,7 @@ const PartyPage = () => {
   // Store songInfo for listen recording
   const songInfoRef = useRef<SongApiData | null>(null);
   // The same, as state: the popped-out queue window shows what is playing
-  const [songMeta, setSongMeta] = useState<Pick<SongApiData, 'songId' | 'artist' | 'title' | 'videoId' | 'titles' | 'language'> | null>(null);
+  const [songMeta, setSongMeta] = useState<Pick<SongApiData, 'songId' | 'artist' | 'title' | 'videoId' | 'titles' | 'language' | 'lyricsLanguage'> | null>(null);
   const partyIdRef = useRef(partyId);
   partyIdRef.current = partyId;
   const currentUserNameRef = useRef(currentUserName);
@@ -1496,6 +1497,13 @@ const PartyPage = () => {
   // The chart in its own script (晴天 for "Qing Tian"), per viewer: { tag, on } (logic/lyricsScripts.ts)
   const [lyricsScript, setLyricsScript] = useState<ScriptChoice>({ tag: null, on: false });
   const lyricsScriptRef = useRef(lyricsScript);
+  // The lyrics in this viewer's language, a smaller line under each (logic/lyricsTranslation.ts): offered for a song in another one
+  const translationOn = useTranslationOn();
+  const canTranslate = songMeta !== null && songMeta.songId === activeSongId && translatable(songMeta.lyricsLanguage, i18n.resolvedLanguage);
+  const { translation, waiting: translationWaiting, away: translationAway } = useLyricsTranslation(
+    canTranslate && translationOn ? songMeta.songId ?? null : null, i18n.resolvedLanguage ?? 'en',
+    () => live.getFrame().tickData.lyricRef?.lineIndex ?? 0,
+  );
   const [duetMode, setDuetMode] = useState(false);
   const duetModeRef = useRef(false);
   const [hasDuetLyrics, setHasDuetLyrics] = useState(false);
@@ -2285,7 +2293,7 @@ const PartyPage = () => {
         songInfoRef.current = jsonObj.data;
         setSongMeta({
           songId: activeSongId, artist: jsonObj.data.artist, title: jsonObj.data.title, videoId: jsonObj.data.videoId,
-          titles: jsonObj.data.titles, language: jsonObj.data.language,
+          titles: jsonObj.data.titles, language: jsonObj.data.language, lyricsLanguage: jsonObj.data.lyricsLanguage,
         });
         skipSegmentsRef.current = jsonObj.data.skipSegments ?? [];
         setActiveSkipSegment(null);
@@ -2510,7 +2518,7 @@ const PartyPage = () => {
             // How this screen stands as the song begins, for the admin page's count of the settings in use
             // (logic/settingsUse.ts). The party's own come from the host's page alone: a party counts once
             settings: {
-              highway: loadHighwayView(), noteNames: loadNoteNames(), blur: blurVideoRef.current, video: showVideoRef.current,
+              highway: loadHighwayView(), noteNames: loadNoteNames(), translation: loadTranslationOn(), blur: blurVideoRef.current, video: showVideoRef.current,
               lyricRows: loadLyricRows() ?? 0, difficulty: difficultyRef.current,
               ...(isHostRef.current ? {
                 speed: songRateRef.current, key: songKeyRef.current, autoSkip: autoSkipRef.current,
@@ -4178,7 +4186,7 @@ const PartyPage = () => {
         songKey, onKeyChange: canControl ? changeKey : undefined, keyState,
       }}
       lyrics={{
-        store: live, p1Label: partLabel(1), p2Label: partLabel(2), onSeek: seek,
+        store: live, p1Label: partLabel(1), p2Label: partLabel(2), onSeek: seek, translation,
         lang: lyricsScript.on && lyricsScript.tag && !(duetMode && hasDuetLyrics) ? SCRIPT_LANG[lyricsScript.tag] : undefined,
       }}
       scores={{
@@ -4828,6 +4836,7 @@ const PartyPage = () => {
               p2Label={partLabel(2)}
               resizeLabel={t('party.lyricsHeight')}
               onSeek={isHost ? seekVideo : isCohost ? seekViaHost : undefined}
+              translation={translation}
             />
           </div>
         </div>
@@ -4849,6 +4858,7 @@ const PartyPage = () => {
         onTogglePlay={canControl ? togglePlayback : undefined}
         wide={stageWide}
         onToggleWide={watch ? toggleStageWide : undefined}
+        translation={!canTranslate ? undefined : !translationOn ? 'off' : translationAway ? 'away' : translationWaiting ? 'waiting' : 'on'}
       />
 
       {/* The focused highway's sign, at the screen's middle (stageSign) */}

@@ -32,6 +32,18 @@ export const DuetIcon = ({ size = 14, strokeWidth = 2, className }: IconProps) =
   </svg>
 );
 
+/** A letter of one alphabet and one of another — the lyrics' translation. */
+export const TranslateIcon = ({ size = 14, strokeWidth = 2, className }: IconProps) => (
+  <svg width={size} height={size} strokeWidth={strokeWidth} className={className} aria-hidden="true" {...base}>
+    <path d="m5 8 6 6" />
+    <path d="m4 14 6-6 2-3" />
+    <path d="M2 5h12" />
+    <path d="M7 2h1" />
+    <path d="m22 22-5-10-5 10" />
+    <path d="M14 18h6" />
+  </svg>
+);
+
 /** Music note — the instrumental track. */
 export const NoteIcon = ({ size = 14, strokeWidth = 2, className }: IconProps) => (
   <svg width={size} height={size} strokeWidth={strokeWidth} className={className} aria-hidden="true" {...base}>

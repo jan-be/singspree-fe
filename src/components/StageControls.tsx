@@ -1,7 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import SongTimeline, { type SongTimelineProps } from './SongTimeline';
+import { TranslateIcon } from './Icons';
 import { fullscreenSupported, isFullscreen, toggleFullscreen } from '../logic/fullscreen';
+import { storeTranslationOn } from '../logic/lyricsTranslation';
 
 export interface StageControlsProps extends Omit<SongTimelineProps, 'timeRef' | 'className'> {
   /** whether the song plays (the play / pause button's icon) */
@@ -11,16 +13,19 @@ export interface StageControlsProps extends Omit<SongTimelineProps, 'timeRef' | 
   /** the watch page: whether the stage fills the window, and the button that switches (none: no button) */
   wide?: boolean;
   onToggleWide?: () => void;
+  /** the lyrics' translation (logic/lyricsTranslation.ts): how its switch stands. `waiting`: on, the first line on its way; `away`: on, and not to be had now; none: no switch (the song is in the viewer's language) */
+  translation?: 'off' | 'waiting' | 'on' | 'away';
 }
 
 /**
  * The bottom of the singing page, under the lyrics, like a video player's:
  * the song's progress bar across the page, under it play / pause and the time
- * on the left and fullscreen on the right. While nobody touches the page
+ * on the left, the lyrics' translation (where a player has its subtitles)
+ * and fullscreen on the right. While nobody touches the page
  * (useIdleControls) the buttons fade away and the bar, as wide as before,
  * gets slim and moves to the very bottom (index.css, `.ui-bar`).
  */
-const StageControls = ({ playing, onTogglePlay, wide = false, onToggleWide, ...timeline }: StageControlsProps) => {
+const StageControls = ({ playing, onTogglePlay, wide = false, onToggleWide, translation, ...timeline }: StageControlsProps) => {
   const { t } = useTranslation();
   const timeRef = useRef<HTMLSpanElement>(null);
 
@@ -71,6 +76,20 @@ const StageControls = ({ playing, onTogglePlay, wide = false, onToggleWide, ...t
           {/* "1:05 / 3:20", written by the timeline as the song moves (or a drag) */}
           <span ref={timeRef} className={`${onTogglePlay ? 'pl-1' : 'pl-1.5'} text-[13px] font-medium tabular-nums text-white/85 whitespace-nowrap`} />
           <span className="flex-1" />
+          {translation && (
+            <button
+              type="button"
+              onClick={() => storeTranslationOn(translation === 'off')}
+              title={translation === 'away' ? t('party.translationAway') : t('party.translationHint')}
+              aria-label={t('party.translation')}
+              aria-pressed={translation !== 'off'}
+              data-translation={translation}
+              className="btn-icon inline-flex items-center w-auto px-2.5 gap-1.5 text-[13px] font-medium aria-pressed:bg-transparent"
+            >
+              <TranslateIcon size={18} strokeWidth={1.8} className={translation === 'off' ? undefined : translation === 'away' ? 'text-white/40' : `text-[#ff7ade] ${translation === 'waiting' ? 'animate-pulse' : ''}`} />
+              <span className="hidden sm:inline">{t('party.translation')}</span>
+            </button>
+          )}
           {/* The watch page (WatchPage): the stage as wide as the window, or back in its place on the page.
               Not in fullscreen, which is the whole screen either way */}
           {onToggleWide && !inFullscreen && (

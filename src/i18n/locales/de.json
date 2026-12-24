@@ -307,6 +307,9 @@
     "duetOff": "Duett",
     "scriptNative": "Liedtext in der Originalschrift",
     "scriptLatin": "Liedtext in lateinischer Schrift",
+    "translation": "Übersetzung",
+    "translationHint": "Zeigt jede Zeile auch in deiner Sprache, unter dem Liedtext. Ein Computer übersetzt, einzelne Zeilen können falsch sein.",
+    "translationAway": "Die Übersetzung ist gerade nicht verfügbar",
     "whichPart": "Welche Stimme singst du?",
     "changePart": "Deine Stimme wechseln",
     "you": "du",
@@ -1752,6 +1755,7 @@
       "names": {
         "highway": "Notenansicht",
         "noteNames": "Notennamen",
+        "translation": "Übersetzung des Liedtexts",
         "blur": "Video unscharf",
         "video": "Video gezeigt",
         "lyricRows": "Zeilen im Textband",

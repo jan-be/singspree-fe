@@ -95,7 +95,10 @@ export function placeLyricLines(
   const row = rowHeight > 0 ? rowHeight : 0; // (not measured: the current line on top, as in a band of one)
   const whole = row ? Math.max(1, Math.floor((view + 1) / row)) : 1;
   const spare = row ? Math.max(0, view - whole * row) : 0;
-  const place = spare / 2 + sungRowsAbove(whole) * row;
+  const above = sungRowsAbove(whole) * row;
+  // (a line a little higher than a row, its text in two above its translation: in the middle of what is left, if it fits)
+  const left = view - above - height(current);
+  const place = above + (left >= 0 ? Math.min(spare, left) : spare) / 2;
   const below = place + height(current) - view;
   const long = below > 1;
   // (whole pixels: text between two of them is drawn soft)

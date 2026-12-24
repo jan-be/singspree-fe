@@ -140,3 +140,19 @@ describe('linesInRange', () => {
     expect(first).toBeGreaterThan(last);
   });
 });
+
+describe('placeLyricLines with a translation under each line', () => {
+  // a text row 30 px, its translation 18: a line is 48, one whose text breaks in two 78
+  const tops = [0, 48, 126, 174], heights = [48, 78, 48, 48];
+  const at = (current: number, view: number, into = 0) => placeLyricLines(4, current, i => tops[i], i => heights[i], view, 48, into);
+  it('puts a line higher than a row in the middle of a view it fits', () => {
+    expect(at(1, 90)).toMatchObject({ shift: 6 - 48, first: 1, last: 1, long: false, cut: 0 });
+  });
+  it('leaves the others where they were', () => {
+    expect(at(0, 90)).toMatchObject({ shift: 21, long: false });
+    expect(at(2, 100)).toMatchObject({ shift: 2 - 126, first: 2, last: 3 });
+  });
+  it('reads through a line that does not fit', () => {
+    expect(at(1, 60, 30)).toMatchObject({ long: true });
+  });
+});

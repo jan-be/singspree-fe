@@ -291,6 +291,9 @@
     "duetOff": "Duet",
     "scriptNative": "Lyrics in their own script",
     "scriptLatin": "Lyrics in Latin letters",
+    "translation": "Translation",
+    "translationHint": "Show each line in your language too, under the lyrics. A computer translates, so some lines can be wrong.",
+    "translationAway": "The translation is not available right now",
     "whichPart": "Which part do you sing?",
     "changePart": "Change the part you sing",
     "you": "you",
@@ -1752,6 +1755,7 @@
       "names": {
         "highway": "Notes view",
         "noteNames": "Note names",
+        "translation": "Lyrics translation",
         "blur": "Blur video",
         "video": "Video shown",
         "lyricRows": "Lyrics band lines",

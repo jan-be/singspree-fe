@@ -3,6 +3,7 @@ import Lyrics, { LyricsBand } from './Lyrics';
 import MusicBars from './MusicBars';
 import type { LiveFrame, LiveStore } from '../logic/liveStore';
 import type { LyricLine, TickData } from '../logic/LyricsParser';
+import type { LyricsTranslation } from '../logic/lyricsTranslation';
 
 /**
  * Components wired to the live store so the party page itself does not
@@ -47,6 +48,8 @@ export interface LiveStageLyricsProps {
   fixedRows?: number;
   /** takes the song to a line clicked or tapped (the host, a co-host; see Lyrics) */
   onSeek?: (seconds: number) => void;
+  /** the lyrics in the viewer's language, a line under each (null: none) */
+  translation?: LyricsTranslation | null;
 }
 
 /**
@@ -56,19 +59,19 @@ export interface LiveStageLyricsProps {
  * and labelled, each with half the band. With `onSeek`, a line clicked or
  * tapped is where the song goes, and the lists can be scrolled through.
  */
-export const LiveStageLyrics = ({ store, p1Label, p2Label, resizeLabel, fixedRows, onSeek }: LiveStageLyricsProps) => {
+export const LiveStageLyrics = ({ store, p1Label, p2Label, resizeLabel, fixedRows, onSeek, translation = null }: LiveStageLyricsProps) => {
   const { tickData, p2TickData } = useLiveLines(store);
   if (!p2TickData?.currentLine) {
     return (
-      <LyricsBand resizeLabel={resizeLabel} fixedRows={fixedRows}>
-        <Lyrics tickData={tickData} store={store} pick={P1} onSeek={onSeek} />
+      <LyricsBand resizeLabel={resizeLabel} fixedRows={fixedRows} translated={translation !== null}>
+        <Lyrics tickData={tickData} store={store} pick={P1} onSeek={onSeek} translation={translation} />
       </LyricsBand>
     );
   }
   return (
-    <LyricsBand duet resizeLabel={resizeLabel} fixedRows={fixedRows}>
-      <Lyrics tickData={tickData} store={store} pick={P1} label={p1Label} compact onSeek={onSeek} />
-      <Lyrics tickData={p2TickData} store={store} pick={P2} label={p2Label} compact onSeek={onSeek} />
+    <LyricsBand duet resizeLabel={resizeLabel} fixedRows={fixedRows} translated={translation !== null}>
+      <Lyrics tickData={tickData} store={store} pick={P1} label={p1Label} compact onSeek={onSeek} translation={translation} />
+      <Lyrics tickData={p2TickData} store={store} pick={P2} label={p2Label} compact onSeek={onSeek} translation={translation} />
     </LyricsBand>
   );
 };

@@ -8,6 +8,7 @@
 .band {
     --rows: 2;
     --line: 1.4;
+    --sub: 0;
     --pad: 12px;
     position: relative;
     display: flex;
@@ -15,8 +16,16 @@
     flex: 0 1 auto;
     font-size: clamp(22px, min(5vw, 7vh), 40px);
     font-weight: 600;
-    height: calc(var(--rows) * var(--line) * 1em + 2 * var(--pad));
-    min-height: calc(var(--line) * 1em + 2 * var(--pad));
+    height: calc(var(--rows) * (var(--line) + var(--sub)) * 1em + 2 * var(--pad));
+    min-height: calc((var(--line) + var(--sub)) * 1em + 2 * var(--pad));
+}
+
+/* With the translation, a smaller line under each (.sub): a line of the band
+   is that much higher (in the lyrics' letter size, as --line) */
+.translated {
+    --sub: 0.8;
+    /* (a line and its translation have to fit where the stage is low: the watch page's player in a small window) */
+    font-size: clamp(18px, min(5vw, 7vh, calc(var(--stage-h, 100vh) * 0.075)), 40px);
 }
 
 /* A screen held upright, no wider than a tablet: lines are short there and
@@ -31,7 +40,7 @@
 /* Two singers' lists, one above the other: room for a line of each, with
    its label (two times a compact line, 1.3 x 0.8em, a label and the padding) */
 .duet {
-    min-height: calc(2.08em + 62px);
+    min-height: calc(2.08em + 1.6em * var(--sub) + 62px);
 }
 
 /* One part's lines. All of them are in the list, which is moved so that the
@@ -150,6 +159,19 @@
 
 .line {
     position: relative;
+}
+
+/* The line in the viewer's language, under it: smaller, never swept or in the
+   sung colour, so what to sing stays the brighter of the two. Its row is
+   there before it has come (min-height), and for a line that has none. */
+.sub {
+    position: relative;
+    font-size: 0.58em;
+    font-weight: 500;
+    line-height: calc(var(--sub) / 0.58);
+    min-height: calc(var(--sub) / 0.58 * 1em);
+    color: #cfc6f5;
+    text-wrap: balance;
 }
 
 /* The sung line is a compositor layer of its own. Its sweeping syllable
