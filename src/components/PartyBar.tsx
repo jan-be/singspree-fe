@@ -7,6 +7,8 @@ import VolumeControl, { type VolumeControlProps } from "./VolumeControl";
 import MicPanel, { type MicPanelProps } from "./MicPanel";
 import CameraButton, { type CameraButtonProps } from "./CameraButton";
 import HighwayViewPicker, { HighwayViewRow, NoteNamesRow } from "./HighwayViewPicker";
+import HotkeysPanel, { HotkeysRow } from "./HotkeysPanel";
+import type { HotkeyAction } from "../logic/hotkeys";
 import { LockIcon, PopOutIcon } from "./Icons";
 import QueueChartBadge from "./QueueChartBadge";
 import QueueUpNext from "./QueueUpNext";
@@ -77,6 +79,8 @@ export interface PartyBarProps
   /** this screen shows the video out of focus; onToggleBlurVideo while it shows one, for the switch in the settings menu */
   blurVideo?: boolean;
   onToggleBlurVideo?: () => void;
+  /** what this person's hotkeys can do here (the settings menu's page of them) */
+  hotkeyActions?: ReadonlySet<HotkeyAction>;
   queueOpen?: boolean;
   queuePoppedOut?: boolean;
   onToggleQueue?: () => void;
@@ -103,7 +107,7 @@ export interface PartyBarProps
 const PartyBar = ({ partyId, songId, gapData, onGoToMenu, onEndParty, onLeaveParty, autoSkip, onToggleAutoSkip, speed = 1, onSpeedChange, speedNote = false, songKey = 0, onKeyChange, keyState = 'idle', isHost, isFixingTiming, onFixingTimingChange, volume, restoreVolume, vocalsLevel, instrumentalLevel, onVolumeChange, onVocalsLevelChange, onInstrumentalLevelChange, hasStems, volumeTooltip, stemsHint, onDismissStemsHint,
   micActive, micPhase, micError, onJoinSinging, onLeaveSinging, micStatsRef, micDeviceId, onMicDeviceChange, multiMic, onMicPanelOpenChange, ownColor, onColorChange, latency,
   difficulty, onDifficultyChange, saveRecordings, onSaveRecordingsChange, camera,
-  showVideo, onToggleVideo, videoHint, onDismissVideoHint, blurVideo = false, onToggleBlurVideo, queueOpen, queuePoppedOut, onToggleQueue, queueCount = 0, song = null, live, upNextEnd = 0, upNextSong = null, onFreeClick,
+  showVideo, onToggleVideo, videoHint, onDismissVideoHint, blurVideo = false, onToggleBlurVideo, hotkeyActions, queueOpen, queuePoppedOut, onToggleQueue, queueCount = 0, song = null, live, upNextEnd = 0, upNextSong = null, onFreeClick,
   getReportContext, canControl = false, joiningOpen = true, people, playerAvatars, playerColors, onSetCohost, onKick, onSetJoiningOpen,
   voices, onSetVoices, voice, singerVoices, vocalsOutput, tourStep = null }: PartyBarProps) => {
   const { t } = useTranslation();
@@ -130,7 +134,9 @@ const PartyBar = ({ partyId, songId, gapData, onGoToMenu, onEndParty, onLeavePar
   // The menu's second page, the ways to show the notes (HighwayViewPicker): null, or the width the menu had, which the page keeps
   const [menuViews, setMenuViews] = useState<number | null>(null);
   const menuPopRef = useRef<HTMLDivElement>(null);
-  useEffect(() => { if (!menuOpen) setMenuViews(null); }, [menuOpen]);
+  // ... or its page of hotkeys (HotkeysPanel)
+  const [menuHotkeys, setMenuHotkeys] = useState(false);
+  useEffect(() => { if (!menuOpen) { setMenuViews(null); setMenuHotkeys(false); } }, [menuOpen]);
   // The tour opens the party's door for its step, and closes it again after
   const tourParty = tourStep === 'party';
   const tourPartyRef = useRef(false);
@@ -338,7 +344,12 @@ const PartyBar = ({ partyId, songId, gapData, onGoToMenu, onEndParty, onLeavePar
                 <HighwayViewPicker onBack={() => setMenuViews(null)} />
               </div>
             )}
-            {menuOpen && menuViews === null && (
+            {menuOpen && menuHotkeys && hotkeyActions && (
+              <div className="pop absolute top-full right-0 mt-2.5 p-1.5 z-50 w-[22rem] max-h-[calc(100vh-4.5rem)] overflow-y-auto">
+                <HotkeysPanel onBack={() => setMenuHotkeys(false)} actions={hotkeyActions} />
+              </div>
+            )}
+            {menuOpen && menuViews === null && !menuHotkeys && (
               // (it scrolls where the screen is shorter than a host's menu: a phone on its side)
               <div ref={menuPopRef} className="pop absolute top-full right-0 mt-2.5 p-1.5 z-50 min-w-60 max-h-[calc(100vh-4.5rem)] overflow-y-auto">
                 {onSpeedChange && (
@@ -386,6 +397,7 @@ const PartyBar = ({ partyId, songId, gapData, onGoToMenu, onEndParty, onLeavePar
                     {blurVideo ? t('bottom.blurVideoOn') : t('bottom.blurVideoOff')}
                   </button>
                 )}
+                {hotkeyActions && <HotkeysRow onOpen={() => setMenuHotkeys(true)} />}
                 {canFixTiming && (
                   <button
                     onClick={() => { onFixingTimingChange(!isFixingTiming); setMenuOpen(false); }}

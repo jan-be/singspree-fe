@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useSongNames } from "../logic/useSongNames";
 import { useStayPut } from "../logic/useStayPut";
@@ -12,6 +12,7 @@ import ChartJobProgress from "./ChartJobProgress";
 import { InListMark } from "./SongPicker";
 import SongThumb from "./SongThumb";
 import { useDragReorder, DragHandle } from "./DragReorder";
+import { draggedSong, useSongDragging } from "../logic/songDrag";
 import { DropdownChevron } from "./Dropdown";
 import { ToTopIcon, ToBottomIcon, MicIcon, GiveBackIcon } from "./Icons";
 import Avatar from "./Avatar";
@@ -44,7 +45,21 @@ export interface QueuePanelProps {
   suggestions?: boolean;
   /** the songs that played in the party (while this browser was in it), oldest first, without the one on now */
   played?: readonly HistorySong[];
+  /**
+   * Docked beside the player: the panel is at most as tall as the window has room, and its songs scroll inside it.
+   * Whatever the queue's length, all of it is then within reach of a song dragged in from the search, and the page
+   * under it stays short. Under the songs it has "Find in queue" in place of "add a song" (the search is in the top
+   * bar there).
+   */
+  box?: boolean;
 }
+
+/** From this many songs on, a boxed queue can be searched */
+const FIND_MIN = 6;
+/** How near the box's edge a drag scrolls it, and how far each time (a dragover comes many times a second) */
+const EDGE_PX = 44;
+const EDGE_STEP = 14;
+const FLASH_MS = 1600;
 
 const FAILED = new Set<string | undefined>(['failed', 'rejected']);
 
@@ -156,7 +171,7 @@ const PlayedSongs = ({ played, queued, onAdd }: { played: readonly HistorySong[]
  */
 const NO_NAMES: readonly string[] = [];
 
-const QueuePanel = ({ queue = [], canManage, currentUserName, playerColors, playerAvatars, members, partyId, onRemove, onReorder, onAssign, hosts = NO_NAMES, onAdd, onAddJob, onSkip, headerAction, suggestFrom, suggestions = true, played = [] }: QueuePanelProps) => {
+const QueuePanel = ({ queue = [], canManage, currentUserName, playerColors, playerAvatars, members, partyId, onRemove, onReorder, onAssign, hosts = NO_NAMES, onAdd, onAddJob, onSkip, headerAction, suggestFrom, suggestions = true, played = [], box }: QueuePanelProps) => {
   const { t } = useTranslation();
   const namesOf = useSongNames();
   const [skipArmed, setSkipArmed] = useState(false);
@@ -178,8 +193,46 @@ const QueuePanel = ({ queue = [], canManage, currentUserName, playerColors, play
     }
   };
 
+  // A song dragged in from the search or the songs that fit (logic/songDrag.ts) lands where it is let go, for
+  // those who order the queue; the row it became lights up for a moment
+  const placing = canManage && !!onAdd;
+  const dragging = useSongDragging() && placing;
+  const [flash, setFlash] = useState<number | null>(null);
+  useEffect(() => {
+    if (flash === null) return undefined;
+    const id = setTimeout(() => setFlash(null), FLASH_MS);
+    return () => clearTimeout(id);
+  }, [flash]);
+  const insert = (slot: number) => {
+    const dragged = draggedSong();
+    if (!dragged) return;
+    onAdd?.(dragged.song, dragged.source, dragged.searchId, slot);
+    setFlash(slot);
+  };
+
   // Reordering by drag (host and co-hosts)
-  const { dragOverClass, itemProps } = useDragReorder(queue.length, onReorder);
+  const { dragOverClass, itemProps, zoneProps, zoneOver } = useDragReorder(queue.length, onReorder, { onInsert: placing ? insert : undefined });
+
+  // "Find in queue" (a boxed queue): the songs that match stay, each with its place and a button that shows it
+  // among the others again. (Rows are hidden, not left out: every row keeps its real place for the drags)
+  const [find, setFind] = useState('');
+  const needle = find.trim().toLowerCase();
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  // (the panel keeps the height it had when the search began: the box typed into stays where it is)
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  const [held, setHeld] = useState<number | null>(null);
+  const showRow = (index: number) => {
+    setFind('');
+    setHeld(null);
+    setFlash(index);
+    requestAnimationFrame(() => scrollRef.current?.querySelector(`[data-queue-row="${index}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }));
+  };
+  const edgeScroll = (e: React.DragEvent<HTMLDivElement>) => {
+    const el = e.currentTarget;
+    const { top, bottom } = el.getBoundingClientRect();
+    if (e.clientY - top < EDGE_PX) el.scrollTop -= EDGE_STEP;
+    else if (bottom - e.clientY < EDGE_PX) el.scrollTop += EDGE_STEP;
+  };
 
   const nextIndex = queue.findIndex(e => e?.songId);
   // the first song still being charted ahead of the next one to play says why it is passed over
@@ -190,14 +243,15 @@ const QueuePanel = ({ queue = [], canManage, currentUserName, playerColors, play
   // the add box does not move while someone adds (each add makes the queue above it a row longer)
   const { listRef, addRef } = useStayPut<HTMLDivElement, HTMLElement>();
 
+  let shownCount = 0;
   const items = (
     <>
-      {played.length > 0 && <PlayedSongs played={played} queued={queuedSet} onAdd={onAdd} />}
+      {played.length > 0 && !needle && <PlayedSongs played={played} queued={queuedSet} onAdd={onAdd} />}
       {/* Queue items */}
       {queue.length === 0 ? (
-        <div className="px-4 py-5 text-center">
-          <div className="text-white/80 text-sm">{t('queue.empty')}</div>
-          <div className="mt-1 text-white/45 text-xs">{t('queue.emptyHint')}</div>
+        <div className={`px-4 py-5 text-center ${dragging ? `m-2 rounded-xl border border-dashed ${zoneOver ? 'border-[#ff5cd6] bg-[#ff5cd6]/10' : 'border-white/25'}` : ''}`} {...zoneProps(0)} data-queue-drop="">
+          <div className="text-white/80 text-sm">{dragging ? t('queue.dropHere') : t('queue.empty')}</div>
+          {!dragging && <div className="mt-1 text-white/45 text-xs">{t('queue.emptyHint')}</div>}
         </div>
       ) : (
         <ol className="divide-y divide-white/[0.06]" aria-label={t('queue.title')}>
@@ -218,13 +272,17 @@ const QueuePanel = ({ queue = [], canManage, currentUserName, playerColors, play
             const failed = pending && FAILED.has(item.job.status);
             const isNext = index === nextIndex;
             const names = namesOf(item);
+            const found = !needle || `${names.title} ${names.artist} ${item.title ?? ''} ${item.artist ?? ''} ${item.addedBy ?? ''}`.toLowerCase().includes(needle);
+            if (found) shownCount++;
 
             return (
               <li
                 key={item.job ? `job-${item.job.id}` : `${item.songId}-${index}`}
+                data-queue-row={index}
+                hidden={!found}
                 className={`relative flex items-start gap-2.5 p-3 transition-colors ${
                   dragOverClass(index)
-                } ${isNext ? 'bg-white/[0.05]' : ''} ${pending && !failed ? 'bg-neon-purple/[0.08]' : ''}`}
+                } ${isNext ? 'bg-white/[0.05]' : ''} ${pending && !failed ? 'bg-neon-purple/[0.08]' : ''} ${flash === index ? 'bg-[#ff5cd6]/20' : ''}`}
                 {...itemProps(index, canDrag)}
               >
                 {isNext && <span aria-hidden="true" className="absolute left-0 inset-y-2 w-[3px] rounded-r-full bg-neon-green/80" />}
@@ -270,6 +328,9 @@ const QueuePanel = ({ queue = [], canManage, currentUserName, playerColors, play
                   {/* (wraps: where the row is too narrow for both, the button goes under the names) */}
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                     <div className="flex items-center gap-1.5 text-white/55 text-xs min-w-0 max-w-full">
+                      {/* (found by "Find in queue": its place among them all) */}
+                      {needle && <span className="tabular-nums text-white/75 flex-shrink-0">#{index + 1}</span>}
+                      {needle && names.artist && <span aria-hidden="true">·</span>}
                       {names.artist && <span className="truncate min-w-0" lang={names.lang}>{names.artist}</span>}
                       {/* (a song nobody sings yet says so with the button, where there is one) */}
                       {!(open && canTake) && (
@@ -293,6 +354,23 @@ const QueuePanel = ({ queue = [], canManage, currentUserName, playerColors, play
                   </div>
                   {pending && <PendingProgress entry={item} waitsAtFront={index === frontPending && (nextIndex === -1 || index < nextIndex)} />}
                 </div>
+                {needle && (
+                  <button
+                    type="button"
+                    onClick={() => showRow(index)}
+                    className="btn-icon w-8 h-8 flex-shrink-0 bg-white/[0.09] text-white/90 hover:bg-[#ff5cd6] hover:text-white"
+                    title={t('queue.showInQueue')}
+                    aria-label={`${t('queue.showInQueue')}: ${names.title}`}
+                    data-queue-show=""
+                  >
+                    {/* (a row among rows) */}
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden="true">
+                      <path d="M4 5h16" opacity=".45" />
+                      <path d="M4 19h16" opacity=".45" />
+                      <rect x="4" y="9.5" width="16" height="5" rx="1.5" fill="currentColor" stroke="none" />
+                    </svg>
+                  </button>
+                )}
                 {canLetGo && (
                   <button
                     type="button"
@@ -319,6 +397,13 @@ const QueuePanel = ({ queue = [], canManage, currentUserName, playerColors, play
           })}
         </ol>
       )}
+      {needle && queue.length > 0 && shownCount === 0 && <p className="px-4 py-5 text-center text-sm text-white/60">{t('queue.findNone')}</p>}
+      {/* A song on its way in: the space under the last row puts it last */}
+      {dragging && queue.length > 0 && !needle && (
+        <div className={`m-2 rounded-xl border border-dashed px-3 py-2.5 text-center text-xs ${zoneOver ? 'border-[#ff5cd6] bg-[#ff5cd6]/10 text-white' : 'border-white/25 text-white/60'}`} {...zoneProps(queue.length)} data-queue-drop="">
+          {t('queue.dropHere')}
+        </div>
+      )}
     </>
   );
 
@@ -327,10 +412,15 @@ const QueuePanel = ({ queue = [], canManage, currentUserName, playerColors, play
   return (
     // Solid tint, no backdrop blur: the drawer lies over the playing video
     // (not overflow-hidden: the filters' menus open below their chips, past a short list's end)
-    <div className="pop">
+    <div
+      className={`pop transition-shadow ${box ? 'flex flex-col max-h-[calc(100vh-6.5rem)]' : ''} ${dragging ? 'ring-2 ring-[#ff5cd6]/70' : ''}`}
+      data-queue-panel={box ? 'box' : ''}
+      ref={panelRef}
+      style={box && held ? { minHeight: held } : undefined}
+    >
       {/* Header: title, the host's skip button on its own row (the sidebar is
           only 224-256px wide) */}
-      <div className="p-3.5 border-b border-white/[0.07] space-y-2.5">
+      <div className="p-3.5 border-b border-white/[0.07] space-y-2.5 flex-shrink-0">
         {/* (wraps: a wide control, such as naming a playlist, goes under the title) */}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-white font-bold text-sm flex items-center gap-2">
@@ -360,18 +450,41 @@ const QueuePanel = ({ queue = [], canManage, currentUserName, playerColors, play
         )}
       </div>
 
-      <div ref={listRef}>{items}</div>
+      {box ? (
+        <div ref={scrollRef} className="flex-1 min-h-0 overflow-y-auto overscroll-contain" onDragOver={edgeScroll} data-queue-scroll="">{items}</div>
+      ) : (
+        <div ref={el => { listRef.current = el; scrollRef.current = el; }}>{items}</div>
+      )}
 
-      <section ref={addRef} className="p-3.5 border-t border-white/[0.07]" aria-label={t('queue.addSong')}>
-        <QueueAddSong
-          onAdd={onAdd}
-          onAddJob={onAddJob}
-          pendingCount={pendingCount}
-          queuedIds={queuedIds}
-          suggestFrom={suggestFrom}
-          suggestions={suggestions}
-        />
-      </section>
+      {box ? queue.length >= FIND_MIN && (
+        <section className="p-2.5 border-t border-white/[0.07] flex-shrink-0 flex items-center gap-2.5" aria-label={t('queue.find')}>
+          <input
+            type="search"
+            value={find}
+            onChange={e => setFind(e.target.value)}
+            onKeyDown={e => { if (e.key === 'Escape') setFind(''); }}
+            onFocus={() => setHeld(panelRef.current?.offsetHeight ?? null)}
+            onBlur={() => { if (!find.trim()) setHeld(null); }}
+            placeholder={t('queue.find')}
+            aria-label={t('queue.find')}
+            data-queue-find=""
+            className="flex-1 min-w-0 h-9 rounded-full bg-white/[0.07] px-3.5 text-sm text-white placeholder:text-white/45 outline-none ring-1 ring-inset ring-white/[0.08] focus:ring-white/35"
+          />
+          {needle && <span className="text-xs text-white/55 tabular-nums flex-shrink-0 pr-1.5">{shownCount} / {queue.length}</span>}
+        </section>
+      ) : (
+        <section ref={addRef} className="p-3.5 border-t border-white/[0.07]" aria-label={t('queue.addSong')}>
+          <QueueAddSong
+            onAdd={onAdd}
+            onAddJob={onAddJob}
+            pendingCount={pendingCount}
+            queuedIds={queuedIds}
+            suggestFrom={suggestFrom}
+            suggestions={suggestions}
+            canPlace={placing}
+          />
+        </section>
+      )}
     </div>
   );
 };

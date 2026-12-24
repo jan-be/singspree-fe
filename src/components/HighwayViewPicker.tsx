@@ -149,7 +149,7 @@ const ViewIcon = () => (
   </svg>
 );
 
-const Chevron = ({ back = false }: { back?: boolean }) => (
+export const Chevron = ({ back = false }: { back?: boolean }) => (
   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="flex-shrink-0 opacity-60 rtl:-scale-x-100">
     <polyline points={back ? "15 6 9 12 15 18" : "9 6 15 12 9 18"} />
   </svg>

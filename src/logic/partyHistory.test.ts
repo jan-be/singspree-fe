@@ -1,7 +1,7 @@
 import { assert, describe, test, expect, beforeEach, vi } from 'vitest';
 import {
   notePartySong, notePartySingers, notePartyQueue, loadParties, lastHostedParty, missedSongs,
-  isLongParty, leftoverParty, dismissParty, LEFTOVER_FOR_MS, historySongIds, savePendingQueue, takePendingQueue,
+  isLongParty, leftoverParty, dismissParty, LEFTOVER_FOR_MS, historySongIds, savePendingQueue, takePendingQueue, pendingQueueAppends,
   notePartyPlaylist, partyRecord, partiedBefore,
 } from './partyHistory';
 
@@ -135,13 +135,13 @@ describe('pending queue (Start again)', () => {
 
   test('taken once, without what the party already has', () => {
     savePendingQueue([song('b'), song('c'), song('d')], { now: T });
-    expect(takePendingQueue({ currentSong: { songId: 'b' }, queue: [song('d')] }, T + MIN)).toEqual({ songs: [{ songId: 'c', artist: 'Artist c', title: 'Title c', videoId: 'vc' }], playlistId: null, noSinger: false, fresh: false });
-    expect(takePendingQueue({}, T + MIN)).toEqual({ songs: [], playlistId: null, noSinger: false, fresh: false });
+    expect(takePendingQueue({ currentSong: { songId: 'b' }, queue: [song('d')] }, T + MIN)).toEqual({ songs: [{ songId: 'c', artist: 'Artist c', title: 'Title c', videoId: 'vc' }], playlistId: null, noSinger: false, fresh: false, append: false });
+    expect(takePendingQueue({}, T + MIN)).toEqual({ songs: [], playlistId: null, noSinger: false, fresh: false, append: false });
   });
 
   test('a stale one is dropped', () => {
     savePendingQueue([song('b')], { now: T, playlistId: 'p1' });
-    expect(takePendingQueue({}, T + 11 * MIN)).toEqual({ songs: [], playlistId: null, noSinger: false, fresh: false });
+    expect(takePendingQueue({}, T + 11 * MIN)).toEqual({ songs: [], playlistId: null, noSinger: false, fresh: false, append: false });
   });
 
   test("a playlist's songs say which playlist they are", () => {
@@ -163,6 +163,43 @@ describe('pending queue (Start again)', () => {
     expect(taken.songs.map(s => s.songId)).toEqual(['c', 'd']); // (b is on already)
     savePendingQueue([song('b')], { now: T });
     expect(takePendingQueue({}, T + MIN).fresh).toBe(false);
+  });
+
+  test('a playlist added to the queue: the whole list, minus what is queued and the song that is on', () => {
+    savePendingQueue([song('a'), song('b'), song('c'), song('d')], { now: T, playlistId: 'p1', append: true });
+    expect(pendingQueueAppends(T + MIN)).toBe(true);
+    const taken = takePendingQueue({ currentSong: { songId: 'a', ended: false }, queue: [song('c'), song('x')] }, T + MIN);
+    expect(taken).toMatchObject({ append: true, fresh: false, playlistId: 'p1' });
+    expect(taken.songs.map(s => s.songId)).toEqual(['b', 'd']);
+    expect(pendingQueueAppends(T + MIN)).toBe(false); // (taken)
+  });
+
+  test('added to the queue after a song that is over: that song may come again', () => {
+    savePendingQueue([song('a'), song('b')], { now: T, append: true });
+    expect(takePendingQueue({ currentSong: { songId: 'a', ended: true }, queue: [] }, T + MIN).songs.map(s => s.songId)).toEqual(['a', 'b']);
+    // (started, not added: the song on is the list's first, whatever its play)
+    savePendingQueue([song('a'), song('b')], { now: T });
+    expect(takePendingQueue({ currentSong: { songId: 'a', ended: true }, queue: [] }, T + MIN).songs.map(s => s.songId)).toEqual(['b']);
+  });
+
+  test('started in a party that last sang one of its songs: that song is queued again, the one the page opens with is not', () => {
+    for (const fresh of [false, true]) {
+      savePendingQueue([song('b'), song('c')], { now: T, fresh });
+      expect(takePendingQueue({ currentSong: { songId: 'b', ended: true }, opensWith: 'a', queue: [] }, T + MIN).songs.map(s => s.songId)).toEqual(['b', 'c']);
+      savePendingQueue([song('a'), song('b')], { now: T, fresh });
+      expect(takePendingQueue({ currentSong: null, opensWith: 'a', queue: [] }, T + MIN).songs.map(s => s.songId)).toEqual(['b']);
+    }
+    // (added to the queue, the page opens with no song of its own: the party's counts)
+    savePendingQueue([song('a'), song('b')], { now: T, append: true });
+    expect(takePendingQueue({ currentSong: { songId: 'a', ended: false }, opensWith: 'none', queue: [] }, T + MIN).songs.map(s => s.songId)).toEqual(['b']);
+  });
+
+  test('songs that only wait to be started are not ones to add; a stale list adds nothing', () => {
+    savePendingQueue([song('b')], { now: T });
+    expect(pendingQueueAppends(T + MIN)).toBe(false);
+    savePendingQueue([song('b')], { now: T, append: true });
+    expect(pendingQueueAppends(T + 11 * MIN)).toBe(false);
+    expect(takePendingQueue({}, T + 11 * MIN).append).toBe(false);
   });
 });
 

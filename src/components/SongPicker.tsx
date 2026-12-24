@@ -11,6 +11,7 @@ import SongFilterBar from "./SongFilterBar";
 import SongThumb from "./SongThumb";
 import { ChartHint } from "./ChartOfferCard";
 import { endSearch } from "../logic/track";
+import { endSongDrag } from "../logic/songDrag";
 
 /** A song a picker hands on: from its list, a pasted link, the AI hint, a chart made here */
 export type PickedSong = FoundSong & { title: string; artist: string };
@@ -56,6 +57,9 @@ export interface SongPickerProps {
   /** an artist's songs, asked for from outside (the song page's artist name; `n` tells two asks apart): the box
    * shows the name, the list the songs they are credited on, until the box is changed */
   asked?: { artist: string; n: number } | null;
+  /** the list has places (the party's queue, for its host and co-hosts): a song can be dragged to its own (this
+   * says which one is on its way: logic/songDrag.ts) */
+  onDragSong?: (song: PickedSong, source: PickSource) => void;
 }
 
 /** The tick of a song in the list */
@@ -89,7 +93,7 @@ export const InListMark =({ label }: { label: string }) => (
  * box of their own): the list being made goes above the picker, never
  * between the box and its songs.
  */
-const SongPicker = ({ onPick, picked, pickedLabel, addLabel, full = false, suggestFrom, suggestionsLabel, suggestions = true, searchScope = null, placeholder, chart = {}, signInNewTab = false, notice, dropdown = false, asked = null }: SongPickerProps) => {
+const SongPicker = ({ onPick, picked, pickedLabel, addLabel, full = false, suggestFrom, suggestionsLabel, suggestions = true, searchScope = null, placeholder, chart = {}, signInNewTab = false, notice, dropdown = false, asked = null, onDragSong }: SongPickerProps) => {
   const { t } = useTranslation();
   const namesOf = useSongNames();
   const offerKind = useChartOffer();
@@ -239,13 +243,26 @@ const SongPicker = ({ onPick, picked, pickedLabel, addLabel, full = false, sugge
           {rows.map(song => {
             const names = namesOf(song);
             const inList = isIn(song.songId);
+            const source: PickSource = searching ? 'search' : 'suggestion';
+            const free = !inList && !full;
             return (
-              <li key={song.songId}>
+              <li
+                key={song.songId}
+                className="flex items-center gap-1"
+                data-song-row=""
+                draggable={Boolean(onDragSong) && free}
+                onDragStart={onDragSong && free ? e => {
+                  e.dataTransfer.effectAllowed = 'copy';
+                  e.dataTransfer.setData('text/plain', `${names.artist} - ${names.title}`);
+                  onDragSong({ ...song, title: song.title ?? '', artist: song.artist ?? '' }, source);
+                } : undefined}
+                onDragEnd={onDragSong ? endSongDrag : undefined}
+              >
                 <button
                   type="button"
-                  onClick={() => pick(song, searching ? 'search' : 'suggestion')}
+                  onClick={() => pick(song, source)}
                   disabled={inList || full}
-                  className="group w-full flex items-center gap-2.5 text-left px-2 py-1.5 rounded-xl hover:bg-white/[0.07] disabled:hover:bg-transparent disabled:cursor-default transition-colors cursor-pointer"
+                  className="group flex-1 min-w-0 flex items-center gap-2.5 text-left px-2 py-1.5 rounded-xl hover:bg-white/[0.07] disabled:hover:bg-transparent disabled:cursor-default transition-colors cursor-pointer"
                 >
                   <SongThumb videoId={song.videoId} generated={song.generated} beta={song.beta} />
                   <span className="flex-1 min-w-0">

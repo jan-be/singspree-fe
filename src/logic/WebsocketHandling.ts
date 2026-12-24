@@ -287,6 +287,8 @@ export interface QueueAdd {
   searchId?: string | null;
   /** it joins without a name, for anyone in the party to take (a playlist started without singers) */
   noSinger?: boolean;
+  /** its place in the queue (the host and co-hosts: a song dragged in); without one, the end */
+  at?: number;
 }
 
 /** song:start (sendSongStart) */
@@ -408,10 +410,10 @@ export const sendPlayerColor = (ws: ObjSocket, { color }: { color: number }) => 
 
 // source (queue-search | queue-similar) and the search session are for the admin statistics.
 // noSinger: nobody's name goes on it yet (a server from before puts the sender's on it)
-export const sendQueueAdd = (ws: ObjSocket, { songId, artist, title, videoId, source, searchId, noSinger }: QueueAdd) => {
+export const sendQueueAdd = (ws: ObjSocket, { songId, artist, title, videoId, source, searchId, noSinger, at }: QueueAdd) => {
   ws.sendObj({
     type: "queue:add",
-    data: { songId, artist, title, videoId, ...(source ? { source } : {}), ...(searchId ? { searchId } : {}), ...(noSinger ? { noSinger: true } : {}) },
+    data: { songId, artist, title, videoId, ...(source ? { source } : {}), ...(searchId ? { searchId } : {}), ...(noSinger ? { noSinger: true } : {}), ...(at != null ? { at } : {}) },
   });
 };
 

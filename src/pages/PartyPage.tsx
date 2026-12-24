@@ -119,8 +119,10 @@ import { StreamingStemPlayer } from "../logic/streamStemPlayer";
 import { stemPlayback } from "../logic/stemPlayback";
 import { VideoClock, readPlayer } from "../logic/videoClock";
 import { HostClock, Leg, songTimeAhead } from "../logic/hostClock";
-import { catchUpRate, clampSpeed } from "../logic/playbackSpeed";
-import { clampKey, heardKey, readKey, toChartKey } from "../logic/songKey";
+import { SPEED_STEP, catchUpRate, clampSpeed, speedLabel } from "../logic/playbackSpeed";
+import { clampKey, heardKey, keyLabel, readKey, toChartKey } from "../logic/songKey";
+import { HOTKEY_ACTIONS, LEVEL_STEP, hasKeyboard, listenForHotkeys, type HotkeyAction } from "../logic/hotkeys";
+import { plainLabel } from "../components/HotkeysPanel";
 import { createKeyShift, keyShiftPaths, type KeyShift } from "../logic/keyShift";
 import { shouldRestart } from "../logic/stemSync";
 import { audioLatencyHint } from "../logic/audioLatencyFlag";
@@ -131,7 +133,7 @@ import DebugOverlay from "../components/DebugOverlay";
 import AiBadge from "../components/AiBadge";
 import { browserCoversVideos } from "../logic/videoTakeover";
 import { createPartyAccess, fetchInParty, makeParty } from "../logic/partyAccess";
-import { notePartySong, notePartySingers, notePartyQueue, notePartyPlaylist, takePendingQueue, historySongIds, usePartyRecord } from "../logic/partyHistory";
+import { notePartySong, notePartySingers, notePartyQueue, notePartyPlaylist, takePendingQueue, pendingQueueAppends, historySongIds, usePartyRecord } from "../logic/partyHistory";
 import { useSuggestions } from "../logic/useSuggestions";
 import { noteSongFinished, useFeedbackPrompt } from "../logic/feedbackPrompt";
 import { useAppTestPrompt } from "../logic/appTestPrompt";
@@ -356,6 +358,15 @@ const PartyPage = () => {
 
   // activeSongId is state — it starts from the URL but updates in-place on song transitions
   const [activeSongId, setActiveSongId] = useState(initialSongId);
+  // Opened for a playlist's "Add to queue" (/sing/none, the songs waiting: partyHistory.ts): the party says in a
+  // moment what is on, or starts the queue's first. Until then there is no song to pick here; a party that
+  // names none after all leaves the page to its "Pick a song"
+  const [arriving, setArriving] = useState(() => isHost && urlSongId === 'none' && pendingQueueAppends());
+  useEffect(() => {
+    if (!arriving) return undefined;
+    const id = setTimeout(() => setArriving(false), 6000);
+    return () => clearTimeout(id);
+  }, [arriving]);
   const [showVideo, setShowVideo] = useState(() => {
     if (routerState?.isHost ?? savedSession?.isHost ?? true) return true; // host always
     try {
@@ -3442,17 +3453,26 @@ const PartyPage = () => {
         // This browser's record of the party (logic/partyHistory.ts): Sing again and For you on the entry page
         const recordId = state.partyId ?? partyId;
         if (state.currentSong) notePartySong(recordId, state.currentSong, { host: isHost, me: currentUserNameRef.current });
+        let queueNextOnArrival = false;
         if (isHost) {
           notePartyQueue(recordId, state.queue);
           // Start again from the entry page: the last party's other songs join the queue, once
           // (a playlist's Start: the party remembers the playlist, for "Save as playlist" to update; started
           // without singers, its songs carry no name and the party shares them out; started fresh (the
           // Playlists dialog asked, as songs were still queued), what was queued goes first)
-          const pending = takePendingQueue({ currentSong: state.currentSong ?? { songId: activeSongIdRef.current }, queue: state.queue });
+          const pending = takePendingQueue({ currentSong: state.currentSong, opensWith: activeSongIdRef.current, queue: state.queue });
           if (pending.playlistId) notePartyPlaylist(recordId, pending.playlistId);
           if (pending.fresh && state.queue?.length) sendQueueClear(wss);
           for (const song of pending.songs) {
             sendQueueAdd(wss, { ...song, source: 'sing-again', noSinger: pending.noSinger });
+          }
+          // A playlist's "Add to queue": its songs are at the queue's end now, and the party goes on as it
+          // is. This page came without a song (/sing/none) and takes up the one that is on, below. With
+          // none on (its play is over, or the party is new), the queue's first is next: the server starts
+          // it, and the song that is over is not taken up to be sung again
+          if (pending.append && (!state.currentSong || state.currentSong.ended)) {
+            queueNextOnArrival = true;
+            sendSongAdvance(wss);
           }
         }
         if (state.players) {
@@ -3478,7 +3498,7 @@ const PartyPage = () => {
         }
         // If we're rejoining and don't have a song yet, pick up the current song
         const partySong = state.currentSong?.songId;
-        if (partySong && (!activeSongIdRef.current || activeSongIdRef.current === 'none')) {
+        if (partySong && !queueNextOnArrival && (!activeSongIdRef.current || activeSongIdRef.current === 'none')) {
           setActiveSongId(partySong);
         } else if (partySong && !isHost && partySong !== activeSongIdRef.current) {
           // Back after a dropped connection, and the party moved on meanwhile
@@ -3817,9 +3837,10 @@ const PartyPage = () => {
 
   // Queue handlers
   // `source` (queue-search | queue-similar) and the search session go along for the admin statistics
-  const handleQueueAdd = useCallback((song: QueueSong, source = 'queue-search', searchId?: string | null) => {
+  // `at`: its place in the queue (a song dragged in: the host and co-hosts), else the end
+  const handleQueueAdd = useCallback((song: QueueSong, source = 'queue-search', searchId?: string | null, at?: number) => {
     // (videoId: a similar song we have without a video sends null, as it always did)
-    if (wss) sendWhenOpen(w => sendQueueAdd(w, { songId: song.songId, artist: song.artist, title: song.title, videoId: song.videoId, source, searchId }));
+    if (wss) sendWhenOpen(w => sendQueueAdd(w, { songId: song.songId, artist: song.artist, title: song.title, videoId: song.videoId, source, searchId, at }));
   }, [wss, sendWhenOpen]);
 
   // A song whose chart is being made joins the queue at once (QueueAddSong, the chart pill)
@@ -4017,6 +4038,82 @@ const PartyPage = () => {
     // the switch is a tap: the host page's sound may start here (a suspended context)
     if (on && isHost) { const ctx = pageAudio()?.ctx; if (ctx?.state === 'suspended') ctx.resume().catch(() => {}); }
   }, [isHost, pageAudio]);
+
+  // The Key slider: only a song with stems can be moved, on the page that plays them to the
+  // room (the host's own stems; a co-host goes by whether the song has any)
+  const keyState = !activeSongId || activeSongId === 'none' || !stemsKnown ? 'idle' as const
+    : isHost && keyFailed ? 'failed' as const
+      : (isHost ? hasStems : stemsFor.has || stemsFor.listed) ? 'ready' as const : 'noStems' as const;
+
+  // Skip Intro / Outro / Interruption, where auto-skip is off: the host's and co-hosts' button, and their hotkey
+  const canSkipSegment = isHost ? !autoSkip : isCohost && partySettings.autoSkip === false;
+  const skipSegment = () => {
+    const seg = activeSkipRef.current;
+    if (!seg) return false;
+    if (!isHost) { seekViaHost(seg.end); skippedSegRef.current = seg; }
+    else if (iframePlayerRef.current?.seekTo) seekVideo(seg.end);
+    setActiveSkipSegment(null);
+    return true;
+  };
+
+  // Hotkeys (logic/hotkeys.ts; changed in the settings menu): each does what its slider or switch does, and
+  // says for a moment what it came to, as the menu that would show it is closed
+  const [hotkeyNote, setHotkeyNote] = useState<string | null>(null);
+  const hotkeyNoteTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(hotkeyNoteTimer.current), []);
+  const hotkeyActions = useMemo(() => new Set(HOTKEY_ACTIONS.filter(a => (
+    a === 'myVoice' ? !tvAppWithoutMic() : canControl || ['vocalsDown', 'vocalsUp', 'musicDown', 'musicUp'].includes(a)
+  ))), [canControl]);
+  const runHotkey = (action: HotkeyAction) => {
+    if (!hotkeyActions.has(action)) return; // (a guest's page: the song is the host's)
+    const note = (text: string) => {
+      setHotkeyNote(text);
+      clearTimeout(hotkeyNoteTimer.current);
+      hotkeyNoteTimer.current = setTimeout(() => setHotkeyNote(null), 1600);
+    };
+    const say = (what: string, value: string) => note(`${plainLabel(t(what))}: ${value}`);
+    const onOff = (on: boolean) => t(on ? 'hotkeys.on' : 'hotkeys.off');
+    const notNow = t('hotkeys.notNow');
+    const by = action.endsWith('Up') ? 1 : -1;
+    switch (action) {
+      case 'speedDown': case 'speedUp': {
+        const rate = clampSpeed(songRateRef.current + by * SPEED_STEP);
+        changeSpeed(rate);
+        say('bottom.speed', speedLabel(rate));
+        break;
+      }
+      case 'keyDown': case 'keyUp': {
+        const key = clampKey(songKeyRef.current + by);
+        if (keyState === 'ready') changeKey(key);
+        say('bottom.key', keyState === 'ready' ? keyLabel(key) : notNow);
+        break;
+      }
+      case 'vocalsDown': case 'vocalsUp': case 'musicDown': case 'musicUp': {
+        const vocals = action.startsWith('vocals');
+        const level = Math.max(0, Math.min(100, (vocals ? vocalsLevelRef : instrumentalLevelRef).current + by * LEVEL_STEP));
+        if (hasStems) (vocals ? changeVocalsLevel : changeInstrumentalLevel)(level);
+        say(vocals ? 'volume.vocals' : 'volume.instrumental', hasStems ? `${level}%` : notNow);
+        break;
+      }
+      case 'skip':
+        if (!canSkipSegment) note(t('bottom.autoSkipOn')); // (the host's page skips them by itself)
+        else if (!skipSegment()) say('party.skipInterruption', notNow);
+        break;
+      case 'myVoice':
+        if (voices.available) voices.setVoiceOut(!voices.voiceOut);
+        say('voices.mine', voices.available ? onOff(!voices.voiceOut) : notNow);
+        break;
+      case 'voices':
+        if (partySettings.known) handleSetVoices(!partySettings.voices);
+        say('voices.partySwitch', partySettings.known ? onOff(!partySettings.voices) : notNow);
+        break;
+    }
+  };
+  const runHotkeyRef = useRef(runHotkey);
+  runHotkeyRef.current = runHotkey;
+  const hotkeysOn = !!activeSongId && activeSongId !== 'none' && !songEnded;
+  useEffect(() => (hotkeysOn && hasKeyboard() ? listenForHotkeys(action => runHotkeyRef.current(action)) : undefined), [hotkeysOn]);
+
   const people = useMemo(
     () => (canControl ? cardPeople({ members, cohosts: partySettings.cohosts, owner: partyOwner, extras: extraNames, me: currentUserName }) : []),
     [canControl, members, partySettings.cohosts, partyOwner, extraNames, currentUserName],
@@ -4126,6 +4223,14 @@ const PartyPage = () => {
   // Waiting for host to pick a song (non-host joined with no current song)
   // Or: host rejoined an existing party without an active song — offer to go pick one.
   if (!activeSongId || activeSongId === 'none') {
+    if (isHost && arriving) {
+      return (
+        <div className="min-h-screen flex items-center justify-center px-4 py-10" data-party-arriving="">
+          <div className="text-white/50 text-sm animate-pulse">{t('sections.loading')}</div>
+          {queueWindow}
+        </div>
+      );
+    }
     if (isHost) {
       return (
         <div className="min-h-screen flex items-center justify-center px-4 py-10">
@@ -4184,11 +4289,6 @@ const PartyPage = () => {
   const queuedNext = firstPlayable(queue);
   const endNext = queuedNext ?? nextSongInfo;
   // Where the song ends, for the queue pill's "Up next" in its last seconds: an outro the host's page skips ends it early
-  // The Key slider: only a song with stems can be moved, on the page that plays them to the
-  // room (the host's own stems; a co-host goes by whether the song has any)
-  const keyState = !activeSongId || activeSongId === 'none' || !stemsKnown ? 'idle' as const
-    : isHost && keyFailed ? 'failed' as const
-      : (isHost ? hasStems : stemsFor.has || stemsFor.listed) ? 'ready' as const : 'noStems' as const;
   const upNextEnd = songEndAt(videoDuration, (isHost ? autoSkip : partySettings.autoSkip !== false) ? skipSegmentsRef.current : []);
   const endLocals = (endSuggestions ?? []).filter(s => s.videoId);
   const endTiles: QueueSong[] | null = canControl && !queuedNext && (endNext?.songId || endLocals.length > 0) ? [
@@ -4215,6 +4315,7 @@ const PartyPage = () => {
       onSkip={canControl && wss ? handleSkipSong : undefined}
       suggestFrom={partySuggestFrom}
       suggestions={!docked}
+      box={docked}
       played={playedSongs}
       headerAction={popOutSupported ? (
         <div className="flex flex-wrap items-center justify-end gap-1.5">
@@ -4304,6 +4405,7 @@ const PartyPage = () => {
         onDismissVideoHint={dismissVideoHint}
         blurVideo={blurVideo}
         onToggleBlurVideo={showVideo ? toggleBlurVideo : undefined}
+        hotkeyActions={hotkeyActions}
         queueOpen={queueOpen && !docked}
         queuePoppedOut={queuePopout.open}
         onToggleQueue={queuePopout.open ? queuePopoutCtl.focus : docked ? undefined : toggleQueue}
@@ -4433,6 +4535,13 @@ const PartyPage = () => {
           <div role="alert" className="pop max-w-sm px-5 py-4 text-white text-center text-sm leading-relaxed animate-slide-up">
             {t('party.youtubeBlocked')}
           </div>
+        </div>
+      )}
+
+      {/* What a hotkey just did */}
+      {hotkeyNote && (
+        <div className="absolute inset-x-0 top-16 z-30 flex justify-center pointer-events-none px-3">
+          <div role="status" data-hotkey-note="" className="capsule px-4 py-2 text-white text-sm font-semibold tabular-nums">{hotkeyNote}</div>
         </div>
       )}
 
@@ -4619,14 +4728,10 @@ const PartyPage = () => {
 
           {/* Skip Intro / Outro / Interruption — Netflix-style button above the lyrics,
               while auto-skip is off. Label depends on SponsorBlock segment category. */}
-          {activeSkipSegment && (isHost ? !autoSkip : isCohost && partySettings.autoSkip === false) && (
+          {activeSkipSegment && canSkipSegment && (
             <div className="flex justify-end pb-2">
               <button
-                onClick={() => {
-                  if (!isHost) { seekViaHost(activeSkipSegment.end); skippedSegRef.current = activeSkipSegment; }
-                  else if (iframePlayerRef.current?.seekTo) seekVideo(activeSkipSegment.end);
-                  setActiveSkipSegment(null);
-                }}
+                onClick={skipSegment}
                 className="btn btn-primary shadow-[0_10px_30px_-10px_rgba(0,0,0,0.9)]"
               >
                 {activeSkipSegment.category === 'outro'
@@ -5023,6 +5128,7 @@ const PartyPage = () => {
       onAdd={handleQueueAdd}
       onAddJob={handleQueueAddJob}
       pendingCount={pendingChartCount(queue)}
+      canPlace={canControl}
       onHome={handleGoToMenu}
     />
   );

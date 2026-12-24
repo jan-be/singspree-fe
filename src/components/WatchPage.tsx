@@ -15,6 +15,7 @@ import SongComments from "./SongComments";
 import StarRating from "./StarRating";
 import AiBadge from "./AiBadge";
 import { InListMark } from "./SongPicker";
+import { startSongDrag, endSongDrag } from "../logic/songDrag";
 import { SparklesIcon, ThumbIcon } from "./Icons";
 
 const NO_LIMITS = { chars: 500, voiceSeconds: 30 };
@@ -199,7 +200,7 @@ interface Suggested extends SongNamesSource {
  * beside the player, or (`row`) as one line of cards to swipe through under a
  * phone's.
  */
-const Recommendations = ({ suggestFrom, queuedIds, onAdd, row = false }: { suggestFrom: string[]; queuedIds: ReadonlySet<string>; onAdd?: AddToQueue; row?: boolean }) => {
+const Recommendations = ({ suggestFrom, queuedIds, onAdd, row = false, canPlace = false }: { suggestFrom: string[]; queuedIds: ReadonlySet<string>; onAdd?: AddToQueue; row?: boolean; canPlace?: boolean }) => {
   const { t, i18n } = useTranslation();
   const namesOf = useSongNames();
   const { songs } = useSuggestions(suggestFrom);
@@ -287,8 +288,18 @@ const Recommendations = ({ suggestFrom, queuedIds, onAdd, row = false }: { sugge
             const names = namesOf(song);
             const queued = queuedIds.has(song.songId) || sent.has(song.songId);
             const n = plays[song.songId];
+            const drags = canPlace && !!onAdd && !queued;
             return (
-              <li key={song.songId}>
+              <li
+                key={song.songId}
+                draggable={drags}
+                onDragStart={drags ? e => {
+                  e.dataTransfer.effectAllowed = 'copy';
+                  e.dataTransfer.setData('text/plain', `${names.artist} - ${names.title}`);
+                  startSongDrag({ song, source: 'queue-similar' });
+                } : undefined}
+                onDragEnd={drags ? endSongDrag : undefined}
+              >
                 <button
                   type="button"
                   disabled={!onAdd || queued}
@@ -336,6 +347,8 @@ export interface WatchPageProps {
   /** a song whose chart is being made joins the queue (the search's pasted link), and how many are now */
   onAddJob?: AddJobToParty;
   pendingCount?: number;
+  /** the host and co-hosts, who order the queue: a song found can be dragged to its place in the queue */
+  canPlace?: boolean;
   /** the wordmark's click: the party page's goodbye before it goes home */
   onHome: () => void;
 }
@@ -375,7 +388,7 @@ const isTextField = (target: EventTarget) => target instanceof HTMLElement && ta
  * player with the songs under it in the page. The artist's name under the
  * player looks for their songs there.
  */
-const WatchPage = ({ layout, boxed, stage, songId, song, queue, suggestFrom, queuedIds, onAdd, onAddJob, pendingCount = 0, onHome }: WatchPageProps) => {
+const WatchPage = ({ layout, boxed, stage, songId, song, queue, suggestFrom, queuedIds, onAdd, onAddJob, pendingCount = 0, canPlace = false, onHome }: WatchPageProps) => {
   const boxRef = useRef<HTMLDivElement>(null);
   const on = layout != null;
   const wide = layout === 'wide';
@@ -402,6 +415,7 @@ const WatchPage = ({ layout, boxed, stage, songId, song, queue, suggestFrom, que
       queuedIds={queuedIds}
       suggestFrom={suggestFrom}
       asked={artistAsked}
+      canPlace={canPlace}
     />
   );
 
@@ -449,7 +463,7 @@ const WatchPage = ({ layout, boxed, stage, songId, song, queue, suggestFrom, que
         {wide && (
           <aside className={boxed ? 'min-w-0 space-y-6' : 'hidden'} data-watch-rail="">
             {queue}
-            <Recommendations suggestFrom={suggestFrom} queuedIds={queued} onAdd={onAdd} />
+            <Recommendations suggestFrom={suggestFrom} queuedIds={queued} onAdd={onAdd} canPlace={canPlace} />
           </aside>
         )}
       </div>

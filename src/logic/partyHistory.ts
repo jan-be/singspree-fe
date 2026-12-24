@@ -62,7 +62,10 @@ export interface PartyRecord {
 
 /** What takePendingQueue reads of the party it opens in (party:state) */
 export interface PartyQueueState {
-  currentSong?: { songId?: string | null };
+  /** ended: its play is over (party:state says so) */
+  currentSong?: { songId?: string | null; ended?: boolean | null } | null;
+  /** the song the page itself opens with (a started list's first), which takes the place of whatever the party had on */
+  opensWith?: string | null;
   queue?: { songId?: string | null }[];
 }
 
@@ -234,33 +237,52 @@ export function historySongIds(parties = read(), limit = 100): string[] {
  * queue without a name, for the party to share out (the playlists' "Start
  * without singers"); otherwise they are the host's. `fresh`: they take the
  * queue's place (a playlist started in a party that still has songs queued
- * asks: keep them, or start fresh?); otherwise they join what is there.
+ * has "Start fresh" for it); otherwise they join what is there. `append`:
+ * the whole list, for the end of the queue of a party that goes on as it is
+ * (the playlists' "Add to queue": the page opens with no song of its own,
+ * /sing/none, and takes up the party's).
  */
-export function savePendingQueue(songs: readonly HistorySongInput[], { now = Date.now(), playlistId, noSinger, fresh }: { now?: number; playlistId?: string; noSinger?: boolean; fresh?: boolean } = {}) {
+export function savePendingQueue(songs: readonly HistorySongInput[], { now = Date.now(), playlistId, noSinger, fresh, append }: { now?: number; playlistId?: string; noSinger?: boolean; fresh?: boolean; append?: boolean } = {}) {
   try {
     sessionStorage.setItem(PENDING_KEY, JSON.stringify({
       at: now, songs: songs.map(songOf).filter(Boolean).slice(0, MAX_SONGS), ...(playlistId ? { playlistId } : {}), ...(noSinger ? { noSinger: true } : {}), ...(fresh ? { fresh: true } : {}),
+      ...(append && !fresh ? { append: true } : {}),
     }));
   } catch { /* */ }
 }
 
-/** The songs waiting for this party's queue (once: they are gone after), minus what it has already (`fresh`, they
- *  take the queue's place: minus the song that is on), the playlist they came from, and whether they join without a
+/** Are songs waiting to join the end of a party's queue (savePendingQueue's `append`)? The page that opens for
+ *  them has no song to show until its party says what is on */
+export function pendingQueueAppends(now = Date.now()): boolean {
+  try {
+    const pending = JSON.parse(sessionStorage.getItem(PENDING_KEY) || 'null') as { at?: number; append?: unknown } | null;
+    return pending?.append === true && now - Number(pending.at) <= PENDING_MS;
+  } catch { return false; }
+}
+
+/** The songs waiting for this party's queue (once: they are gone after), minus what it has already: what is queued
+ *  (not with `fresh`, they take the queue's place) and the song that is on. That is the one the page opens with
+ *  (`opensWith`, the list's first), not the one the party had before: a list started again after its second song
+ *  has that song in its queue again. With `append` they join the queue's end while the party goes on, and the song
+ *  on is the party's, unless its play is over. Also the playlist they came from, and whether they join without a
  *  singer's name */
-export function takePendingQueue(party: PartyQueueState = {}, now = Date.now()): { songs: HistorySong[]; playlistId: string | null; noSinger: boolean; fresh: boolean } {
-  const none = () => ({ songs: [], playlistId: null, noSinger: false, fresh: false });
-  let pending: { at: number; songs: HistorySong[]; playlistId?: unknown; noSinger?: unknown; fresh?: unknown } | null = null;
+export function takePendingQueue(party: PartyQueueState = {}, now = Date.now()): { songs: HistorySong[]; playlistId: string | null; noSinger: boolean; fresh: boolean; append: boolean } {
+  const none = () => ({ songs: [], playlistId: null, noSinger: false, fresh: false, append: false });
+  let pending: { at: number; songs: HistorySong[]; playlistId?: unknown; noSinger?: unknown; fresh?: unknown; append?: unknown } | null = null;
   try {
     pending = JSON.parse(sessionStorage.getItem(PENDING_KEY) || 'null');
     sessionStorage.removeItem(PENDING_KEY);
   } catch { return none(); }
   if (!pending || !Array.isArray(pending.songs) || now - pending.at > PENDING_MS) return none();
   const fresh = pending.fresh === true;
-  const has = new Set([party.currentSong?.songId, ...(fresh ? [] : party.queue ?? []).map(e => e.songId)].filter(Boolean));
+  const append = pending.append === true && !fresh;
+  const on = append ? (party.currentSong?.ended === true ? null : party.currentSong?.songId) : party.opensWith || party.currentSong?.songId;
+  const has = new Set([on, ...(fresh ? [] : party.queue ?? []).map(e => e.songId)].filter(Boolean));
   return {
     songs: pending.songs.filter(s => s?.songId && !has.has(s.songId)),
     playlistId: typeof pending.playlistId === 'string' && pending.playlistId ? pending.playlistId : null,
     noSinger: pending.noSinger === true,
     fresh,
+    append,
   };
 }

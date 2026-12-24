@@ -1,5 +1,6 @@
 import React, { useCallback, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { draggedSong, endSongDrag } from "../logic/songDrag";
 
 /**
  * Where a row dragged from `from` lands when it is let go over row `over`: in
@@ -31,10 +32,33 @@ const inLowerHalf = (e: React.DragEvent<HTMLElement>) => {
  * on the edge the row will land at (nothing on any other row).
  * `handleOnly`: in a list that scrolls (a playlist), only a swipe that starts
  * on the row's handle (DragHandle) moves it; elsewhere the swipe scrolls.
+ * `onInsert(slot)`: the list also takes a song dragged in from another list
+ * (logic/songDrag.ts: a search result into the queue): the same line shows
+ * where it would land, `slot` is the place it gets (0: first; count: last).
+ * `zoneProps(slot)` is for what is no row (the empty list, the space under
+ * its last row), `zoneOver` whether the drag is over that.
  */
-export function useDragReorder(count: number, onReorder?: (fromIndex: number, toIndex: number) => void, { handleOnly = false }: { handleOnly?: boolean } = {}) {
+export function useDragReorder(count: number, onReorder?: (fromIndex: number, toIndex: number) => void, { handleOnly = false, onInsert }: { handleOnly?: boolean; onInsert?: (slot: number) => void } = {}) {
   const dragIndexRef = useRef<number | null>(null);
   const [dragOver, setDragOver] = useState<{ index: number; after: boolean } | null>(null);
+  const [zoneOver, setZoneOver] = useState(false);
+  const takes = () => !!onInsert && dragIndexRef.current === null && draggedSong() !== null;
+  const zoneProps = (slot: number) => (onInsert ? {
+    onDragOver: (e: React.DragEvent<HTMLElement>) => {
+      if (!takes()) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'copy';
+      setZoneOver(true);
+    },
+    onDragLeave: () => setZoneOver(false),
+    onDrop: (e: React.DragEvent<HTMLElement>) => {
+      setZoneOver(false);
+      if (!takes()) return;
+      e.preventDefault();
+      onInsert(slot);
+      endSongDrag();
+    },
+  } : {});
   const touchStartRef = useRef<number | null>(null);
   const touchIndexRef = useRef<number | null>(null);
 
@@ -69,6 +93,13 @@ export function useDragReorder(count: number, onReorder?: (fromIndex: number, to
     onDragEnd,
     onDragOver: (e: React.DragEvent<HTMLElement>) => {
       e.preventDefault();
+      if (takes()) {
+        // a song from another list: it can land on either edge of any row
+        e.dataTransfer.dropEffect = 'copy';
+        const after = inLowerHalf(e);
+        setDragOver(prev => (prev?.index === index && prev.after === after ? prev : { index, after }));
+        return;
+      }
       e.dataTransfer.dropEffect = 'move';
       const fromIndex = dragIndexRef.current;
       if (fromIndex === null) return;
@@ -80,6 +111,12 @@ export function useDragReorder(count: number, onReorder?: (fromIndex: number, to
     onDragLeave,
     onDrop: (e: React.DragEvent<HTMLElement>) => {
       e.preventDefault();
+      if (takes()) {
+        onInsert?.(index + (inLowerHalf(e) ? 1 : 0));
+        endSongDrag();
+        setDragOver(null);
+        return;
+      }
       const fromIndex = dragIndexRef.current;
       const toIndex = fromIndex === null ? null : dropIndex(fromIndex, index, inLowerHalf(e));
       if (fromIndex !== null && toIndex !== null) onReorder?.(fromIndex, toIndex);
@@ -97,7 +134,7 @@ export function useDragReorder(count: number, onReorder?: (fromIndex: number, to
   /** The mark for row `index`: the line where the dragged row will land, above it or below it */
   const dragOverClass = (index: number) => (dragOver?.index !== index ? '' : dragOver.after ? DRAG_OVER_AFTER_CLASS : DRAG_OVER_BEFORE_CLASS);
 
-  return { dragOverClass, itemProps };
+  return { dragOverClass, itemProps, zoneProps, zoneOver };
 }
 
 /** The mark a row being dragged over shows: a line where the dragged row will land, on its upper edge or its lower one */
