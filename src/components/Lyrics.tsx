@@ -516,9 +516,10 @@ const Lyrics = ({ tickData, store, pick, label, compact, onSeek }: LyricsProps) 
     const onClick = (e: MouseEvent) => {
       const seek = onSeekRef.current;
       if (!seek || dragged || popoverJustClosed() || promptJustAnswered()) return;
-      const selection = window.getSelection?.();
+      // (the box can be in another window, the second screen's: its own selection, and no `instanceof` of this one's Element)
+      const selection = box.ownerDocument.getSelection();
       if (selection && !selection.isCollapsed && box.contains(selection.anchorNode)) return; // (text selected with the mouse)
-      const row = e.target instanceof Element ? e.target.closest<HTMLElement>('[data-i]') : null;
+      const row = (e.target as Element | null)?.closest?.<HTMLElement>('[data-i]') ?? null;
       if (!row || !list.contains(row)) return;
       const i = Number(row.dataset.i);
       const { store: liveStore, pick: pickFrame } = frameRef.current;
@@ -593,6 +594,8 @@ const Lyrics = ({ tickData, store, pick, label, compact, onSeek }: LyricsProps) 
 };
 
 export interface LyricsBandProps {
+  /** this many lines, whatever the viewer picked for the stage, and no handle to change it (the second screen) */
+  fixedRows?: number;
   /** two singers' lists are in it, one above the other */
   duet?: boolean;
   /** what the handle on its upper edge is called (for a screen reader, and as its tooltip) */
@@ -614,7 +617,7 @@ export interface LyricsBandProps {
  * stay as they are (`data-ui-quiet`, `data-dragging`: useIdleControls), so
  * the band's lower edge does not move under the finger.
  */
-export const LyricsBand = ({ duet, resizeLabel, children }: LyricsBandProps) => {
+export const LyricsBand = ({ fixedRows, duet, resizeLabel, children }: LyricsBandProps) => {
   const [rows, setRows] = useState(loadLyricRows);
   const rowsRef = useRef(rows);
   const bandRef = useRef<HTMLDivElement>(null);
@@ -679,6 +682,13 @@ export const LyricsBand = ({ duet, resizeLabel, children }: LyricsBandProps) => 
     keep(clampLyricRows(Math.min(asked, measure()?.fit ?? asked) + step));
   };
 
+  if (fixedRows) {
+    return (
+      <div className={duet ? `${css.band} ${css.duet}` : css.band} style={{ '--rows': fixedRows, fontSize: 'clamp(18px, 2.2vw, 30px)' } as React.CSSProperties}>
+        {children}
+      </div>
+    );
+  }
   return (
     <div ref={bandRef} className={duet ? `${css.band} ${css.duet}` : css.band} style={rows === null ? undefined : { '--rows': rows } as React.CSSProperties}>
       <div

@@ -104,6 +104,10 @@ export interface PartyVoices {
   echo: boolean;
   setEcho(on: boolean): void;
   setSingerLevel(name: string, level: number): void;
+  /** the voices as they are this moment, for meters that move faster than `singers` is refreshed */
+  readSingers(): VoiceSingerView[];
+  /** ...and the voices together as they leave for the speakers (null: none) */
+  singersOut(): AudioNode | null;
   /** this page's microphone opened (its track) or closed (null) */
   setMicTrack(track: MediaStreamTrack | null): void;
   /** the song plays or is paused */
@@ -310,6 +314,8 @@ export function usePartyVoices({ isHost, partyId, partyVoices, socket, myName, p
     echo,
     setEcho: useCallback((on: boolean) => { setEchoState(on); write(ECHO_KEY, on ? '1' : '0'); }, []),
     setSingerLevel: useCallback((name: string, level: number) => mixerRef.current?.setSingerLevel(name, level), []),
+    readSingers: useCallback(() => mixerRef.current?.singers() ?? [], []),
+    singersOut: useCallback(() => mixerRef.current?.output() ?? null, []),
     setMicTrack,
     setActive: useCallback((on: boolean) => link?.setActive(on), [link]),
     onSocketOpen: useCallback((ws: Pick<PartySocket, 'sendObj'>) => sendRtcIce(ws), []),

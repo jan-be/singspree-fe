@@ -109,6 +109,8 @@ export interface VoiceMixer {
   /** the singer left the party */
   drop(name: string): void;
   singers(): VoiceSingerView[];
+  /** the voices together on their way to the speakers, for a meter; null while there are none */
+  output(): AudioNode | null;
   close(): void;
 }
 
@@ -188,6 +190,8 @@ let ids = 0;
 
 export function createVoiceMixer({ send, iceServers, relayOnly = false, onChange = () => {}, log = () => {}, report = () => {}, peer = config => new RTCPeerConnection(config) as MixerPeer, holdStream = holdWithElement }: VoiceMixerOptions): VoiceMixer {
   const singers = new Map<string, Singer>();
+  /** what the host set each singer to: theirs again when their connection comes back */
+  const levels = new Map<string, number>();
   let enabled = false;
   let ctx: AudioContext | null = null;
   let music: AudioNode | null = null;
@@ -420,7 +424,7 @@ export function createVoiceMixer({ send, iceServers, relayOnly = false, onChange
     if (!s) {
       s = {
         name, kind, link: null, pc: null, pending: [], stream: null, from: null, copy: null, release: null, chain: null, connected: false,
-        level: 1, rms: 0, open: false, gain: 1, cap: 1, lag: null, coupling: null, howlTimes: [], duckUntil: 0,
+        level: levels.get(name) ?? 1, rms: 0, open: false, gain: 1, cap: 1, lag: null, coupling: null, howlTimes: [], duckUntil: 0,
         route: kind === 'local' ? 'local' : null, jitterMs: null, lossPct: null, packetsPerSec: null, lastInbound: null, notes: null, stopPairs: null,
         measureId: `v${++ids}`, detector: createHowlDetector({ stepS: TICK_MS / 1000 }),
       };
@@ -589,6 +593,7 @@ export function createVoiceMixer({ send, iceServers, relayOnly = false, onChange
       applyCaps();
     },
     setSingerLevel(name, level) {
+      levels.set(name, level);
       const s = singers.get(name);
       if (!s) return;
       s.level = level;
@@ -653,6 +658,7 @@ export function createVoiceMixer({ send, iceServers, relayOnly = false, onChange
         howls: s.howlTimes.length, ducked: now < s.duckUntil, route: s.route, jitterMs: s.jitterMs, lossPct: s.lossPct, packetsPerSec: s.packetsPerSec,
       }));
     },
+    output: () => bus,
     close() {
       for (const s of [...singers.values()]) remove(s, true);
       closed = true;

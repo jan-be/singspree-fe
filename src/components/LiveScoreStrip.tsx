@@ -23,6 +23,8 @@ export interface LiveScoreStripProps {
   difficulties?: Record<string, Difficulty>;
   duet?: boolean;
   max?: number;
+  /** one below the other with their places, everyone's stars in sight (the second screen) */
+  list?: boolean;
 }
 
 /**
@@ -38,7 +40,7 @@ export interface LiveScoreStripProps {
  * the lyrics and the countdown avoid a React render per frame on weak hosts;
  * so are the stars' fill levels (paintStars).
  */
-const LiveScoreStrip = ({ store, scores, colors, avatars, me, parts, difficulties, duet, max = 8 }: LiveScoreStripProps) => {
+const LiveScoreStrip = ({ store, scores, colors, avatars, me, parts, difficulties, duet, max = 8, list = false }: LiveScoreStripProps) => {
   const { t } = useTranslation();
   const scoresRef = useRef(scores);
   scoresRef.current = scores;
@@ -74,17 +76,19 @@ const LiveScoreStrip = ({ store, scores, colors, avatars, me, parts, difficultie
   }, [store, read, scores, difficulties]);
 
   if (view.rows.length === 0) return null;
-  const chip = 'flex items-center gap-1.5 h-8 sm:h-9 pl-0.5 sm:pl-1 pr-2.5 sm:pr-3 rounded-full flex-shrink-0 bg-[rgba(10,10,26,0.75)] ring-1 ring-inset';
+  const chip = list ? 'flex items-center gap-2 h-10 px-2 rounded-xl bg-white/[0.05] ring-1 ring-inset'
+    : 'flex items-center gap-1.5 h-8 sm:h-9 pl-0.5 sm:pl-1 pr-2.5 sm:pr-3 rounded-full flex-shrink-0 bg-[rgba(10,10,26,0.75)] ring-1 ring-inset';
   return (
-    <div className="relative z-10 flex justify-center pb-1.5 min-w-0">
-      <ol aria-label={t('party.scores')} className="flex gap-1.5 overflow-x-auto max-w-full [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+    <div className={list ? 'min-w-0' : 'relative z-10 flex justify-center pb-1.5 min-w-0'}>
+      <ol aria-label={t('party.scores')} className={list ? 'space-y-1.5' : 'flex gap-1.5 overflow-x-auto max-w-full [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'}>
         {view.rows.map(r => {
           const hue = playerHue(colors, r.username);
           const isMe = r.username === me;
           return (
             <li key={r.username} className={`${chip} ${isMe ? 'ring-white/45' : 'ring-white/10'}`} style={{ color: `hsl(${hue}, 100%, 82%)` }}>
+              {list && <span className="w-5 flex-shrink-0 text-center text-xs font-semibold tabular-nums text-white/50">{r.rank}</span>}
               <Avatar username={r.username} src={avatars?.[r.username] ?? null} hue={hue} size={28} className="text-[11px]" />
-              <span className="text-xs font-medium text-white/90 truncate max-w-[7rem]">{r.username}</span>
+              <span className={`text-xs font-medium text-white/90 truncate ${list ? 'flex-1 min-w-0' : 'max-w-[7rem]'}`}>{r.username}</span>
               {duet && <span className="text-[10px] font-semibold text-white/60">P{parts?.[r.username] ?? 1}</span>}
               <span
                 ref={el => { if (el) numbers.current.set(r.username, { el, score: r.score }); else numbers.current.delete(r.username); }}
@@ -95,7 +99,7 @@ const LiveScoreStrip = ({ store, scores, colors, avatars, me, parts, difficultie
               <DifficultyTag level={difficulties?.[r.username] ?? DEFAULT_DIFFICULTY} />
               <StarMeter
                 score={r.score}
-                className={`ml-0.5 text-[15px] sm:text-[19px] ${isMe ? '' : 'hidden sm:inline-flex'}`}
+                className={`ml-0.5 text-[15px] sm:text-[19px] ${isMe || list ? '' : 'hidden sm:inline-flex'}`}
                 meterRef={el => { if (el) meters.current.set(r.username, el); else meters.current.delete(r.username); }}
               />
             </li>

@@ -384,8 +384,7 @@
     "skipSong": "Pomiń piosenkę",
     "skipConfirm": "Pominąć teraz?",
     "skipHint": "Przejdź do następnej piosenki w kolejce lub do podobnej, jeśli kolejka jest pusta. Punkty zdobyte do tej pory i tak zostaną zapisane.",
-    "popOut": "Osobne okno",
-    "popOutHint": "Otwórz kolejkę w osobnym oknie, np. na laptopie, gdy impreza leci na telewizorze",
+    "popOutHint": "Otwórz drugi ekran w osobnym oknie: piosenka, tekst, wyniki i kolejka, a dla gospodarza także mikser",
     "popOutBlocked": "Przeglądarka zablokowała nowe okno. Zezwól na wyskakujące okienka dla tej strony i spróbuj ponownie.",
     "popIn": "Przywróć",
     "popInHint": "Zamknij to okno i pokaż kolejkę znowu w oknie imprezy",
@@ -426,6 +425,28 @@
     "letGo": "Nie zaśpiewam",
     "letGoOf": "{{name}} nie zaśpiewa",
     "noSinger": "Jeszcze nikt"
+  },
+  "desk": {
+    "title": "Drugi ekran",
+    "mixer": "Mikser",
+    "lyrics": "Tekst",
+    "party": "Impreza",
+    "mute": "Wycisz: {{name}}",
+    "notOnSpeakers": "Poza głośnikami",
+    "theirSwitch": "Każdy wybiera to na swoim urządzeniu: „{{switch}}” w menu mikrofonu.",
+    "sounds": "Efekty dźwiękowe",
+    "message": "Wiadomość na ekranie imprezy",
+    "messagePlaceholder": "Napisz coś, co wszyscy przeczytają",
+    "show": "Pokaż",
+    "takeDown": "Usuń",
+    "sound": {
+      "applause": "Brawa",
+      "drumRoll": "Werble",
+      "fanfare": "Fanfary",
+      "rimshot": "Ba-dum-tss",
+      "airHorn": "Trąbka kibica",
+      "trombone": "Smutny puzon"
+    }
   },
   "chartJob": {
     "stage": {

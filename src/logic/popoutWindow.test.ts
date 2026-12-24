@@ -121,6 +121,18 @@ describe('createPopout', () => {
     expect(changes).toHaveBeenCalled();
   });
 
+  it('opens the first time at the size asked for, then at the one it was left at', () => {
+    const wide = createPopout({ name: 'singspree-queue', prepare, host, sizeKey: 'size', size: { width: 1100, height: 760 } });
+    wide.open();
+    expect(host.open).toHaveBeenLastCalledWith('', 'singspree-queue', 'popup,width=1100,height=760');
+    host.localStorage?.setItem('size', JSON.stringify({ width: 700, height: 800 }));
+    popup.closed = true;
+    vi.advanceTimersByTime(300);
+    popup.closed = false;
+    wide.open();
+    expect(host.open).toHaveBeenLastCalledWith('', 'singspree-queue', 'popup,width=700,height=800');
+  });
+
   it('brings the open window to the front instead of opening a second one', () => {
     popout.open();
     popup.focus.mockClear();

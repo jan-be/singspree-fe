@@ -30,7 +30,7 @@ export interface VocalsOutputControl {
 }
 
 /** A voice this late is heard behind the music (a Bluetooth speaker alone adds half a second) */
-const LATE_MS = 250;
+export const LATE_MS = 250;
 
 export interface VolumeControlProps {
   volume: number;

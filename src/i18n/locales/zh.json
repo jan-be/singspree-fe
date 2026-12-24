@@ -378,8 +378,7 @@
     "skipSong": "跳过歌曲",
     "skipConfirm": "现在跳过？",
     "skipHint": "跳到队列中的下一首歌；如果队列为空，则播放一首相似的歌曲。目前为止的得分仍会保存。",
-    "popOut": "独立窗口",
-    "popOutHint": "在独立窗口中打开播放队列，例如在电视上播放派对时放在笔记本电脑上",
+    "popOutHint": "在独立窗口中打开第二屏幕：歌曲、歌词、得分和播放队列，主持人还有调音台",
     "popOutBlocked": "浏览器拦截了新窗口。请允许本网站弹出窗口，然后重试。",
     "popIn": "收回",
     "popInHint": "关闭此窗口，在派对窗口中重新显示播放队列",
@@ -420,6 +419,28 @@
     "letGo": "我不唱了",
     "letGoOf": "{{name}} 不唱了",
     "noSinger": "还没人唱"
+  },
+  "desk": {
+    "title": "第二屏幕",
+    "mixer": "调音台",
+    "lyrics": "歌词",
+    "party": "派对",
+    "mute": "静音：{{name}}",
+    "notOnSpeakers": "未在音箱播放",
+    "theirSwitch": "由每位歌手在自己的设备上选择：麦克风菜单中的“{{switch}}”。",
+    "sounds": "音效",
+    "message": "派对屏幕上的留言",
+    "messagePlaceholder": "写点什么给大家看",
+    "show": "显示",
+    "takeDown": "撤下",
+    "sound": {
+      "applause": "掌声",
+      "drumRoll": "鼓声滚奏",
+      "fanfare": "号角",
+      "rimshot": "包袱鼓点",
+      "airHorn": "气笛",
+      "trombone": "悲伤长号"
+    }
   },
   "chartJob": {
     "stage": {

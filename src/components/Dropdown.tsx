@@ -19,7 +19,7 @@ import { markPopoverClosed } from '../logic/popoverGuard';
  * filters) cannot become what it is positioned against. It opens below the
  * button, or above when there is more room there, follows the button while
  * the page scrolls, and stays inside the screen. All of it in the button's own
- * document, which can be another window's (the queue's, QueueWindow).
+ * document, which can be another window's (the second screen's, SecondScreen).
  */
 export interface DropdownOption<T extends string> {
   value: T;
@@ -124,7 +124,7 @@ export default function Dropdown<T extends string>({
 
   useEffect(() => {
     if (!open) return;
-    // the button's own document and window: it can sit in another window (the queue's, QueueWindow)
+    // the button's own document and window: it can sit in another window (the second screen's, SecondScreen)
     const doc = buttonRef.current?.ownerDocument ?? document;
     const view = doc.defaultView ?? window;
     let frame = 0;

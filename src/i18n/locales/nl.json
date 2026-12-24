@@ -380,8 +380,7 @@
     "skipSong": "Nummer overslaan",
     "skipConfirm": "Nu overslaan?",
     "skipHint": "Ga naar het volgende nummer in de wachtrij, of naar een vergelijkbaar nummer als die leeg is. De punten tot dan toe worden wel bewaard.",
-    "popOut": "Apart venster",
-    "popOutHint": "Open de wachtrij in een eigen venster, bijv. op je laptop terwijl het feest op de tv speelt",
+    "popOutHint": "Open het tweede scherm in een eigen venster: het nummer, de tekst, de scores en de wachtrij, en een mengpaneel voor de host",
     "popOutBlocked": "Je browser heeft het nieuwe venster geblokkeerd. Sta pop-ups toe voor deze site en probeer het opnieuw.",
     "popIn": "Terugzetten",
     "popInHint": "Sluit dit venster en toon de wachtrij weer in het feestvenster",
@@ -422,6 +421,28 @@
     "letGo": "Ik zing het niet",
     "letGoOf": "{{name}} zingt het niet",
     "noSinger": "Nog niemand"
+  },
+  "desk": {
+    "title": "Tweede scherm",
+    "mixer": "Mengpaneel",
+    "lyrics": "Songtekst",
+    "party": "Feest",
+    "mute": "Dempen: {{name}}",
+    "notOnSpeakers": "Niet via de speakers",
+    "theirSwitch": "Dat kiest iedereen op het eigen apparaat: “{{switch}}” in het microfoonmenu.",
+    "sounds": "Geluidseffecten",
+    "message": "Bericht op het feestscherm",
+    "messagePlaceholder": "Schrijf iets dat iedereen kan lezen",
+    "show": "Tonen",
+    "takeDown": "Weghalen",
+    "sound": {
+      "applause": "Applaus",
+      "drumRoll": "Tromgeroffel",
+      "fanfare": "Fanfare",
+      "rimshot": "Ba-dum-tss",
+      "airHorn": "Luchthoorn",
+      "trombone": "Droevige trombone"
+    }
   },
   "chartJob": {
     "stage": {

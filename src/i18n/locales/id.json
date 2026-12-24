@@ -378,8 +378,7 @@
     "skipSong": "Lewati lagu",
     "skipConfirm": "Lewati sekarang?",
     "skipHint": "Lanjut ke lagu berikutnya di antrean, atau ke lagu serupa jika antrean kosong. Poin yang sudah dinyanyikan tetap disimpan.",
-    "popOut": "Jendela terpisah",
-    "popOutHint": "Buka antrean di jendela tersendiri, mis. di laptop sementara pesta diputar di TV",
+    "popOutHint": "Buka layar kedua di jendela tersendiri: lagu, lirik, skor, dan antrean, serta mixer untuk host",
     "popOutBlocked": "Browser memblokir jendela baru. Izinkan pop-up untuk situs ini, lalu coba lagi.",
     "popIn": "Kembalikan",
     "popInHint": "Tutup jendela ini dan tampilkan antrean lagi di jendela pesta",
@@ -420,6 +419,28 @@
     "letGo": "Saya tidak menyanyikannya",
     "letGoOf": "{{name}} tidak menyanyikannya",
     "noSinger": "Belum ada penyanyi"
+  },
+  "desk": {
+    "title": "Layar kedua",
+    "mixer": "Mixer",
+    "lyrics": "Lirik",
+    "party": "Pesta",
+    "mute": "Bisukan: {{name}}",
+    "notOnSpeakers": "Tidak di speaker",
+    "theirSwitch": "Tiap penyanyi memilihnya di perangkatnya sendiri: “{{switch}}” di menu mikrofon.",
+    "sounds": "Efek suara",
+    "message": "Pesan di layar pesta",
+    "messagePlaceholder": "Tulis sesuatu untuk dibaca semua orang",
+    "show": "Tampilkan",
+    "takeDown": "Turunkan",
+    "sound": {
+      "applause": "Tepuk tangan",
+      "drumRoll": "Gulungan drum",
+      "fanfare": "Fanfare",
+      "rimshot": "Ba-dum-tss",
+      "airHorn": "Klakson angin",
+      "trombone": "Trombon sedih"
+    }
   },
   "chartJob": {
     "stage": {

@@ -27,7 +27,7 @@ const pct = (v: number) => `${((v - VOICE_MIN) / (VOICE_MAX - VOICE_MIN)) * 100}
  * by side share no song. The chip names the window; its panel holds the
  * two-thumb slider over a histogram of the songs.
  *
- * It may sit in the queue's own window (QueueWindow): the panel keeps to the
+ * It may sit in the second screen's window (SecondScreen): the panel keeps to the
  * screen and hears the clicks of the document it is in.
  */
 const VoiceFilter = ({ value, onChange, chipClass }: { value: VoiceWindow | null; onChange: (w: VoiceWindow | null) => void; chipClass: string }) => {

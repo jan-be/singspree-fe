@@ -547,7 +547,7 @@ const PartyBar = ({ partyId, songId, gapData, onGoToMenu, onEndParty, onLeavePar
  * steps of 0.05, normal in the middle (a mark under it). The value, when not
  * normal, takes it back to normal.
  */
-const SpeedSlider = ({ speed, onChange, note }: { speed: number; onChange: (speed: number) => void; note: boolean }) => {
+export const SpeedSlider = ({ speed, onChange, note }: { speed: number; onChange: (speed: number) => void; note: boolean }) => {
   const { t } = useTranslation();
   const id = useId();
   const at = (speed - SPEED_MIN) / (SPEED_MAX - SPEED_MIN);
@@ -593,7 +593,7 @@ const SpeedSlider = ({ speed, onChange, note }: { speed: number; onChange: (spee
  * ("+2", as on a karaoke machine), when not the recording's, takes it back there. A song whose sound cannot be
  * moved shows the slider at rest and says why.
  */
-const KeySlider = ({ songKey, onChange, state }: { songKey: number; onChange: (key: number) => void; state: KeyState }) => {
+export const KeySlider = ({ songKey, onChange, state }: { songKey: number; onChange: (key: number) => void; state: KeyState }) => {
   const { t } = useTranslation();
   const id = useId();
   const at = (clampKey(songKey) - KEY_MIN) / (KEY_MAX - KEY_MIN);

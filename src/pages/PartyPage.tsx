@@ -69,7 +69,8 @@ import {
   parseBinaryBatch,
 } from "../logic/WebsocketHandling";
 import QueuePanel, { pendingChartCount } from "../components/QueuePanel";
-import QueueWindow, { PopOutButton } from "../components/QueueWindow";
+import SecondScreen, { PopOutButton } from "../components/SecondScreen";
+import { StageMessage } from "../components/StageMessage";
 import SavePlaylistButton from "../components/SavePlaylistButton";
 import { handlePartyMessage, usePartyChartJobs, firstPlayable } from "../logic/partyChartJobs";
 import { NO_SETTINGS, readSettings, renameInSettings, cardPeople } from "../logic/partyRoles";
@@ -107,7 +108,7 @@ import WatchPage from "../components/WatchPage";
 import { onSongHold } from "../logic/songHold";
 import { watchLayoutNow, type WatchLayout } from "../logic/watchLayout";
 import { inTvApp, MEDIA_SEEK_STEP, tvAppWithoutMic } from "../logic/tvApp";
-import { getReferrer, getArrival } from "../logic/referrer";
+import { getReferrer, getArrival, partyJoinUrl } from "../logic/referrer";
 import { platformHints } from "../logic/platformHints";
 import { loadJoinerSound, saveJoinerSound } from "../logic/joinerSound";
 import { silentReason } from "../logic/silentPlayback";
@@ -123,6 +124,7 @@ import { SPEED_STEP, catchUpRate, clampSpeed, speedLabel } from "../logic/playba
 import { clampKey, heardKey, keyLabel, readKey, toChartKey } from "../logic/songKey";
 import { HOTKEY_ACTIONS, LEVEL_STEP, hasKeyboard, listenForHotkeys, type HotkeyAction } from "../logic/hotkeys";
 import { createKeyShift, keyShiftPaths, type KeyShift } from "../logic/keyShift";
+import { createSoundBoard } from "../logic/soundEffects";
 import { shouldRestart } from "../logic/stemSync";
 import { audioLatencyHint } from "../logic/audioLatencyFlag";
 import { leadEstimate, nextLead } from "../logic/outputLead";
@@ -245,6 +247,12 @@ const SCRUB_HOLD_MS = 1500;
 const StageMusicBars = React.memo(LiveMusicBars);
 const MAX_PROVISIONAL = 32; // pitches waiting for a note, far more than they live to be
 const StageLyrics = React.memo(LiveStageLyrics);
+
+/** How large the second screen opens the first time: room for the mixer, the lyrics and the queue side by side */
+const SECOND_SCREEN_SIZE = { width: 1100, height: 760 };
+
+/** How loud a microphone of this device is (RMS) for the mixer; nothing while the song waits, its last value stands then */
+const micLevel = (stats: MicStats | null | undefined) => (stats ? (stats.active ? stats.lastVolume : 0) : null);
 
 /** A song with its id (a queue entry whose chart is still being made has none yet) */
 const hasSongId = <S extends { songId?: string | null }>(song: S): song is S & { songId: string } => Boolean(song.songId);
@@ -929,6 +937,9 @@ const PartyPage = () => {
     applyStemGains();
     return audio;
   }, [applyStemGains]);
+
+  // The second screen's sound effects, on the way the music takes to the speakers
+  const soundBoard = useLazyRef(() => createSoundBoard(pageAudio)).current;
 
   // ── Load and play the stems when they become available ──
   useEffect(() => {
@@ -1629,12 +1640,13 @@ const PartyPage = () => {
     return () => document.removeEventListener('pointerdown', onClickOutside);
   }, [queueOpen]);
 
-  // The queue can move into a window of its own (a laptop screen while this
-  // page plays fullscreen on the TV), like a presenter view. It is rendered
+  // The queue can move into a window of its own, the second screen (a laptop
+  // beside the screen everyone looks at), like a presenter view: with the
+  // lyrics, the scores and the host's mixer (SecondScreen.tsx). It is rendered
   // from here through a portal: same state, same socket, no second player.
   // Only where a second window makes sense (see canPopOut).
   const [popOutSupported] = useState(canPopOut);
-  const [queuePopout, queuePopoutCtl] = usePopout({ name: 'singspree-queue', title: t('queue.title'), sizeKey: 'singspree_queue_window' });
+  const [queuePopout, queuePopoutCtl] = usePopout({ name: 'singspree-queue', title: t('desk.title'), sizeKey: 'singspree_second_screen', size: SECOND_SCREEN_SIZE });
   // Straight from the click: browsers only allow pop-ups on a user gesture.
   // Blocked, the drawer stays open and says so.
   const popOutQueue = useCallback(() => {
@@ -1647,6 +1659,9 @@ const PartyPage = () => {
     try { window.focus(); } catch { /* */ }
   }, [queuePopoutCtl]);
   useEffect(() => { if (!queueOpen) queuePopoutCtl.dismissBlocked(); }, [queueOpen, queuePopoutCtl]);
+  // The host's message on the stage, written there: it goes with the window it is taken down from
+  const [stageMessage, setStageMessage] = useState<string | null>(null);
+  useEffect(() => { if (!queuePopout.open) setStageMessage(null); }, [queuePopout.open]);
   const [videoDuration, setVideoDuration] = useState(0);
   // Joiners: the video's length the host's player reported (party:state), for
   // the song it belongs to. Without a video of their own (or before it loads)
@@ -4130,12 +4145,74 @@ const PartyPage = () => {
   );
   const endSuggestions = useSuggestions(songEnded && canControl ? partySuggestFrom : null).songs;
 
-  // The popped-out queue (null unless its window is open)
+  // The score screen's two ways on (host and co-hosts), from there or from the second screen.
+  // Again: the host's mouse already stopped the countdown for everyone there; a co-host's phone, or the second
+  // screen, does it with this button, so the host's page does not go on meanwhile
+  const singAgain = () => {
+    countdownCancelledRef.current = true;
+    countdownStartRef.current = null;
+    if (!isHost && wss) sendCountdownCancel(wss);
+    playAgain();
+  };
+  const goOn = () => {
+    setSongEnded(false);
+    advanceSong();
+  };
+
+  // The second screen (null unless its window is open)
+  const singing = serverScores ? Object.keys(serverScores) : [];
+  const upNext = firstPlayable(queue);
+  const seek = isHost ? seekVideo : isCohost ? seekViaHost : undefined;
   const queueWindow = queuePopout.container ? createPortal(
-    <QueueWindow
+    <SecondScreen
       partyId={partyId}
       song={songMeta && songMeta.songId === activeSongId ? songMeta : null}
-      singers={serverScores ? Object.keys(serverScores) : []}
+      controls={{
+        timeline: { store: live, regions: timelineRegions, duration: videoDuration, onSeek: seek, label: t('party.timeline') },
+        playing: songPlaying,
+        onTogglePlay: canControl ? togglePlayback : undefined,
+        ended: songEnded,
+        onAgain: canControl ? singAgain : undefined,
+        onNext: canControl ? goOn : undefined,
+        speed: songRate, onSpeedChange: canControl ? changeSpeed : undefined, speedNote: stemsSatOut,
+        songKey, onKeyChange: canControl ? changeKey : undefined, keyState,
+      }}
+      lyrics={{
+        store: live, p1Label: partLabel(1), p2Label: partLabel(2), onSeek: seek,
+        lang: lyricsScript.on && lyricsScript.tag && !(duetMode && hasDuetLyrics) ? SCRIPT_LANG[lyricsScript.tag] : undefined,
+      }}
+      scores={{
+        store: live, scores: serverScores, colors: playerColors, avatars: playerAvatars, me: currentUserName,
+        parts: playerParts, difficulties: playerDifficulties, duet: duetMode,
+      }}
+      mixer={isHost ? {
+        volume, onVolumeChange: handleVolumeChange,
+        stems: hasStems ? { music: instrumentalLevel, onMusicChange: changeInstrumentalLevel, vocals: vocalsLevel, onVocalsChange: changeVocalsLevel } : null,
+        nodes: () => audioRef.current,
+        voices: partySettings.voices && voices.singers ? {
+          singers: voices.singers, level: voices.singersLevel, onLevelChange: voices.setSingersLevel,
+          echo: voices.echo, onEchoChange: voices.setEcho, onSingerLevelChange: voices.setSingerLevel,
+          read: voices.readSingers, bus: voices.singersOut,
+        } : null,
+        onAllowVoices: partySettings.known ? () => handleSetVoices(true) : undefined,
+        ownMics: [
+          ...(micActive ? [{ name: currentUserName, level: () => micLevel(micStatsRef.current) }] : []),
+          ...extraMics.filter(m => extraStates[m.id]?.phase === 'on').map(m => ({ name: m.name.trim(), level: () => micLevel(extraStates[m.id]?.stats) })),
+        ],
+        ownOut: voices.available ? { on: voices.voiceOut, onChange: voices.setVoiceOut } : undefined,
+        singers: singing, store: live, playerColors, playerAvatars,
+      } : undefined}
+      sounds={isHost ? { onPlay: name => soundBoard.play(name, volume / 100), silent: volume === 0 } : undefined}
+      message={isHost ? {
+        shown: stageMessage, onShow: setStageMessage,
+        suggestion: upNext ? `${t('party.upNext')} ${[namesOf(upNext).title, upNext.addedBy].filter(Boolean).join(' – ')}` : null,
+      } : undefined}
+      party={canControl && partySettings.known && partyId ? {
+        qrUrl: partyJoinUrl(partyId, 'qr'), joinUrl: partyJoinUrl(partyId), linkUrl: partyJoinUrl(partyId, 'link'),
+        joiningOpen: partySettings.joiningOpen, controls: true, people, playerAvatars, playerColors,
+        onSetCohost: handleSetCohost, onKick: handleKick, onSetJoiningOpen: handleSetJoiningOpen,
+        voices: partySettings.voices, onSetVoices: handleSetVoices,
+      } : undefined}
       playerColors={playerColors}
       playerAvatars={playerAvatars}
       members={members}
@@ -5042,17 +5119,10 @@ const PartyPage = () => {
   
                 {canControl ? (
                   <>
-                    {/* Play again — host and co-hosts. The host's mouse already
-                        stopped the countdown for everyone; a co-host's phone
-                        does it with this button (a touch to scroll must not),
-                        so the host's page does not go on meanwhile */}
+                    {/* Play again — host and co-hosts (a touch to scroll must not stop
+                        a co-host's countdown: this button does, singAgain) */}
                     <button
-                      onClick={() => {
-                        countdownCancelledRef.current = true;
-                        countdownStartRef.current = null;
-                        if (!isHost && wss) sendCountdownCancel(wss);
-                        playAgain();
-                      }}
+                      onClick={singAgain}
                       className="btn btn-ghost"
                     >
                       {t('party.playAgain')}
@@ -5061,10 +5131,7 @@ const PartyPage = () => {
                     {/* Next Song — the host's appears when the countdown is cancelled, a co-host's at once */}
                     {(countdownCancelled || !isHost) && (
                       <button
-                        onClick={() => {
-                          setSongEnded(false);
-                          advanceSong();
-                        }}
+                        onClick={goOn}
                         className="btn btn-primary"
                       >
                         {t('party.nextSong')}
@@ -5086,6 +5153,9 @@ const PartyPage = () => {
           </div>
         </div>
       )}
+
+      {/* The host's message to everyone in the room (the second screen) */}
+      {stageMessage !== null && <StageMessage text={stageMessage} />}
 
       {debugEnabled && <DebugOverlay snapshot={debugSnapshot} />}
       {/* The score screen's share video: stays open while the next song starts */}

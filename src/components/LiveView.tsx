@@ -43,6 +43,8 @@ export interface LiveStageLyricsProps {
   p2Label?: React.ReactNode;
   /** what the handle that sets the band's height is called */
   resizeLabel?: string;
+  /** a band of this many lines, without the handle (see LyricsBand) */
+  fixedRows?: number;
   /** takes the song to a line clicked or tapped (the host, a co-host; see Lyrics) */
   onSeek?: (seconds: number) => void;
 }
@@ -54,17 +56,17 @@ export interface LiveStageLyricsProps {
  * and labelled, each with half the band. With `onSeek`, a line clicked or
  * tapped is where the song goes, and the lists can be scrolled through.
  */
-export const LiveStageLyrics = ({ store, p1Label, p2Label, resizeLabel, onSeek }: LiveStageLyricsProps) => {
+export const LiveStageLyrics = ({ store, p1Label, p2Label, resizeLabel, fixedRows, onSeek }: LiveStageLyricsProps) => {
   const { tickData, p2TickData } = useLiveLines(store);
   if (!p2TickData?.currentLine) {
     return (
-      <LyricsBand resizeLabel={resizeLabel}>
+      <LyricsBand resizeLabel={resizeLabel} fixedRows={fixedRows}>
         <Lyrics tickData={tickData} store={store} pick={P1} onSeek={onSeek} />
       </LyricsBand>
     );
   }
   return (
-    <LyricsBand duet resizeLabel={resizeLabel}>
+    <LyricsBand duet resizeLabel={resizeLabel} fixedRows={fixedRows}>
       <Lyrics tickData={tickData} store={store} pick={P1} label={p1Label} compact onSeek={onSeek} />
       <Lyrics tickData={p2TickData} store={store} pick={P2} label={p2Label} compact onSeek={onSeek} />
     </LyricsBand>

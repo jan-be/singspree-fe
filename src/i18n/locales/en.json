@@ -384,8 +384,7 @@
     "skipSong": "Skip song",
     "skipConfirm": "Skip now?",
     "skipHint": "Skip to the next song in the queue, or to a similar song if the queue is empty. Points sung so far are still saved.",
-    "popOut": "Pop out",
-    "popOutHint": "Open the queue in a window of its own, e.g. on your laptop while the party plays on the TV",
+    "popOutHint": "Open the second screen in a window of its own: the song, lyrics, scores and the queue, and a mixer for the host",
     "popOutBlocked": "Your browser blocked the new window. Allow pop-ups for this site, then try again.",
     "popIn": "Pop in",
     "popInHint": "Close this window and show the queue in the party window again",
@@ -426,6 +425,28 @@
     "letGo": "I won't sing it",
     "letGoOf": "{{name}} won't sing it",
     "noSinger": "No singer yet"
+  },
+  "desk": {
+    "title": "Second screen",
+    "mixer": "Mixer",
+    "lyrics": "Lyrics",
+    "party": "Party",
+    "mute": "Mute: {{name}}",
+    "notOnSpeakers": "Not on the speakers",
+    "theirSwitch": "Singers choose this on their own device: “{{switch}}” in the microphone menu.",
+    "sounds": "Sound effects",
+    "message": "Message on the party screen",
+    "messagePlaceholder": "Write something for everyone to read",
+    "show": "Show",
+    "takeDown": "Take down",
+    "sound": {
+      "applause": "Applause",
+      "drumRoll": "Drum roll",
+      "fanfare": "Fanfare",
+      "rimshot": "Rimshot",
+      "airHorn": "Air horn",
+      "trombone": "Sad trombone"
+    }
   },
   "chartJob": {
     "stage": {

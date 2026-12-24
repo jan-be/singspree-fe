@@ -87,6 +87,19 @@ describe('createVoiceMixer: connections', () => {
     expect(sent.filter(s => s.signal.bye)).toEqual([]); // their side ended it: nothing to tell
   });
 
+  test("a singer's level is theirs again after a reconnect", async () => {
+    const { mixer } = setup();
+    mixer.setEnabled(true);
+    mixer.handleSignal('Ann', OFFER);
+    await flush();
+    mixer.setSingerLevel('Ann', 0.3);
+    mixer.drop('Ann');
+    mixer.handleSignal('Ann', { link: 'l2', description: { type: 'offer', sdp: 'again' } });
+    mixer.handleSignal('Bob', { link: 'b1', description: { type: 'offer', sdp: 'o' } });
+    await flush();
+    expect(mixer.singers().map(s => [s.name, s.level])).toEqual([['Ann', 0.3], ['Bob', 1]]);
+  });
+
   test('someone leaving, a failed connection and voices off each end it; the host page says bye where the singer does not know yet', async () => {
     const { mixer, peers, sent } = setup();
     mixer.setEnabled(true);

@@ -41,7 +41,12 @@ export interface PartyQrCardProps {
   showCode?: boolean;
   /** opened by the party page's tour (PartyTour.tsx): kept clear of its card on a phone */
   tourOpen?: boolean;
+  /** part of the page it is on, not a popover over it (the second screen) */
+  inline?: boolean;
 }
+
+/** The clipboard of the window the button is in: another window's (the second screen's) refuses without its focus */
+const clipboardOf = (el: Element) => (el.ownerDocument.defaultView ?? window).navigator.clipboard as Clipboard | undefined;
 
 /** The party's link, for those who would rather send it than show the code; the button copies it */
 const LinkRow = ({ joinUrl, linkUrl }: { joinUrl: string; linkUrl: string }) => {
@@ -57,7 +62,7 @@ const LinkRow = ({ joinUrl, linkUrl }: { joinUrl: string; linkUrl: string }) => 
       <span dir="ltr" className="flex-1 min-w-0 truncate font-mono text-[0.8125rem] text-white/85 select-all">{joinUrl.replace(/^https?:\/\//, '')}</span>
       <button
         type="button"
-        onClick={() => { navigator.clipboard.writeText(linkUrl).then(() => setCopied(true), () => {}); }}
+        onClick={e => { clipboardOf(e.currentTarget)?.writeText(linkUrl).then(() => setCopied(true), () => {}); }}
         title={t('party.copyLink')}
         aria-label={t('party.copyLink')}
         className={`btn-icon w-8 h-8 flex-shrink-0 ${copied ? 'text-neon-green' : ''}`}
@@ -111,7 +116,7 @@ const KickButton = ({ name, onKick }: { name: string; onKick: (name: string) => 
 };
 
 const PartyQrCard = ({ qrUrl, joinUrl, linkUrl, joiningOpen = true, controls = false, people = [], playerAvatars, playerColors, onSetCohost, onKick, onSetJoiningOpen,
-  voices = false, onSetVoices, showCode = true, tourOpen = false }: PartyQrCardProps) => {
+  voices = false, onSetVoices, showCode = true, tourOpen = false, inline = false }: PartyQrCardProps) => {
   const { t } = useTranslation();
   const labelId = useId(); // the bar renders the card twice (laptop and phone layout), one of them hidden
   const voicesId = useId();
@@ -141,7 +146,7 @@ const PartyQrCard = ({ qrUrl, joinUrl, linkUrl, joiningOpen = true, controls = f
       )}
       <button
         type="button"
-        onClick={() => { navigator.clipboard.writeText(linkUrl); }}
+        onClick={e => { clipboardOf(e.currentTarget)?.writeText(linkUrl).catch(() => {}); }}
         disabled={!joiningOpen}
         className="btn btn-sm bg-ink text-white hover:bg-black"
       >
@@ -173,7 +178,7 @@ const PartyQrCard = ({ qrUrl, joinUrl, linkUrl, joiningOpen = true, controls = f
     // A popover with the white code on top (or the link alone, the code being in sight); scrolls when a
     // phone held sideways has no room for it all
     <div
-      className="pop absolute top-full right-0 mt-2.5 p-2 z-50 w-[17.5rem] max-h-[calc(100dvh-5rem)] overflow-y-auto overscroll-contain"
+      className={`pop p-2 ${inline ? '' : 'absolute top-full right-0 mt-2.5 z-50 w-[17.5rem] max-h-[calc(100dvh-5rem)] overflow-y-auto overscroll-contain'}`}
       style={tourOpen ? TOUR_CAP(5) : undefined}
       data-party-door=""
       data-tour-pop=""
@@ -216,7 +221,7 @@ const PartyQrCard = ({ qrUrl, joinUrl, linkUrl, joiningOpen = true, controls = f
 
         <div className="pop-label mt-4">{t('party.cohosts')}</div>
         <p className="mt-1 text-xs text-white/55 leading-snug">{t('party.cohostsHint')}</p>
-        <ul className="mt-1.5" aria-label={t('party.cohosts')}>
+        <ul className={`mt-1.5 ${inline ? 'max-h-72 overflow-y-auto' : ''}`} aria-label={t('party.cohosts')}>
           {people.map(p => (
             <li key={p.name} className="flex items-center gap-2.5 py-1.5" data-person={p.name}>
               <Avatar username={p.name} src={playerAvatars?.[p.name]} hue={playerHue(playerColors, p.name)} size={26} className={p.away ? 'opacity-50' : ''} />

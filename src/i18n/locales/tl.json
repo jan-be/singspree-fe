@@ -380,8 +380,7 @@
     "skipSong": "Laktawan ang kanta",
     "skipConfirm": "Laktawan na ngayon?",
     "skipHint": "Lumipat sa susunod na kanta sa pila, o sa katulad na kanta kung walang laman ang pila. Mase-save pa rin ang mga puntos na nakuha hanggang ngayon.",
-    "popOut": "Hiwalay na window",
-    "popOutHint": "Buksan ang pila sa sarili nitong window, hal. sa laptop mo habang nagpe-play ang party sa TV",
+    "popOutHint": "Buksan ang ikalawang screen sa sarili nitong window: ang kanta, lyrics, scores at pila, at mixer para sa host",
     "popOutBlocked": "Hinarangan ng browser mo ang bagong window. Payagan ang mga pop-up para sa site na ito, saka subukan ulit.",
     "popIn": "Ibalik",
     "popInHint": "Isara ang window na ito at ipakita ulit ang pila sa window ng party",
@@ -422,6 +421,28 @@
     "letGo": "Hindi ako ang kakanta",
     "letGoOf": "Hindi si {{name}} ang kakanta",
     "noSinger": "Wala pang kakanta"
+  },
+  "desk": {
+    "title": "Ikalawang screen",
+    "mixer": "Mixer",
+    "lyrics": "Lyrics",
+    "party": "Party",
+    "mute": "I-mute: {{name}}",
+    "notOnSpeakers": "Wala sa speaker",
+    "theirSwitch": "Pinipili ito ng bawat singer sa sarili nilang device: “{{switch}}” sa menu ng mikropono.",
+    "sounds": "Mga sound effect",
+    "message": "Mensahe sa screen ng party",
+    "messagePlaceholder": "Magsulat ng mababasa ng lahat",
+    "show": "Ipakita",
+    "takeDown": "Alisin",
+    "sound": {
+      "applause": "Palakpakan",
+      "drumRoll": "Drum roll",
+      "fanfare": "Fanfare",
+      "rimshot": "Ba-dum-tss",
+      "airHorn": "Air horn",
+      "trombone": "Malungkot na trombone"
+    }
   },
   "chartJob": {
     "stage": {

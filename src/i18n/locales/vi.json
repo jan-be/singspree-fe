@@ -378,8 +378,7 @@
     "skipSong": "Bỏ qua bài hát",
     "skipConfirm": "Bỏ qua ngay?",
     "skipHint": "Chuyển sang bài tiếp theo trong hàng đợi, hoặc một bài tương tự nếu hàng đợi trống. Điểm đã hát đến lúc đó vẫn được lưu lại.",
-    "popOut": "Cửa sổ riêng",
-    "popOutHint": "Mở hàng chờ trong một cửa sổ riêng, ví dụ trên laptop trong khi bữa tiệc phát trên TV",
+    "popOutHint": "Mở màn hình thứ hai trong một cửa sổ riêng: bài hát, lời, điểm và hàng chờ, cùng bàn trộn âm cho chủ phòng",
     "popOutBlocked": "Trình duyệt đã chặn cửa sổ mới. Hãy cho phép cửa sổ bật lên cho trang này rồi thử lại.",
     "popIn": "Đưa về",
     "popInHint": "Đóng cửa sổ này và hiển thị lại hàng chờ trong cửa sổ bữa tiệc",
@@ -420,6 +419,28 @@
     "letGo": "Mình không hát nữa",
     "letGoOf": "{{name}} không hát nữa",
     "noSinger": "Chưa ai hát"
+  },
+  "desk": {
+    "title": "Màn hình thứ hai",
+    "mixer": "Bàn trộn",
+    "lyrics": "Lời bài hát",
+    "party": "Bữa tiệc",
+    "mute": "Tắt tiếng: {{name}}",
+    "notOnSpeakers": "Không phát qua loa",
+    "theirSwitch": "Mỗi người tự chọn trên thiết bị của mình: “{{switch}}” trong menu micro.",
+    "sounds": "Hiệu ứng âm thanh",
+    "message": "Tin nhắn trên màn hình bữa tiệc",
+    "messagePlaceholder": "Viết gì đó cho mọi người đọc",
+    "show": "Hiện",
+    "takeDown": "Gỡ xuống",
+    "sound": {
+      "applause": "Vỗ tay",
+      "drumRoll": "Trống dồn",
+      "fanfare": "Kèn chào mừng",
+      "rimshot": "Ba-dum-tss",
+      "airHorn": "Còi hơi",
+      "trombone": "Kèn trombone buồn"
+    }
   },
   "chartJob": {
     "stage": {

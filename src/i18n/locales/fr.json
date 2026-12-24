@@ -380,8 +380,7 @@
     "skipSong": "Passer la chanson",
     "skipConfirm": "Passer maintenant ?",
     "skipHint": "Passe à la chanson suivante de la file, ou à une chanson similaire si la file est vide. Les points chantés jusque-là sont tout de même enregistrés.",
-    "popOut": "Fenêtre séparée",
-    "popOutHint": "Ouvrir la file d'attente dans sa propre fenêtre, par ex. sur votre ordinateur portable pendant que la fête passe à la télé",
+    "popOutHint": "Ouvrir le deuxième écran dans sa propre fenêtre : la chanson, les paroles, les scores et la file d'attente, et une table de mixage pour l'hôte",
     "popOutBlocked": "Votre navigateur a bloqué la nouvelle fenêtre. Autorisez les pop-ups pour ce site, puis réessayez.",
     "popIn": "Rapatrier",
     "popInHint": "Fermer cette fenêtre et afficher de nouveau la file d'attente dans la fenêtre de la fête",
@@ -422,6 +421,28 @@
     "letGo": "Je ne la chante pas",
     "letGoOf": "{{name}} ne la chante pas",
     "noSinger": "Encore personne"
+  },
+  "desk": {
+    "title": "Deuxième écran",
+    "mixer": "Mixage",
+    "lyrics": "Paroles",
+    "party": "Fête",
+    "mute": "Couper le son : {{name}}",
+    "notOnSpeakers": "Pas dans les enceintes",
+    "theirSwitch": "Chacun le choisit sur son appareil : « {{switch}} » dans le menu du micro.",
+    "sounds": "Effets sonores",
+    "message": "Message sur l'écran de la fête",
+    "messagePlaceholder": "Écrivez quelque chose que tout le monde lira",
+    "show": "Afficher",
+    "takeDown": "Retirer",
+    "sound": {
+      "applause": "Applaudissements",
+      "drumRoll": "Roulement de tambour",
+      "fanfare": "Fanfare",
+      "rimshot": "Ba-dum tss",
+      "airHorn": "Corne de brume",
+      "trombone": "Trombone triste"
+    }
   },
   "chartJob": {
     "stage": {

@@ -380,8 +380,7 @@
     "skipSong": "Salta canzone",
     "skipConfirm": "Saltare ora?",
     "skipHint": "Passa alla canzone successiva in coda, o a una simile se la coda è vuota. I punti cantati fin qui vengono comunque salvati.",
-    "popOut": "Finestra separata",
-    "popOutHint": "Apri la coda in una finestra a parte, ad es. sul portatile mentre la festa va sulla TV",
+    "popOutHint": "Apri il secondo schermo in una finestra a parte: canzone, testo, punteggi e coda, e un mixer per chi ospita",
     "popOutBlocked": "Il browser ha bloccato la nuova finestra. Consenti i pop-up per questo sito e riprova.",
     "popIn": "Riporta qui",
     "popInHint": "Chiudi questa finestra e mostra di nuovo la coda nella finestra della festa",
@@ -422,6 +421,28 @@
     "letGo": "Non la canto",
     "letGoOf": "{{name}} non la canta",
     "noSinger": "Ancora nessuno"
+  },
+  "desk": {
+    "title": "Secondo schermo",
+    "mixer": "Mixer",
+    "lyrics": "Testo",
+    "party": "Festa",
+    "mute": "Silenzia: {{name}}",
+    "notOnSpeakers": "Non negli altoparlanti",
+    "theirSwitch": "Ognuno lo sceglie sul proprio dispositivo: “{{switch}}” nel menu del microfono.",
+    "sounds": "Effetti sonori",
+    "message": "Messaggio sullo schermo della festa",
+    "messagePlaceholder": "Scrivi qualcosa che tutti possano leggere",
+    "show": "Mostra",
+    "takeDown": "Togli",
+    "sound": {
+      "applause": "Applausi",
+      "drumRoll": "Rullo di tamburi",
+      "fanfare": "Fanfara",
+      "rimshot": "Stacco di batteria",
+      "airHorn": "Tromba da stadio",
+      "trombone": "Trombone triste"
+    }
   },
   "chartJob": {
     "stage": {

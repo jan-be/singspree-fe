@@ -378,8 +378,7 @@
     "skipSong": "跳過歌曲",
     "skipConfirm": "現在跳過？",
     "skipHint": "跳到佇列中的下一首歌；如果佇列為空，則播放一首相似的歌曲。目前為止的得分仍會保存。",
-    "popOut": "獨立視窗",
-    "popOutHint": "在獨立視窗中開啟播放佇列，例如在電視上播放派對時放在筆電上",
+    "popOutHint": "在獨立視窗中開啟第二螢幕：歌曲、歌詞、分數和播放佇列，主持人還有混音台",
     "popOutBlocked": "瀏覽器封鎖了新視窗。請允許此網站的彈出式視窗，然後再試一次。",
     "popIn": "收回",
     "popInHint": "關閉此視窗，在派對視窗中重新顯示播放佇列",
@@ -420,6 +419,28 @@
     "letGo": "我不唱了",
     "letGoOf": "{{name}} 不唱了",
     "noSinger": "還沒人唱"
+  },
+  "desk": {
+    "title": "第二螢幕",
+    "mixer": "混音台",
+    "lyrics": "歌詞",
+    "party": "派對",
+    "mute": "靜音：{{name}}",
+    "notOnSpeakers": "未在喇叭播放",
+    "theirSwitch": "由每位歌手在自己的裝置上選擇：麥克風選單中的「{{switch}}」。",
+    "sounds": "音效",
+    "message": "派對螢幕上的留言",
+    "messagePlaceholder": "寫點什麼給大家看",
+    "show": "顯示",
+    "takeDown": "撤下",
+    "sound": {
+      "applause": "掌聲",
+      "drumRoll": "鼓聲滾奏",
+      "fanfare": "號角",
+      "rimshot": "笑點鼓聲",
+      "airHorn": "汽笛",
+      "trombone": "悲傷長號"
+    }
   },
   "chartJob": {
     "stage": {

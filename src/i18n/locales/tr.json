@@ -380,8 +380,7 @@
     "skipSong": "Şarkıyı atla",
     "skipConfirm": "Şimdi atlansın mı?",
     "skipHint": "Sıradaki şarkıya geç; sıra boşsa benzer bir şarkı çalınır. O ana kadar alınan puanlar yine de kaydedilir.",
-    "popOut": "Ayrı pencere",
-    "popOutHint": "Sırayı kendi penceresinde aç; örneğin parti TV’de oynarken dizüstü bilgisayarında",
+    "popOutHint": "İkinci ekranı kendi penceresinde aç: şarkı, sözler, puanlar ve sıra, ev sahibi için de bir mikser",
     "popOutBlocked": "Tarayıcın yeni pencereyi engelledi. Bu site için açılır pencerelere izin ver ve tekrar dene.",
     "popIn": "Geri al",
     "popInHint": "Bu pencereyi kapat ve sırayı yeniden parti penceresinde göster",
@@ -422,6 +421,28 @@
     "letGo": "Ben söylemeyeceğim",
     "letGoOf": "{{name}} söylemeyecek",
     "noSinger": "Henüz kimse yok"
+  },
+  "desk": {
+    "title": "İkinci ekran",
+    "mixer": "Mikser",
+    "lyrics": "Şarkı sözleri",
+    "party": "Parti",
+    "mute": "Sustur: {{name}}",
+    "notOnSpeakers": "Hoparlörlerde değil",
+    "theirSwitch": "Bunu herkes kendi cihazında seçer: mikrofon menüsünde “{{switch}}”.",
+    "sounds": "Ses efektleri",
+    "message": "Parti ekranında mesaj",
+    "messagePlaceholder": "Herkesin okuyacağı bir şey yaz",
+    "show": "Göster",
+    "takeDown": "Kaldır",
+    "sound": {
+      "applause": "Alkış",
+      "drumRoll": "Trampet",
+      "fanfare": "Fanfar",
+      "rimshot": "Ba-dum-tss",
+      "airHorn": "Havalı korna",
+      "trombone": "Üzgün trombon"
+    }
   },
   "chartJob": {
     "stage": {

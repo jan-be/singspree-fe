@@ -384,8 +384,7 @@
     "skipSong": "Song überspringen",
     "skipConfirm": "Jetzt überspringen?",
     "skipHint": "Zum nächsten Song in der Warteschlange springen – oder zu einem ähnlichen Song, wenn sie leer ist. Die bis dahin gesungenen Punkte werden trotzdem gespeichert.",
-    "popOut": "Eigenes Fenster",
-    "popOutHint": "Die Warteschlange in einem eigenen Fenster öffnen, z. B. auf dem Laptop, während die Party auf dem Fernseher läuft",
+    "popOutHint": "Den zweiten Bildschirm in einem eigenen Fenster öffnen: Song, Liedtext, Punkte und Warteschlange, für den Host auch ein Mischpult",
     "popOutBlocked": "Dein Browser hat das neue Fenster blockiert. Erlaube Pop-ups für diese Seite und versuch es noch einmal.",
     "popIn": "Zurückholen",
     "popInHint": "Dieses Fenster schließen und die Warteschlange wieder im Party-Fenster zeigen",
@@ -426,6 +425,28 @@
     "letGo": "Ich singe doch nicht",
     "letGoOf": "{{name}} singt doch nicht",
     "noSinger": "Noch frei"
+  },
+  "desk": {
+    "title": "Zweiter Bildschirm",
+    "mixer": "Mischpult",
+    "lyrics": "Liedtext",
+    "party": "Party",
+    "mute": "Stumm: {{name}}",
+    "notOnSpeakers": "Nicht über die Lautsprecher",
+    "theirSwitch": "Das wählt jeder auf dem eigenen Gerät: „{{switch}}“ im Mikrofonmenü.",
+    "sounds": "Soundeffekte",
+    "message": "Nachricht auf dem Partybildschirm",
+    "messagePlaceholder": "Schreib etwas, das alle lesen sollen",
+    "show": "Zeigen",
+    "takeDown": "Entfernen",
+    "sound": {
+      "applause": "Applaus",
+      "drumRoll": "Trommelwirbel",
+      "fanfare": "Fanfare",
+      "rimshot": "Tusch",
+      "airHorn": "Drucklufthorn",
+      "trombone": "Traurige Posaune"
+    }
   },
   "chartJob": {
     "stage": {

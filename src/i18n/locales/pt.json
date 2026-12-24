@@ -380,8 +380,7 @@
     "skipSong": "Pular música",
     "skipConfirm": "Pular agora?",
     "skipHint": "Passa para a próxima música da fila, ou para uma parecida se a fila estiver vazia. Os pontos cantados até agora ficam guardados mesmo assim.",
-    "popOut": "Janela própria",
-    "popOutHint": "Abre a fila em uma janela própria, por ex. no notebook enquanto a festa passa na TV",
+    "popOutHint": "Abre a segunda tela em uma janela própria: a música, a letra, as pontuações e a fila, e uma mesa de som para o anfitrião",
     "popOutBlocked": "Seu navegador bloqueou a nova janela. Permita pop-ups para este site e tente novamente.",
     "popIn": "Voltar",
     "popInHint": "Fecha esta janela e mostra a fila de novo na janela da festa",
@@ -422,6 +421,28 @@
     "letGo": "Não vou cantar",
     "letGoOf": "{{name}} não vai cantar",
     "noSinger": "Ainda ninguém"
+  },
+  "desk": {
+    "title": "Segunda tela",
+    "mixer": "Mesa de som",
+    "lyrics": "Letra",
+    "party": "Festa",
+    "mute": "Silenciar: {{name}}",
+    "notOnSpeakers": "Fora dos alto-falantes",
+    "theirSwitch": "Cada um escolhe no próprio aparelho: “{{switch}}” no menu do microfone.",
+    "sounds": "Efeitos sonoros",
+    "message": "Mensagem na tela da festa",
+    "messagePlaceholder": "Escreva algo para todos lerem",
+    "show": "Mostrar",
+    "takeDown": "Tirar",
+    "sound": {
+      "applause": "Aplausos",
+      "drumRoll": "Rufar de tambores",
+      "fanfare": "Fanfarra",
+      "rimshot": "Virada de bateria",
+      "airHorn": "Buzina",
+      "trombone": "Trombone triste"
+    }
   },
   "chartJob": {
     "stage": {

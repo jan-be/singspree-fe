@@ -3,12 +3,13 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 /**
  * A second browser window whose content this page renders, the way Google
  * Slides opens its presenter view: the party page stays fullscreen on the TV
- * and the queue lives in a window on the laptop screen.
+ * and the second screen (SecondScreen.tsx: the queue, the lyrics, the scores,
+ * the host's mixer) is a window on the laptop.
  *
  * The window is opened blank (same origin) and the party page renders into it
  * through a React portal. So there is one React tree, one party state, one
  * WebSocket: the window is not a second player in the party, needs no sync
- * protocol, and every queue action runs the same handler as in the page.
+ * protocol, and everything in it runs the same handler as in the page.
  *
  * This file keeps the window's life: open (or bring an open one to the front),
  * rebuild its document after a reload, notice when it is closed, and close it
@@ -72,6 +73,7 @@ export interface PopoutOptions<W extends PopupWindow, C extends PopupContainer> 
   prepare(win: W): { container: C; dispose?: (() => void) | null };
   host?: PopupHost<W>;
   sizeKey?: string | null;
+  size?: PopupSize;
   pollMs?: number;
 }
 
@@ -210,10 +212,11 @@ export function preparePopoutDocument(win: Window, { title = '', sourceDoc = doc
  *   prepare   (win) => { container, dispose }: builds the popup's document
  *   host      the opener window (tests pass a fake)
  *   sizeKey   localStorage key remembering the window's size, optional
+ *   size      how large it opens the first time, optional
  */
 export function createPopout<C extends PopupContainer>(options: PopoutOptions<Window, C> & { host?: undefined }): Popout<C>;
 export function createPopout<W extends PopupWindow, C extends PopupContainer>(options: PopoutOptions<W, C> & { host: PopupHost<W> }): Popout<C>;
-export function createPopout({ name, prepare, host = window, sizeKey = null, pollMs = 250 }: PopoutOptions<PopupWindow, PopupContainer>): Popout<PopupContainer> {
+export function createPopout({ name, prepare, host = window, sizeKey = null, size: firstSize, pollMs = 250 }: PopoutOptions<PopupWindow, PopupContainer>): Popout<PopupContainer> {
   let win: PopupWindow | null = null;
   let container: PopupContainer | null = null;
   let dispose: (() => void) | null = null;
@@ -300,7 +303,7 @@ export function createPopout({ name, prepare, host = window, sizeKey = null, pol
       if (win) finish(); // closed a moment ago and the timer has not seen it yet
       let w: PopupWindow | null = null;
       try {
-        w = host.open('', name, popoutFeatures(sizeKey ? readSize(storage, sizeKey) : null, host.screen));
+        w = host.open('', name, popoutFeatures(sizeKey ? readSize(storage, sizeKey) : null, host.screen, firstSize));
       } catch { w = null; }
       if (!w || w.closed) {
         set({ blocked: true });
@@ -353,10 +356,11 @@ export function createPopout({ name, prepare, host = window, sizeKey = null, pol
  * React binding: [state, popout] for a window that lives as long as the
  * calling component. See createPopout for both.
  */
-export function usePopout({ name, title, sizeKey }: { name: string; title?: string; sizeKey?: string | null }): [PopoutState<HTMLDivElement>, Popout<HTMLDivElement>] {
+export function usePopout({ name, title, sizeKey, size }: { name: string; title?: string; sizeKey?: string | null; size?: PopupSize }): [PopoutState<HTMLDivElement>, Popout<HTMLDivElement>] {
   const [popout] = useState(() => createPopout({
     name,
     sizeKey,
+    size,
     prepare: (win) => preparePopoutDocument(win, { title, rootId: `${name}-root` }),
   }));
   const state = useSyncExternalStore(popout.subscribe, popout.getSnapshot, popout.getSnapshot);

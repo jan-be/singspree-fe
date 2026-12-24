@@ -378,8 +378,7 @@
     "skipSong": "노래 건너뛰기",
     "skipConfirm": "지금 건너뛸까요?",
     "skipHint": "대기열의 다음 노래로 넘어갑니다. 대기열이 비어 있으면 비슷한 노래를 재생합니다. 지금까지 부른 점수는 그대로 저장됩니다.",
-    "popOut": "새 창으로",
-    "popOutHint": "대기열을 별도의 창으로 엽니다. 예: 파티는 TV에서 재생하고 대기열은 노트북에서 보기",
+    "popOutHint": "보조 화면을 별도의 창으로 엽니다: 노래, 가사, 점수, 대기열, 그리고 호스트용 믹서",
     "popOutBlocked": "브라우저가 새 창을 차단했습니다. 이 사이트의 팝업을 허용한 후 다시 시도하세요.",
     "popIn": "되돌리기",
     "popInHint": "이 창을 닫고 파티 창에서 대기열을 다시 표시합니다",
@@ -420,6 +419,28 @@
     "letGo": "안 부를게요",
     "letGoOf": "{{name}} 님은 안 불러요",
     "noSinger": "부를 사람 없음"
+  },
+  "desk": {
+    "title": "보조 화면",
+    "mixer": "믹서",
+    "lyrics": "가사",
+    "party": "파티",
+    "mute": "음소거: {{name}}",
+    "notOnSpeakers": "스피커로 나오지 않음",
+    "theirSwitch": "각자 자기 기기의 마이크 메뉴에서 “{{switch}}”를 켜면 됩니다.",
+    "sounds": "효과음",
+    "message": "파티 화면 메시지",
+    "messagePlaceholder": "모두에게 보여줄 말을 적어 보세요",
+    "show": "표시",
+    "takeDown": "내리기",
+    "sound": {
+      "applause": "박수",
+      "drumRoll": "드럼 롤",
+      "fanfare": "팡파르",
+      "rimshot": "두둥 탁",
+      "airHorn": "에어혼",
+      "trombone": "슬픈 트롬본"
+    }
   },
   "chartJob": {
     "stage": {

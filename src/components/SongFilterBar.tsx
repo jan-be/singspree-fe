@@ -31,7 +31,7 @@ const LanguageDropdown = ({ languages, active, onSelect, userLang, size }: {
   const { t } = useTranslation();
 
   useEffect(() => {
-    // (its own document: it can sit in the queue's window, QueueWindow)
+    // (its own document: it can sit in the second screen's window, SecondScreen)
     const doc = ref.current?.ownerDocument;
     if (!open || !doc) return undefined;
     const handler = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node | null)) setOpen(false); };

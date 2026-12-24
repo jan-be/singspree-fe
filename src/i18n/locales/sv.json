@@ -380,8 +380,7 @@
     "skipSong": "Hoppa över låt",
     "skipConfirm": "Hoppa över nu?",
     "skipHint": "Gå till nästa låt i kön, eller till en liknande låt om kön är tom. Poängen hittills sparas ändå.",
-    "popOut": "Eget fönster",
-    "popOutHint": "Öppna kön i ett eget fönster, t.ex. på din laptop medan festen visas på tv:n",
+    "popOutHint": "Öppna den andra skärmen i ett eget fönster: låten, texten, poängen och kön, och ett mixerbord för värden",
     "popOutBlocked": "Webbläsaren blockerade det nya fönstret. Tillåt popup-fönster för den här sidan och försök igen.",
     "popIn": "Flytta tillbaka",
     "popInHint": "Stäng det här fönstret och visa kön i festfönstret igen",
@@ -422,6 +421,28 @@
     "letGo": "Jag sjunger inte",
     "letGoOf": "{{name}} sjunger inte",
     "noSinger": "Ingen än"
+  },
+  "desk": {
+    "title": "Andra skärmen",
+    "mixer": "Mixer",
+    "lyrics": "Låttext",
+    "party": "Fest",
+    "mute": "Tysta: {{name}}",
+    "notOnSpeakers": "Inte i högtalarna",
+    "theirSwitch": "Det väljer var och en på sin egen enhet: ”{{switch}}” i mikrofonmenyn.",
+    "sounds": "Ljudeffekter",
+    "message": "Meddelande på festskärmen",
+    "messagePlaceholder": "Skriv något som alla kan läsa",
+    "show": "Visa",
+    "takeDown": "Ta bort",
+    "sound": {
+      "applause": "Applåder",
+      "drumRoll": "Trumvirvel",
+      "fanfare": "Fanfar",
+      "rimshot": "Ba-dum-tss",
+      "airHorn": "Tuta",
+      "trombone": "Ledsen trombon"
+    }
   },
   "chartJob": {
     "stage": {
