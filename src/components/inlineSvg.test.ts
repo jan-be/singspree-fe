@@ -5,7 +5,7 @@ import { createElement, Fragment, type ComponentType } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import AppIcon from './AppIcon';
 import Wordmark from './Wordmark';
-import { withIdSuffix, type InlineSvgProps } from './inlineSvg';
+import { expandUses, withIdSuffix, type InlineSvgProps } from './inlineSvg';
 
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8').replace(/\r/g, '');
 const ids = (markup: string) => [...markup.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]);
@@ -63,4 +63,16 @@ describe('withIdSuffix', () => {
       for (const ref of refs(markup)) expect(ids(markup)).toContain(ref);
     });
   }
+});
+
+describe('expandUses', () => {
+  it('writes each <use> of a plain path out as the path, with the paint the <use> had', () => {
+    expect(expandUses('<defs><path id="s" d="M0 0H9"/></defs><use href="#s" stroke="red"/><use href="#other"/>'))
+      .toBe('<defs><path id="s" d="M0 0H9"/></defs><path d="M0 0H9" stroke="red"/><use href="#other"/>');
+  });
+
+  it('leaves no <use> in the app icon (html-to-image 2 draws them without their paint)', () => {
+    expect(read('../icon.svg')).toContain('<use ');
+    expect(renderToStaticMarkup(createElement(AppIcon, { width: 16 }))).not.toContain('<use ');
+  });
 });

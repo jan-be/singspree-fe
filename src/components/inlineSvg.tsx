@@ -21,6 +21,18 @@ export function withIdSuffix(markup: string, suffix: string): string {
     .replace(/href="#([^"]+)"/g, `href="#$1-${suffix}"`);
 }
 
+/**
+ * The drawing with every `<use>` of a plain path (nothing but an id and its
+ * `d`) written out as that path. It looks the same, but html-to-image 2 needs
+ * it: it writes the paths' own computed paint (no stroke, black fill) onto
+ * them in <defs>, which then wins over what each <use> sets, so the neon of
+ * the app icon came out black on the share card.
+ */
+export function expandUses(markup: string): string {
+  const paths = new Map([...markup.matchAll(/<path id="([^"]+)" d="([^"]+)"\/>/g)].map(m => [m[1], m[2]]));
+  return markup.replace(/<use href="#([^"]+)"/g, (use, id: string) => (paths.has(id) ? `<path d="${paths.get(id)}"` : use));
+}
+
 /** `label`: the drawing's name, which makes it an image rather than decoration. */
 export interface InlineSvgOptions {
   label?: string;
