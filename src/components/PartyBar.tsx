@@ -330,18 +330,19 @@ const PartyBar = ({ partyId, songId, gapData, onGoToMenu, onEndParty, onLeavePar
             </button>
             {/* How this screen shows the notes: line by line or moving, with or without the words on them (anyone, for their own screen) */}
             {menuOpen && menuViews !== null && (
-              <div className="pop absolute top-full right-0 rtl:right-auto rtl:left-0 mt-2.5 p-1.5 z-50 max-h-[calc(100vh-4.5rem)] overflow-y-auto" style={{ width: menuViews }}>
+              <div className="pop pop-tall fixed inset-x-3 top-[4.25rem] sm:absolute sm:inset-x-auto sm:top-full sm:right-0 sm:rtl:right-auto sm:rtl:left-0 sm:mt-2.5 p-1.5 z-50 sm:w-(--menu-w) overflow-y-auto" style={{ '--menu-w': `${menuViews}px` } as React.CSSProperties}>
                 <HighwayViewPicker onBack={() => setMenuViews(null)} />
               </div>
             )}
             {menuOpen && menuHotkeys && hotkeyActions && (
-              <div className="pop absolute top-full right-0 rtl:right-auto rtl:left-0 mt-2.5 p-1.5 z-50 w-[22rem] max-h-[calc(100vh-4.5rem)] overflow-y-auto">
+              <div className="pop pop-tall fixed inset-x-3 top-[4.25rem] sm:absolute sm:inset-x-auto sm:top-full sm:right-0 sm:rtl:right-auto sm:rtl:left-0 sm:mt-2.5 p-1.5 z-50 sm:w-[22rem] overflow-y-auto">
                 <HotkeysPanel onBack={() => setMenuHotkeys(false)} actions={hotkeyActions} controlsSong={controlsSong} />
               </div>
             )}
             {menuOpen && menuViews === null && !menuHotkeys && (
-              // (it scrolls where the screen is shorter than a host's menu: a phone on its side)
-              <div ref={menuPopRef} className="pop absolute top-full right-0 rtl:right-auto rtl:left-0 mt-2.5 p-1.5 z-50 min-w-60 max-h-[calc(100vh-4.5rem)] overflow-y-auto">
+              // (on a phone it spans the width under the capsule, as the microphone's panel does: hung from the gear, in the
+              // middle of a narrow screen, its left side left the screen. It scrolls where the screen is shorter than a host's menu)
+              <div ref={menuPopRef} className="pop pop-tall fixed inset-x-3 top-[4.25rem] sm:absolute sm:inset-x-auto sm:top-full sm:right-0 sm:rtl:right-auto sm:rtl:left-0 sm:mt-2.5 p-1.5 z-50 sm:min-w-60 overflow-y-auto">
                 {onSpeedChange && (
                   <>
                     <SpeedSlider speed={speed} onChange={onSpeedChange} note={speedNote} />

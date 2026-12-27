@@ -309,6 +309,18 @@
   @supports not selector(::-webkit-scrollbar) {
     .pop { scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.22) transparent; }
   }
+  /* One that hangs from the party bar and is as tall as what it holds, up to
+     what is under the bar. By the screen that shows: on a phone 100vh counts
+     the space under the browser's own bar too (Firefox has it at the bottom),
+     so the last rows were behind it. @supports, as the build keeps only the
+     last of two values in one rule and Chrome < 108 has no dvh. */
+  .pop-tall {
+    max-height: calc(100vh - 5.5rem);
+    overscroll-behavior: contain;
+  }
+  @supports (height: 1dvh) {
+    .pop-tall { max-height: calc(100dvh - 5.5rem); }
+  }
   .pop-label {
     font-size: 0.6875rem;
     font-weight: 600;

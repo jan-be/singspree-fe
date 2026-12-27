@@ -158,7 +158,7 @@ const VolumeControl = ({
 
       {open && (
         <div
-          className="pop absolute top-full left-1/2 -translate-x-1/2 mt-2.5 w-64 p-4 z-50 space-y-4 max-h-[calc(100vh-4.5rem)] overflow-y-auto"
+          className="pop pop-tall absolute top-full left-1/2 -translate-x-1/2 mt-2.5 w-64 p-4 z-50 space-y-4 overflow-y-auto"
           style={tourOpen ? TOUR_CAP(5.5) : undefined}
           data-tour-pop=""
         >
