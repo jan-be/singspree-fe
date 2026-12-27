@@ -19,6 +19,31 @@ const browser = ({ byId, byDefault }: { byId?: MediaStream | Error, byDefault?: 
   });
 
 describe('openMicStream', () => {
+  it('one channel of a stereo device: both are asked for, the one is picked', async () => {
+    const getUserMedia = browser({ byId: USB_MIC });
+    const pick = vi.fn(async () => DEFAULT_MIC);
+    expect(await openMicStream({ deviceId: 'usb#right', getUserMedia, pick })).toBe(DEFAULT_MIC);
+    expect(pick).toHaveBeenCalledWith(USB_MIC, 'right');
+    expect(getUserMedia).toHaveBeenCalledWith({ audio: { ...RAW, deviceId: { exact: 'usb' }, channelCount: { ideal: 2 } } });
+  });
+
+  it('a channel that cannot be picked lets go of the microphone', async () => {
+    const stop = vi.fn();
+    const both = { getTracks: () => [{ stop }] } as unknown as MediaStream;
+    const pick = async () => { throw err('NotSupportedError'); };
+    await expect(openMicStream({ deviceId: 'usb#left', getUserMedia: browser({ byId: both }), pick })).rejects.toMatchObject({ name: 'NotSupportedError' });
+    expect(stop).toHaveBeenCalledOnce();
+  });
+
+  it('a stereo device that is gone: the default microphone, whole', async () => {
+    const pick = vi.fn();
+    const onDeviceGone = vi.fn();
+    const getUserMedia = browser({ byId: err('OverconstrainedError'), byDefault: DEFAULT_MIC });
+    expect(await openMicStream({ deviceId: 'usb#left', onDeviceGone, getUserMedia, pick })).toBe(DEFAULT_MIC);
+    expect(onDeviceGone).toHaveBeenCalledOnce();
+    expect(pick).not.toHaveBeenCalled();
+  });
+
   it('no device chosen: the default microphone, raw, asked for once', async () => {
     const getUserMedia = browser({ byDefault: DEFAULT_MIC });
     const onDeviceGone = vi.fn();

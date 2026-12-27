@@ -9,10 +9,12 @@
  *
  * One input cannot be split into voices afterwards (two people singing the same
  * melody into one microphone stay one singer; measured 2026-10-08): separate
- * microphones are what makes separate scores.
+ * microphones are what makes separate scores. Two microphones on the two
+ * channels of one stereo input are separate ones (micChannels.ts).
  */
 import { initMicInput, micErrorKind } from './MicrophoneInput';
 import { createAttemptLimit } from './micStream';
+import { micsOverlap, otherChannel } from './micChannels';
 import { createBleedController, FALLBACK_DELAY } from './bleedController';
 import { DEFAULT_DIFFICULTY, isDifficulty, loadDifficulty } from './difficulty';
 import { createSingingGate } from './singingGate';
@@ -169,14 +171,28 @@ export function deviceKey(deviceId: string | null, devices: readonly InputDevice
  * What one microphone may still choose: the real devices nobody else on this
  * page uses (`used`: the other choices, ids or null for the default), its own
  * choice included (`own`: its id, null for the default, undefined for a new
- * one); and whether "Default microphone" is still free.
+ * one); and whether "Default microphone" is still free. One channel of a stereo
+ * device in use leaves the other one free, and not the whole device.
  */
 export function freeDevices<D extends InputDevice>(devices: readonly D[], used: readonly (string | null)[], own?: string | null): { free: D[], defaultFree: boolean } {
-  const taken = new Set(used.map(id => deviceKey(id, devices)));
+  const usedKeys = used.map(id => deviceKey(id, devices));
+  const taken = (id: string) => usedKeys.some(key => micsOverlap(key, id));
   const ownKey = own === undefined ? null : deviceKey(own, devices);
-  const free = devices.filter(d => !ALIASES.has(d.deviceId) && (!taken.has(d.deviceId) || d.deviceId === ownKey));
+  const free = devices.filter(d => !ALIASES.has(d.deviceId) && (!taken(d.deviceId) || d.deviceId === ownKey));
   const defaultKey = deviceKey(null, devices);
-  return { free, defaultFree: !taken.has(defaultKey) || defaultKey === ownKey };
+  return { free, defaultFree: !taken(defaultKey) || defaultKey === ownKey };
+}
+
+/**
+ * The microphone a new singer starts on: the other channel of one in use here
+ * (the receiver's second microphone), else the first free one; null for the
+ * default, undefined when none is left.
+ */
+export function nextFreeDevice(devices: readonly InputDevice[], used: readonly (string | null)[]): string | null | undefined {
+  const { free, defaultFree } = freeDevices(devices, used);
+  const partners = new Set(used.map(id => id && otherChannel(id)));
+  const next = free.find(d => partners.has(d.deviceId)) ?? free[0];
+  return next?.deviceId ?? (defaultFree ? null : undefined);
 }
 
 /**

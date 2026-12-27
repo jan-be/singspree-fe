@@ -2,6 +2,8 @@
 // On its own so the rule for a remembered device that is gone can be tested
 // without the pitch workers.
 
+import { parseMicId, pickChannel, type MicChannel } from './micChannels';
+
 /** The voice as it is: the pitch detector wants no echo cancellation, gain control or noise suppression */
 const RAW_AUDIO = { echoCancellation: false, autoGainControl: false, noiseSuppression: false };
 
@@ -64,17 +66,28 @@ export function whenTrackEnds(track: Pick<MediaStreamTrack, 'readyState' | 'addE
  *     default one).
  *   afterLoss: the microphone just went away: whatever fails with the device
  *     then, access withheld aside, counts as gone (the browser may still list it)
- *   getUserMedia: for tests.
+ * A deviceId may mean one channel of a stereo device (micChannels.ts): the
+ * stream is that channel alone then. The default in its place is a whole one.
+ *   getUserMedia, pick: for tests.
  */
-export async function openMicStream({ deviceId, onDeviceGone, afterLoss = false, getUserMedia = constraints => navigator.mediaDevices.getUserMedia(constraints) }: {
+export async function openMicStream({ deviceId, onDeviceGone, afterLoss = false, getUserMedia = constraints => navigator.mediaDevices.getUserMedia(constraints), pick = pickChannel }: {
   deviceId?: string,
   onDeviceGone?: () => void,
   afterLoss?: boolean,
   getUserMedia?: (constraints: MediaStreamConstraints) => Promise<MediaStream>,
+  pick?: (stream: MediaStream, channel: MicChannel) => Promise<MediaStream>,
 } = {}): Promise<MediaStream> {
   if (!deviceId) return getUserMedia({ audio: RAW_AUDIO });
+  const { deviceId: device, channel } = parseMicId(deviceId);
   try {
-    return await getUserMedia({ audio: { ...RAW_AUDIO, deviceId: { exact: deviceId } } });
+    if (!channel) return await getUserMedia({ audio: { ...RAW_AUDIO, deviceId: { exact: device } } });
+    const both = await getUserMedia({ audio: { ...RAW_AUDIO, deviceId: { exact: device }, channelCount: { ideal: 2 } } });
+    try {
+      return await pick(both, channel);
+    } catch (e) {
+      both.getTracks().forEach(t => t.stop()); // no way to split it: let go of the microphone
+      throw e;
+    }
   } catch (e) {
     if (!onDeviceGone || !(isDeviceGone(e) || (afterLoss && !isDenied(e)))) throw e;
   }

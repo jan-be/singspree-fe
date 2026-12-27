@@ -37,6 +37,7 @@ import { confirmProvisional } from "../logic/provisionalPitch";
 import { isEarlyContextEnabled, isFastPitchEnabled } from "../logic/fastPitchFlag";
 import { isPitchGpuEnabled } from "../logic/pitchGpuFlag";
 import { createExtraSinger, freeDevices, loadExtraMics, saveExtraMics } from "../logic/extraSingers";
+import { micsOverlap } from "../logic/micChannels";
 import { usePartyVoices } from "../logic/usePartyVoices";
 import { getGapOverride, setGapOverride, clearGapOverride } from "../logic/gapOverrides";
 import { carryGap } from "../logic/gapFrame";
@@ -3143,14 +3144,14 @@ const PartyPage = () => {
     if (!inParty || !partyId) return;
     const running = extraSingersRef.current;
     const keyOf = (slot: ExtraMicSlot) => JSON.stringify([slot.name.trim(), slot.deviceId, slot.color, slot.guestId]);
-    const inUse = new Set([micDeviceId || 'default']);
+    const inUse = [micDeviceId || 'default'];
     const wanted = new Map<string, ExtraMicSlot>();
     const doubled: string[] = [];
     for (const slot of extraMics) {
       if (!slot.name.trim()) continue;
       const device = slot.deviceId || 'default';
-      if (inUse.has(device)) { doubled.push(slot.id); continue; }
-      inUse.add(device);
+      if (inUse.some(used => micsOverlap(used, device))) { doubled.push(slot.id); continue; }
+      inUse.push(device);
       wanted.set(slot.id, slot);
     }
     for (const [id, entry] of running) {

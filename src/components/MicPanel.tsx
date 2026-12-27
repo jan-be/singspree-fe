@@ -8,7 +8,8 @@ import { PLAYER_COLOR_PALETTE, hueToCss } from '../logic/playerColor';
 import { DEFAULT_DIFFICULTY, DIFFICULTIES, TOLERANCE, type Difficulty } from '../logic/difficulty';
 import { useCloseOnPressOutside } from '../logic/useCloseOnPressOutside';
 import { useStoreValue } from '../logic/valueStore';
-import { NAME_MAX, freeDevices, nameProblem, newExtraMic, type ExtraMicSlot, type ExtraSingerState } from '../logic/extraSingers';
+import { NAME_MAX, freeDevices, nameProblem, newExtraMic, nextFreeDevice, type ExtraMicSlot, type ExtraSingerState } from '../logic/extraSingers';
+import { micChoices, offeredId, type MicChoice } from '../logic/micChannels';
 import type { MicPhase, MicStats } from '../logic/MicrophoneInput';
 import { useAuth } from '../logic/AuthContext';
 import type { ValueStore } from '../logic/valueStore';
@@ -152,7 +153,7 @@ interface ExtraMicRowProps {
   slot: ExtraMicSlot;
   state: ExtraMicState | undefined;
   level: number | undefined;
-  devices: MediaDeviceInfo[];
+  devices: MicChoice[];
   defaultFree: boolean;
   slots: ExtraMicSlot[];
   taken: string[];
@@ -160,11 +161,21 @@ interface ExtraMicRowProps {
   onRemove: () => void;
   t: TFunction;
 }
+/** A microphone by name: a SingStar receiver's by their colour (numbered where there are more receivers) */
+const deviceName = (d: MicChoice, devices: readonly MicChoice[], t: TFunction): string => {
+  const device = d.label || t('mic.unnamedDevice');
+  if (d.singstar) {
+    const name = t(d.channel === 'left' ? 'mic.singstarBlue' : 'mic.singstarRed');
+    return devices.some(o => o.singstar && o.singstar !== d.singstar) ? `${name} ${d.singstar}` : name;
+  }
+  return d.channel ? t(d.channel === 'left' ? 'mic.leftChannel' : 'mic.rightChannel', { device }) : device;
+};
+
 /** A microphone choice's options: the system default when offered, then the devices by name */
-const deviceOptions = (devices: readonly MediaDeviceInfo[], withDefault: boolean, t: TFunction): DropdownOption<string>[] => [
+const deviceOptions = (devices: readonly MicChoice[], withDefault: boolean, t: TFunction): DropdownOption<string>[] => [
   ...(withDefault ? [{ value: '', label: t('mic.defaultDevice') }] : []),
   // (before the microphone is allowed the browser names no device and gives none an id)
-  ...devices.filter(d => d.deviceId).map(d => ({ value: d.deviceId, label: d.label || t('mic.unnamedDevice') })),
+  ...devices.filter(d => d.deviceId).map(d => ({ value: d.deviceId, label: deviceName(d, devices, t) })),
 ];
 
 const ExtraMicRow = ({ slot, state, level, devices, defaultFree, slots, taken, onChange, onRemove, t }: ExtraMicRowProps) => {
@@ -224,7 +235,7 @@ const MicPanel = ({
   const [open, setOpen] = useState(false);
   // The page keeps the microphone open while the panel shows its level (micStandby.ts)
   useEffect(() => { onOpenChange?.(open); }, [open, onOpenChange]);
-  const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
+  const [devices, setDevices] = useState<MicChoice[]>([]);
   const [level, setLevel] = useState(0);
   const [extraLevels, setExtraLevels] = useState<Record<string, number>>({});
   const [moreOpen, setMoreOpen] = useState(() => (multiMic?.slots?.length ?? 0) > 0);
@@ -262,7 +273,7 @@ const MicPanel = ({
   useEffect(() => {
     if (!open || !navigator.mediaDevices?.enumerateDevices) return;
     const refresh = () => navigator.mediaDevices.enumerateDevices()
-      .then(list => setDevices(list.filter(d => d.kind === 'audioinput')))
+      .then(list => setDevices(micChoices(list.filter(d => d.kind === 'audioinput'))))
       .catch(() => {});
     refresh();
     navigator.mediaDevices.addEventListener?.('devicechange', refresh);
@@ -284,11 +295,16 @@ const MicPanel = ({
   const starting = micPhase != null;
   // Every microphone once: what this page's microphones use is not offered to the others
   const slots = multiMic?.slots ?? [];
+  // A SingStar receiver chosen whole, before its microphones were offered one by one
+  useEffect(() => {
+    const own = offeredId(deviceId, devices);
+    if (own !== deviceId) onDeviceChange(own);
+    if (multiMic?.slots.some(s => offeredId(s.deviceId, devices) !== s.deviceId)) {
+      multiMic.onSlotsChange(multiMic.slots.map(s => ({ ...s, deviceId: offeredId(s.deviceId, devices) })));
+    }
+  }, [devices]); // eslint-disable-line react-hooks/exhaustive-deps
   const mainChoice = freeDevices(devices, slots.map(s => s.deviceId), deviceId);
-  const nextDevice = (list: readonly MediaDeviceInfo[]) => {
-    const { free, defaultFree } = freeDevices(list, [deviceId, ...slots.map(s => s.deviceId)]);
-    return free[0]?.deviceId ?? (defaultFree ? null : undefined);
-  };
+  const nextDevice = (list: readonly MicChoice[]) => nextFreeDevice(list, [deviceId, ...slots.map(s => s.deviceId)]);
   const nextFree = nextDevice(devices);
   const addMic = (device: string | null) => multiMic?.onSlotsChange([...multiMic.slots, newExtraMic(multiMic.slots, {
     label: n => t('mic.extraName', { n }), taken: multiMic.taken, palette: PLAYER_COLOR_PALETTE, usedColors: [ownColor], device,
@@ -304,7 +320,7 @@ const MicPanel = ({
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       for (const track of stream.getTracks()) track.stop();
-      const list = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput');
+      const list = micChoices((await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput'));
       setDevices(list);
       const device = nextDevice(list);
       if (device !== undefined) addMic(device);

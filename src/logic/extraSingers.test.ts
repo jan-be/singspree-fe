@@ -1,5 +1,6 @@
 import { assert, describe, expect, test, vi } from 'vitest';
-import { createExtraSinger, deviceKey, freeDevices, loadExtraMics, nameProblem, newExtraMic, saveExtraMics } from './extraSingers';
+import { createExtraSinger, deviceKey, freeDevices, loadExtraMics, nameProblem, newExtraMic, nextFreeDevice, saveExtraMics } from './extraSingers';
+import { micChoices } from './micChannels';
 import type { ExtraSingerState, SingerSocketOptions } from './extraSingers';
 import { readTextFile } from './LyricsParser';
 import { createMicStats } from './MicrophoneInput';
@@ -119,6 +120,36 @@ describe('extra microphone slots', () => {
     const ff = [{ deviceId: 'a', groupId: 'x', label: 'A' }, { deviceId: 'b', groupId: 'y', label: 'B' }];
     expect(freeDevices(ff, [null]).free.map(d => d.deviceId)).toEqual(['b']);
     expect(newExtraMic([], { device: 'b' }).deviceId).toBe('b');
+  });
+
+  test('the two channels of a stereo device are two microphones, and either takes the whole of it', () => {
+    const stereo = () => ({ channelCount: { min: 1, max: 2 } });
+    const devices = micChoices([
+      { deviceId: 'default', groupId: 'g1', label: 'Default - Receiver', getCapabilities: stereo },
+      { deviceId: 'cam', groupId: 'g2', label: 'Webcam' },
+      { deviceId: 'usb', groupId: 'g1', label: 'Receiver', getCapabilities: stereo },
+    ]);
+    const ids = (used: (string | null)[], own?: string | null) => freeDevices(devices, used, own).free.map(d => d.deviceId);
+    // the left one in use: the right one is free, the whole receiver (the default here) is not
+    expect(ids(['usb#left'])).toEqual(['cam', 'usb#right']);
+    expect(freeDevices(devices, ['usb#left']).defaultFree).toBe(false);
+    expect(ids(['usb#left', 'usb#right'])).toEqual(['cam']);
+    // the whole of it in use, by its id or as the default: neither channel is free
+    expect(ids(['usb'])).toEqual(['cam']);
+    expect(ids([null])).toEqual(['cam']);
+    expect(ids(['usb#left'], 'usb#right')).toEqual(['cam', 'usb#right']);
+    // a new singer gets the receiver's other microphone first
+    expect(nextFreeDevice(devices, ['usb#left'])).toBe('usb#right');
+    expect(nextFreeDevice(devices, ['usb#left', 'usb#right'])).toBe('cam');
+    expect(nextFreeDevice(devices, ['usb#left', 'usb#right', 'cam'])).toBeUndefined();
+    expect(nextFreeDevice([], ['cam'])).toBeNull();
+    // a SingStar receiver as the default is its blue microphone: the red one is free
+    const singstar = micChoices([
+      { deviceId: 'default', groupId: 'g', label: 'Default - Wireless Mic (1415:0020)' },
+      { deviceId: 'sing', groupId: 'g', label: 'Wireless Mic (1415:0020)' },
+    ]);
+    expect(nextFreeDevice(singstar, [null])).toBe('sing#right');
+    expect(nextFreeDevice(singstar, ['sing#left', 'sing#right'])).toBeUndefined();
   });
 
   test('names: empty, or taken by someone in the party or another slot', () => {
