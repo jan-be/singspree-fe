@@ -7,7 +7,7 @@
  *     co-host's switch on the QR card): allowed from the start (POST /parties).
  *     The host's page leaves the page's audio alone until a voice comes (most
  *     parties have none, and a TV or an old tablet should not pay for them).
- *   - Each singer has a switch of their own for each microphone ("On speakers", the
+ *   - Each singer has a switch of their own for each microphone ("Amplify", the
  *     mic panel), off until they turn it on. A singer's holds for one party (a
  *     party link can come from a stranger); the host's is remembered
  *     (singspree_voice_out).

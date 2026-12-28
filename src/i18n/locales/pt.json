@@ -714,7 +714,7 @@
     "singstarBlue": "Microfone SingStar azul",
     "singstarRed": "Microfone SingStar vermelho",
     "color": "Cor",
-    "speakers": "Nos alto-falantes",
+    "speakers": "Amplificar",
     "starting": "Iniciando o microfone…",
     "loading": "Carregando a detecção de tom…",
     "firstTime": "Na primeira vez leva alguns segundos: a detecção de tom (cerca de 1 MB) é baixada.",

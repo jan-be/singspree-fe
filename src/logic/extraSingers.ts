@@ -189,7 +189,8 @@ export function deviceKey(deviceId: string | null, devices: readonly InputDevice
   if (!ALIASES.has(id)) return id;
   const alias = devices.find(d => d.deviceId === id);
   const real = devices.filter(d => !ALIASES.has(d.deviceId));
-  const meant = alias && real.find(d => d.groupId === alias.groupId && d.label && alias.label.endsWith(d.label));
+  const named = real.filter(d => d.label && alias?.label.endsWith(d.label));
+  const meant = named.find(d => d.groupId === alias?.groupId) ?? named[0]; // (a browser may give the alias a group of its own)
   return (meant ?? real[0])?.deviceId ?? id;
 }
 
@@ -208,11 +209,19 @@ export interface ConnectedMic {
   singstar?: 'blue' | 'red';
 }
 
-/** The microphones there are, a SingStar receiver as the two it is; none before the microphone is allowed */
-export const connectedMics = (devices: readonly InputDevice[]): ConnectedMic[] =>
-  realInputs(devices).flatMap(({ deviceId, label }): ConnectedMic[] => (isSingstar(label)
-    ? [{ id: deviceId, label, singstar: 'blue' }, { id: redMicOf(deviceId), label, singstar: 'red' }]
-    : [{ id: deviceId, label }]));
+/** The microphones there are, each SingStar receiver first and as the two it is; none before the microphone is allowed */
+export function connectedMics(devices: readonly InputDevice[]): ConnectedMic[] {
+  const inputs = realInputs(devices);
+  return [
+    ...inputs.filter(d => isSingstar(d.label)).flatMap(({ deviceId, label }): ConnectedMic[] =>
+      [{ id: deviceId, label, singstar: 'blue' }, { id: redMicOf(deviceId), label, singstar: 'red' }]),
+    ...inputs.filter(d => !isSingstar(d.label)).map(({ deviceId, label }) => ({ id: deviceId, label })),
+  ];
+}
+
+/** Names with a number behind those that are there more than once (two receivers, two microphones of one make) */
+export const numbered = (names: readonly string[]): string[] => names.map((name, i) =>
+  (names.indexOf(name) === names.lastIndexOf(name) ? name : `${name} ${names.slice(0, i + 1).filter(n => n === name).length}`));
 
 /** The microphones these slots use for themselves (ids, null for the default): the first one's guest is on the page's own */
 export const slotInputs = (slots: readonly Pick<ExtraMicSlot, 'deviceId' | 'first'>[]): (string | null)[] =>

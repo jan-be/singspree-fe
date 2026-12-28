@@ -714,7 +714,7 @@
     "singstarBlue": "Micro SingStar bleu",
     "singstarRed": "Micro SingStar rouge",
     "color": "Couleur",
-    "speakers": "Dans les enceintes",
+    "speakers": "Amplifier",
     "starting": "Démarrage du microphone…",
     "loading": "Chargement de la détection de hauteur…",
     "firstTime": "La première fois prend quelques secondes : la détection de hauteur (environ 1 Mo) est téléchargée.",

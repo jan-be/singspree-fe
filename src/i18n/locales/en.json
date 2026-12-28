@@ -714,7 +714,7 @@
     "singstarBlue": "Blue SingStar microphone",
     "singstarRed": "Red SingStar microphone",
     "color": "Color",
-    "speakers": "On speakers",
+    "speakers": "Amplify",
     "starting": "Starting microphone…",
     "loading": "Loading pitch detection…",
     "firstTime": "The first time takes a few seconds: the pitch detection (about 1 MB) is downloaded.",

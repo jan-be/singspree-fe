@@ -10,7 +10,7 @@ import { canScout } from '../logic/micScout';
 import { inputOf } from '../logic/micStream';
 import { useCloseOnPressOutside } from '../logic/useCloseOnPressOutside';
 import { useStoreValue } from '../logic/valueStore';
-import { connectedMics, deviceKey, micName, nameProblem, namedMic, newExtraMic, type ExtraMicSlot } from '../logic/extraSingers';
+import { connectedMics, deviceKey, micName, nameProblem, namedMic, newExtraMic, numbered, type ExtraMicSlot } from '../logic/extraSingers';
 import type { MicPhase, MicStats } from '../logic/MicrophoneInput';
 import { useAuth } from '../logic/AuthContext';
 import type { ValueStore } from '../logic/valueStore';
@@ -251,10 +251,13 @@ const MicPanel = ({
     if (id !== own && !slot) return undefined;
     return { level: micActive ? (slot ? extraLevels[slot.id] ?? 0 : level) : undefined, settings: settings(slot) };
   };
+  const listed = mics.length ? mics : [{ id: own, label: '', singstar: undefined }];
+  const names = numbered(listed.map(({ label, singstar }) =>
+    (singstar ? t(singstar === 'red' ? 'mic.singstarRed' : 'mic.singstarBlue') : micName(label) || t('mic.unnamedDevice'))));
   const tiles: MicTile[] = [
-    ...(mics.length ? mics : [{ id: own, label: '', singstar: undefined }]).map(({ id, label, singstar }) => ({
+    ...listed.map(({ id, label, singstar }, i) => ({
       id, singstar, connected: mics.length > 0, title: micName(label) || undefined, singer: singerAt(id),
-      name: singstar ? t(singstar === 'red' ? 'mic.singstarRed' : 'mic.singstarBlue') : micName(label) || t('mic.unnamedDevice'),
+      name: names[i]!,
     })),
     ...further.filter(s => tileOf(s) !== at(s)).map(s => ({
       id: tileOf(s), connected: false, singer: singerAt(tileOf(s)),

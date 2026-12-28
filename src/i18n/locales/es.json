@@ -714,7 +714,7 @@
     "singstarBlue": "Micrófono SingStar azul",
     "singstarRed": "Micrófono SingStar rojo",
     "color": "Color",
-    "speakers": "En los altavoces",
+    "speakers": "Amplificar",
     "starting": "Iniciando el micrófono…",
     "loading": "Cargando la detección de tono…",
     "firstTime": "La primera vez tarda unos segundos: se descarga la detección de tono (unos 1 MB).",

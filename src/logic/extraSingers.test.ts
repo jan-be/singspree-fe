@@ -1,5 +1,5 @@
 import { assert, describe, expect, test, vi } from 'vitest';
-import { connectedMics, createExtraSinger, deviceKey, freeDevices, loadExtraMics, micName, nameProblem, namedMic, realInputs, slotInputs, newExtraMic, saveExtraMics } from './extraSingers';
+import { connectedMics, createExtraSinger, deviceKey, freeDevices, loadExtraMics, micName, nameProblem, namedMic, numbered, realInputs, slotInputs, newExtraMic, saveExtraMics } from './extraSingers';
 import type { ExtraSingerState, SingerSocketOptions } from './extraSingers';
 import { readTextFile } from './LyricsParser';
 import { createMicStats } from './MicrophoneInput';
@@ -166,6 +166,13 @@ describe('extra microphone slots', () => {
       { id: 'usb', label: usb, singstar: 'blue' }, { id: redMicOf('usb'), label: usb, singstar: 'red' }, { id: 'cam', label: 'Webcam' },
     ]);
     expect(connectedMics([input('', '')])).toEqual([]); // the microphone is not allowed yet
+    // the default one is found by its name where its group is another
+    expect(deviceKey(null, [{ ...input('default', `Default - ${usb}`), groupId: 'x' }, { ...input('cam', 'Webcam'), groupId: 'c' }, { ...input('usb', usb), groupId: 'u' }])).toBe('usb');
+    // two receivers behind a webcam: both pairs whole and first
+    const other = 'Wireless Mic #012000777 (1415:0020)';
+    expect(connectedMics([input('cam', 'Webcam'), input('usb', usb), input('usb2', other)]).map(m => [m.id, m.singstar])).toEqual([
+      ['usb', 'blue'], ['usb#red', 'red'], ['usb2', 'blue'], ['usb2#red', 'red'], ['cam', undefined]]);
+    expect(numbered(['Blue', 'Red', 'Blue', 'Red', 'Webcam'])).toEqual(['Blue 1', 'Red 1', 'Blue 2', 'Red 2', 'Webcam']);
   });
 
   test('names: empty, or taken by someone in the party or another slot', () => {

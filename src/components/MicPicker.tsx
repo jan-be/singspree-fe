@@ -101,7 +101,7 @@ const MicPicker = ({ tiles, singing, disabled = false, quiet = false, onPress, t
         role="group"
         aria-label={t('mic.device')}
         data-mic-picker=""
-        className={`grid gap-2 ${threeColumns(tiles.length) ? 'grid-cols-2 lg:grid-cols-3' : tiles.length > 1 ? 'grid-cols-2' : ''}`}
+        className={`grid gap-2 grid-flow-dense ${threeColumns(tiles.length) ? 'grid-cols-2 lg:grid-cols-3' : tiles.length > 1 ? 'grid-cols-2' : ''}`}
       >
         {tiles.map(m => {
           const on = !!m.singer && singing;
@@ -115,7 +115,8 @@ const MicPicker = ({ tiles, singing, disabled = false, quiet = false, onPress, t
               data-mic={m.id}
               data-lit={tapped || undefined}
               data-on={on || undefined}
-              className={`min-w-0 rounded-xl flex flex-col transition-[background-color,box-shadow] ${
+              // (a receiver's two stay side by side, one receiver below the other)
+              className={`min-w-0 rounded-xl flex flex-col transition-[background-color,box-shadow] ${m.singstar === 'blue' ? 'col-start-1' : m.singstar === 'red' ? 'col-start-2' : ''} ${
                 tapped ? 'bg-neon-cyan/25 ring-2 ring-neon-cyan'
                   : on ? 'bg-neon-green/[0.12] ring-2 ring-neon-green/80'
                     : `bg-white/[0.06] ring-1 ${m.singer ? 'ring-white/40' : 'ring-white/10'}`
@@ -132,7 +133,7 @@ const MicPicker = ({ tiles, singing, disabled = false, quiet = false, onPress, t
                 <span className="w-full flex items-start gap-1.5">
                   <MicIcon size={15} className={`shrink-0 mt-px ${m.singstar === 'blue' ? 'text-sky-400' : m.singstar === 'red' ? 'text-red-400' : tapped ? 'text-neon-cyan' : on ? 'text-neon-green' : 'text-white/50'}`} />
                   {/* (two lines' room beside others, so that what is below lines up) */}
-                  <span className={`min-w-0 text-xs leading-snug text-white line-clamp-2 break-words ${tiles.length > 1 ? 'min-h-[2.75em]' : ''}`}>{m.name}</span>
+                  <span className={`min-w-0 text-xs leading-snug text-white line-clamp-3 break-words ${tiles.length > 1 ? 'min-h-[2.75em]' : ''}`}>{m.name}</span>
                 </span>
                 {silent ? <span className="text-xs leading-none text-white/45">{t('mic.notHeard')}</span>
                   // (no empty bar where nothing listens: it would look like a dead microphone)
