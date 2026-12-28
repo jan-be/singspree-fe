@@ -45,6 +45,17 @@ const GATE_STEP_SECONDS = 0.015;   // the frame step the three constants above a
 // to 38 % in one take; with the ceiling 2.6 %, and no take loses a tenth. The
 // model is asked for 79.5 % of all windows instead of 77.5 %.
 export const GATE_VOICE_SHARE = 0.35;
+// Once a voice was heard the gate stays open for a moment, for anything down to
+// a small share of the ceiling: a held note fades and a line's last syllable is
+// soft, and both fell under the threshold in the middle of being sung. On 117
+// real takes sung in tune 2.5 % of the sung windows were cut, 72 % of those
+// within 0.3 s of one that had gone through; with the hold those singers get 98
+// points more on average (5,658 to 5,756), 15 of them more than 300, and none
+// loses 100. 74 real microphones nobody sang into go from 221 points to 248
+// (without any gate: 461).
+const HOLD_SECONDS = 0.6;
+const HOLD_CEILING_SHARE = 1 / 7;  // of the ceiling: 5 % of the singer's voice level (GATE_VOICE_SHARE / 7)
+const HOLD_FLOOR = 0.0005;         // held or not, nothing below this is a voice
 
 /** The adaptive noise gate in front of the pitch model (createNoiseGate). */
 export interface NoiseGate {
@@ -55,6 +66,10 @@ export interface NoiseGate {
   shouldGate(rms: number, ceiling?: number): boolean;
   /** The verdict for a level that does not count as a frame: the floor stays where it is. */
   wouldGate(rms: number, ceiling?: number): boolean;
+  /** Below the threshold, held open or not: such a window says nothing about how loud the singer is (levelCalibration.ts) */
+  isQuiet(rms: number, ceiling?: number): boolean;
+  /** A window was given a pitch: the gate holds open from here for HOLD_SECONDS (no use without a ceiling) */
+  heardVoice(): void;
   getNoiseFloor(): number;
 }
 
@@ -70,8 +85,11 @@ export function createNoiseGate({ stepSeconds = GATE_STEP_SECONDS }: { stepSecon
   const calibrationFrames = Math.max(1, Math.round(CALIBRATION_FRAMES / k));
   let noiseFloor = 0;
   let frameCount = 0;
+  const holdFrames = Math.round(HOLD_SECONDS / stepSeconds);
+  let holding = 0; // frames the hold still lasts
 
-  const isQuiet = (rms: number, ceiling: number) => rms < Math.max(RMS_SILENCE_FLOOR, Math.min(noiseFloor * GATE_MULTIPLIER, ceiling));
+  const isQuiet = (rms: number, ceiling = Infinity) => rms < Math.max(RMS_SILENCE_FLOOR, Math.min(noiseFloor * GATE_MULTIPLIER, ceiling));
+  const isHeldOpen = (rms: number, ceiling: number) => holding > 0 && rms >= Math.max(HOLD_FLOOR, ceiling * HOLD_CEILING_SHARE);
 
   return {
     shouldGate(rms: number, ceiling = Infinity) {
@@ -84,6 +102,8 @@ export function createNoiseGate({ stepSeconds = GATE_STEP_SECONDS }: { stepSecon
         return true; // gate during calibration
       }
 
+      const heldOpen = isHeldOpen(rms, ceiling);
+      if (holding > 0) holding--;
       if (isQuiet(rms, ceiling)) {
         // Quiet frame: update noise floor estimate
         // Asymmetric smoothing: rise slowly (resist transient aftershock),
@@ -91,15 +111,19 @@ export function createNoiseGate({ stepSeconds = GATE_STEP_SECONDS }: { stepSecon
         const alpha = rms > noiseFloor ? attack : decay;
         noiseFloor += (rms - noiseFloor) * alpha;
         noiseFloor = Math.min(noiseFloor, NOISE_FLOOR_CAP);
-        return true; // gated
+        return !heldOpen; // gated, unless a voice was heard a moment ago
       }
 
       return false; // signal detected, do NOT gate
     },
 
     wouldGate(rms: number, ceiling = Infinity) {
-      return frameCount <= calibrationFrames || isQuiet(rms, ceiling);
+      return frameCount <= calibrationFrames || (isQuiet(rms, ceiling) && !isHeldOpen(rms, ceiling));
     },
+
+    isQuiet,
+
+    heardVoice() { holding = holdFrames; },
 
     getNoiseFloor() { return noiseFloor; },
   };

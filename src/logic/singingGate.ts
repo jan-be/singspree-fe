@@ -18,9 +18,12 @@
 // the chance of singing is at least 0.1 and closes below 0.02. While closed it
 // holds the windows back: when it opens, the last 2 s count after all, so a
 // singer's first notes after talking are not lost; older ones go on without
-// their pitch. Rap notes always keep theirs (held in line with the others, so
-// up to 2 s late while closed): rap is spoken, and there talking and rapping
-// look alike (gating rap notes cost rappers up to 500 points).
+// their pitch. Rap and freestyle notes are spoken: talking and rapping look
+// alike there (gating rap notes cost rappers up to 500 points). So their
+// windows go through at once, open or closed, and are no evidence either way.
+// (Until 2026-12-28 they were judged like sung ones, by a pitch nobody is
+// asked to hit: a rapper closed the gate, saw the line up to 2 s late, and lost
+// the start of the chorus after the verse.)
 //
 // Measured on the replayed recordings (models fitted without the song): singers
 // median 0, mean -7, worst -277 (a recording that is mostly the speakers);
@@ -92,7 +95,7 @@ export interface GateChart {
   bpm: number;
   /** ticks per second */
   tps: number;
-  /** the sung note at a tick, or null */
+  /** the note at a tick, or null */
   syllableAt: (tick: number) => LyricNote | null;
   /** 1 for ticks within the rest margin of a note */
   near: Uint8Array;
@@ -300,14 +303,15 @@ export function createSingingGate<W extends GateWindow = GateWindow>(): SingingG
   let chartKey: readonly (LyricRef | undefined)[] | null = null;
   let isOpen = true;
   let started = false;
-  let held: { w: W, rap: boolean }[] = [];
+  let held: W[] = [];
   let lastT: number | null = null;
   let p = 1;
+  let spoken = false; // the last window was on a rap or freestyle note
 
   const silenced = (w: W): W => ({ ...w, freq: 0, fric: 0 });
 
   return {
-    get open() { return isOpen; },
+    get open() { return isOpen || spoken; },
     get chance() { return p; },
     get held() { return held.length; },
     push(lyricData, w) {
@@ -318,15 +322,23 @@ export function createSingingGate<W extends GateWindow = GateWindow>(): SingingG
         evidence.reset();
         chartKey = lyricData.lyricRefs;
         started = false;
+        isOpen = true;
         lastT = null;
       }
       // a rewind: the held windows were after the place sung again, and would go out of order
       if (lastT !== null && w.t < lastT - REWIND_S) held = [];
       lastT = w.t;
       const chart = prepareChart(lyricData);
-      p = evidence.push(chart, lyricData.gap, w);
       const tick = Math.floor(chart.tps * (w.t - lyricData.gap / 1000));
-      const rap = tick >= 0 && !!chart.syllableAt(tick)?.isRap;
+      const note = tick >= 0 ? chart.syllableAt(tick) : null;
+      spoken = !!(note?.isRap || note?.isFreestyle);
+      if (spoken) {
+        // what is still held was before it, and goes on ahead without its pitch
+        const out = [...held.map(silenced), w];
+        held = [];
+        return out;
+      }
+      p = evidence.push(chart, lyricData.gap, w);
 
       if (!started) { isOpen = p >= OPEN_P; started = true; }
       else if (isOpen && p < CLOSE_P) isOpen = false;
@@ -334,15 +346,15 @@ export function createSingingGate<W extends GateWindow = GateWindow>(): SingingG
 
       if (isOpen) {
         // opening: the held windows of the last RETRO_S count (older ones went on without their pitch)
-        const out = [...held.map(h => h.w), w];
+        const out = [...held, w];
         held = [];
         return out;
       }
-      held.push({ w, rap });
+      held.push(w);
       // those held longer than RETRO_S go on without their pitch
       let late = 0;
-      while (late < held.length && held[late].w.t < w.t - RETRO_S) late++;
-      return held.splice(0, late).map(h => (h.rap ? h.w : silenced(h.w)));
+      while (late < held.length && held[late].t < w.t - RETRO_S) late++;
+      return held.splice(0, late).map(silenced);
     },
   };
 }

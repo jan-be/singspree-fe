@@ -9,12 +9,12 @@ const hzOf = (tone: number) => 440 * 2 ** ((tone - 33) / 12); // UltraStar tone 
 
 // 10 ticks a second (#BPM is a quarter of the ticks per minute), no gap. Lines of
 // four half-second notes stepping up and down, two seconds of rest between lines.
-async function chart({ lines = 12, rapLine = -1 } = {}) {
+async function chart({ lines = 12, rapLine = -1, rapFrom = rapLine, rapTo = rapLine + 1 }: { lines?: number, rapLine?: number, rapFrom?: number, rapTo?: number } = {}) {
   const rows = ['#BPM:150', '#GAP:0'];
   const melody = [10, 14, 12, 7];
   for (let l = 0; l < lines; l++) {
     const start = l * 40;
-    melody.forEach((tone, i) => rows.push(`${l === rapLine ? 'R' : ':'} ${start + i * 5} 4 ${tone + (l % 3)} la `));
+    melody.forEach((tone, i) => rows.push(`${l >= rapFrom && l < rapTo ? 'R' : ':'} ${start + i * 5} 4 ${tone + (l % 3)} la `));
     rows.push(`- ${start + 20}`);
   }
   rows.push('E');
@@ -125,6 +125,28 @@ describe('the gate', () => {
     const sung = out.filter(w => { const note = toneAt(ld, w.t); return w.t > 10 && note && !note.isRap && w.freq > 0; });
     expect(rap.length).toBeGreaterThan(20);
     expect(sung).toHaveLength(0);
+  });
+
+  test('a rap verse is no evidence: it goes through at once, and the singer after it too', async () => {
+    const ld = await chart({ lines: 24, rapFrom: 2, rapTo: 12 });
+    const gate = createSingingGate();
+    // sung, then rapped over the rap notes only (the pitch falls fast within every window), then sung again
+    const rapped = talker(8, 48).map(w => (toneAt(ld, w.t)?.isRap ? { ...w, hzFirst: w.freq * 2 ** (2 / 12) } : { ...w, freq: 0, hzFirst: 0, hzLast: 0 }));
+    for (const w of [...singer(ld, 0, 8), ...rapped, ...singer(ld, 48, 90)]) expect(gate.push(ld, w)).toEqual([w]);
+    expect(gate.open).toBe(true);
+  });
+
+  test('rap notes go through at once while the gate is closed, what was held before them first', async () => {
+    const ld = await chart({ lines: 12, rapLine: 8 });
+    const gate = createSingingGate();
+    for (const w of talker(0, 40)) {
+      const out = gate.push(ld, w);
+      if (!toneAt(ld, w.t)?.isRap) continue;
+      expect(out.at(-1)).toEqual(w);
+      expect(gate.open).toBe(true);
+      expect(gate.held).toBe(0);
+    }
+    expect(gate.open).toBe(false);
   });
 
   test('a new song starts afresh and drops what was held; a rewind drops it too', async () => {

@@ -486,11 +486,13 @@ export const initMicInput = async ({ deviceId, onDeviceGone, afterLoss, stillWan
       scheduler.done();
       stats.droppedChunks = scheduler.dropped;
       if (data.pos !== undefined) fast.scored(data.pitchHz, data.pos);
-      calibration.update({ volume: data.volume, pitchHz: data.rawHz, confidence: data.rawConf });
+      // (a note's soft end, let through by the gate's hold, would have the boost take the singer for a quiet one)
+      if (!noiseGate.isQuiet(data.volume, gateCeiling())) calibration.update({ volume: data.volume, pitchHz: data.rawHz, confidence: data.rawConf });
       stats.inputGain = calibration.gain();
       const freq = data.pitchHz; // raw Hz (0 = no pitch detected)
       stats.lastFreq = freq;
       if (freq > 0) {
+        noiseGate.heardVoice();
         stats.totalNotes++;
         stats._secNotes++;
       }

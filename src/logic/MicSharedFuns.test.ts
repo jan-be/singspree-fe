@@ -244,6 +244,29 @@ describe('createNoiseGate', () => {
     expect(gate.wouldGate(0.007)).toBe(true);
   });
 
+  it('holds open for a moment after a voice was heard, down to a small share of it', () => {
+    const voice = 0.05, ceiling = 0.35 * voice;
+    const calibrated = () => {
+      const gate = createNoiseGate({ stepSeconds: 0.03 });
+      for (let i = 0; i < 4; i++) gate.shouldGate(0.008, ceiling);
+      return gate;
+    };
+    const gate = calibrated();
+    expect(gate.shouldGate(0.006, ceiling)).toBe(true);    // nobody was heard: a quiet sound is gated
+    gate.heardVoice();
+    expect(gate.wouldGate(0.006, ceiling)).toBe(false);
+    expect(gate.isQuiet(0.006, ceiling)).toBe(true);       // let through, but no measure of the voice's level
+    expect(gate.isQuiet(voice, ceiling)).toBe(false);
+    for (let i = 0; i < 20; i++) expect(gate.shouldGate(0.006, ceiling)).toBe(false); // the note's fading end, 0.6 s
+    expect(gate.shouldGate(0.006, ceiling)).toBe(true);    // and no longer
+
+    const other = calibrated();
+    other.heardVoice();
+    expect(other.shouldGate(0.002, ceiling)).toBe(true);   // below 5 % of the voice: the room
+    other.heardVoice();
+    expect(other.shouldGate(0.0004, 0.35 * 0.001)).toBe(true); // nothing that quiet is a voice
+  });
+
   it('keeps the absolute floor under any ceiling', () => {
     const gate = createNoiseGate({ stepSeconds: 0.03 });
     for (let i = 0; i < 4; i++) gate.shouldGate(0.0005, 0.0001);
