@@ -8,6 +8,25 @@ export interface StripRow {
 }
 
 /**
+ * Whose pictures are under the name of a duet part's singer (PartSingers.tsx): everyone the score strip knows to sing
+ * this song, and whoever has a microphone on at this page (`here`), if the part is theirs. You first, then by name, so
+ * nobody moves with the scores.
+ */
+export function partSingers({ part, parts, scores, live, lanes = null, me, here }: {
+  part: number;
+  parts: Record<string, number | undefined>;
+  scores: Record<string, unknown> | null | undefined;
+  live: Record<string, number>;
+  lanes?: LiveLanes | null;
+  me: string;
+  here: readonly string[];
+}): string[] {
+  const names = new Set([...here, ...(lanes ? [...lanes.pinned, ...lanes.spotlight] : [...Object.keys(scores ?? {}), ...Object.keys(live)])]);
+  return [...names].filter(name => (parts[name] ?? 1) === part)
+    .sort((a, b) => Number(b === me) - Number(a === me) || a.localeCompare(b));
+}
+
+/**
  * Who the score strip above the highway shows, best first (LiveScoreStrip.tsx).
  *
  * Everyone who has sung this song, with the newest score there is: the one

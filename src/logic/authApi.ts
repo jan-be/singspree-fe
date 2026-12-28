@@ -12,6 +12,7 @@ import type { BusyReason, ChartAccessLevel, ChartRoute, GeneratorName, JobFilter
 import type { ChartJobStatus } from './chartJobs';
 import type { SettingValue } from './settingsUse';
 import type { TrendsData } from './trends';
+import type { VoiceChoice } from './voices';
 
 /**
  * Account, friends and score API (backend routes/auth.ts, social.ts,
@@ -68,6 +69,8 @@ export interface Me extends PublicUser {
   lang?: string | null;
   /** "Save recordings" (logic/takes.ts savesRecordings); null: never chosen */
   saveRecordings?: boolean | null;
+  /** the voice you sing duets with (logic/voices.ts); null: never picked */
+  duetVoice?: VoiceChoice | null;
   passkeys: Passkey[];
   /** the Google account that signs in here, with its address, or null */
   google: { email: string | null } | null;
@@ -1074,7 +1077,7 @@ export const verifyEmailCode = async (email: string, code: string, username?: st
 // Every sign-in carries the browser's guest id: the scores sung as a guest on it become the account's.
 export const loginPassword = (email: string, password: string) => post<{ user: Me }>('/auth/password/login', { email, password, guestId: getGuestId() }).then(j => j.user);
 /** Rename and/or set a password: { username?, newPassword? }. Resolves to the updated user. */
-export const updateAccount = (changes: { username?: string; newPassword?: string; statsVisibility?: Visibility; privacy?: Partial<PrivacySettings>; influencerMode?: boolean; saveRecordings?: boolean; notify?: Partial<NotifySettings>; lang?: string; }) =>
+export const updateAccount = (changes: { username?: string; newPassword?: string; statsVisibility?: Visibility; privacy?: Partial<PrivacySettings>; influencerMode?: boolean; saveRecordings?: boolean; duetVoice?: VoiceChoice; notify?: Partial<NotifySettings>; lang?: string; }) =>
   call<{ user: Me }>('PATCH', '/auth/me', changes).then(j => j.user);
 export const deleteAccount = () => call('DELETE', '/auth/me');
 export const deletePasskey = (id: string) => call<{ passkeys: Passkey[] }>('DELETE', `/auth/passkeys/${encodeURIComponent(id)}`).then(j => j.passkeys);

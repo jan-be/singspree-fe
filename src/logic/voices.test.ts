@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { everyVoice, isKeptSolo, keepSolo, partFor, type PartVoices } from './voices';
+import { everyVoice, partFor, type PartVoices } from './voices';
 
 const parts = (voices: PartVoices) => [partFor('male', voices), partFor('female', voices)];
 
@@ -32,17 +32,5 @@ describe('everyone\'s voice', () => {
     expect(everyVoice([['', null]])).toEqual({ '': 'male' });
     expect(everyVoice([['', null], ['b', undefined]])).toEqual({ '': 'male', b: 'female' });
     expect(everyVoice([['', null], ['b', 'male']])).toEqual({ '': 'female', b: 'male' });
-  });
-});
-
-describe('a duet that was switched off', () => {
-  it('stays off for that song only, until it is switched on again', () => {
-    const kept = new Map<string, string>();
-    const storage = { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => { kept.set(k, v); }, removeItem: (k: string) => { kept.delete(k); } };
-    expect(isKeptSolo('a', storage)).toBe(false);
-    keepSolo('a', storage);
-    expect([isKeptSolo('a', storage), isKeptSolo('b', storage)]).toEqual([true, false]);
-    keepSolo(null, storage);
-    expect(isKeptSolo('a', storage)).toBe(false);
   });
 });

@@ -80,8 +80,9 @@
     }
 }
 
-/* Who sings the part on the recording: a corner's small print. It takes no
-   room, and a line long enough to reach it goes over it (.view comes after) */
+/* Who sings the part on the recording, and here (PartSingers.tsx): a corner's
+   small print. It takes no room, and a line long enough to reach it goes over
+   it (.view comes after) */
 .singer {
     position: absolute;
     top: 7px;
@@ -91,9 +92,28 @@
     font-weight: 400;
     line-height: 1.2;
     color: rgba(255, 255, 255, 0.36);
+    text-align: right;
+    white-space: nowrap;
+}
+.singerName {
     overflow: hidden;
     text-overflow: ellipsis;
-    white-space: nowrap;
+}
+.players {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 3px;
+    margin-top: 3px;
+    opacity: 0.8;
+}
+@media (max-width: 640px), (max-height: 500px) {
+    .singer {
+        top: 4px;
+    }
+    .players {
+        margin-top: 1px;
+    }
 }
 
 /* What the lines have of the box: its height says how many are in view */

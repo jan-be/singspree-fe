@@ -3,6 +3,7 @@ import i18n from 'i18next';
 import { getMe, getMyBest, logout as apiLogout, updateAccount, type BestScores, type Me } from './authApi';
 import { flushPlaylists, setPlaylistsAccount } from './playlists';
 import { loadSaveRecordings, storeSaveRecordings } from './takes';
+import { loadVoice, storeVoice } from './voices';
 
 /** What useAuth gives */
 export interface AuthContextValue {
@@ -111,6 +112,17 @@ export const AuthProvider = ({ children }: { children?: React.ReactNode }) => {
     updateAccount({ saveRecordings: false }).catch(() => { recordingsTold.current = null; /* offline: the next answer to /auth/me tries again */ });
   }, [user]);
 
+  // So is the voice for duets (logic/voices.ts): one picked in this browser goes to an account that has none
+  const voiceTold = useRef<number | null>(null);
+  useEffect(() => {
+    if (!user || user.duetVoice === undefined) return; // (a backend from before)
+    if (user.duetVoice !== null) { storeVoice(user.duetVoice); return; }
+    const duetVoice = loadVoice();
+    if (!duetVoice || voiceTold.current === user.id) return;
+    voiceTold.current = user.id;
+    updateAccount({ duetVoice }).catch(() => { voiceTold.current = null; });
+  }, [user]);
+
   // The playlists are the account's while it is signed in (logic/playlists.ts), this browser's when signed out
   useEffect(() => { setPlaylistsAccount(user?.id ?? null); }, [user?.id]);
 
@@ -118,6 +130,7 @@ export const AuthProvider = ({ children }: { children?: React.ReactNode }) => {
     // a change still on its way goes while the cookie is there (not waited for long: offline, signing out still works)
     await Promise.race([flushPlaylists().catch(() => {}), new Promise(resolve => setTimeout(resolve, 3000))]);
     try { await apiLogout(); } catch { /* cookie is cleared server-side; state is reset regardless */ }
+    storeVoice(null); // (whoever signs in here next has a voice of their own)
     signedIn(null);
   }, [signedIn]);
 

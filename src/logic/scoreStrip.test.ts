@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { rankSingers } from './scoreStrip';
+import { partSingers, rankSingers } from './scoreStrip';
 
 describe('rankSingers', () => {
   it('best first, the score that rode on the newest note winning over the board', () => {
@@ -33,5 +33,20 @@ describe('rankSingers', () => {
     const c = rankSingers({ scores: {}, live: { Ann: 180, Bob: 200 }, me: 'Ann' });
     expect(b.key).toBe(a.key);
     expect(c.key).not.toBe(a.key);
+  });
+});
+
+describe('partSingers', () => {
+  const base = { parts: { Ann: 2, Bob: 1, Cid: 2, Me: 2 }, scores: { Ann: {}, Bob: {} }, live: { Cid: 40 }, me: 'Me', here: [] };
+  it('everyone who sings, under the part that is theirs', () => {
+    expect(partSingers({ ...base, part: 1 })).toEqual(['Bob']);
+    expect(partSingers({ ...base, part: 2 })).toEqual(['Ann', 'Cid']); // (Me only watches)
+  });
+  it('whoever has a microphone on here before their first note, you first', () => {
+    expect(partSingers({ ...base, part: 2, here: ['Me', 'Mic 2'] })).toEqual(['Me', 'Ann', 'Cid']);
+    expect(partSingers({ ...base, part: 1, here: ['Me', 'Mic 2'] })).toEqual(['Bob', 'Mic 2']); // (no part told yet: the first)
+  });
+  it('in a crowd only those the server puts on the screen', () => {
+    expect(partSingers({ ...base, part: 2, lanes: { pinned: ['Cid'], spotlight: ['Bob'] } })).toEqual(['Cid']);
   });
 });

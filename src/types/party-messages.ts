@@ -142,6 +142,8 @@ export type PartyServerMessage =
   | { type: 'player:avatar'; data: { username: string; avatar?: string | null } }
   | { type: 'player:renamed'; data: { from: string; to: string } }
   | { type: 'player:part_changed'; data: { username: string; part: number } }
+  /** to the host's page: how many microphones are on at the others' */
+  | { type: 'party:mics'; data: { others: number } }
   /** score: their score at the new level */
   | { type: 'player:difficulty_changed'; data: { username: string; difficulty: Difficulty; score: number } }
   | { type: 'song:lyrics_loaded'; data: { songId?: string; gap?: number; isDuet?: boolean } }

@@ -1,9 +1,9 @@
 /**
  * Everyone who sings has a voice, "Male duet voice" or "Female duet voice", picked once in the microphone panel and
- * theirs for the whole party: this browser keeps it (each of the more microphones its own, in its slot:
- * extraSingers.ts). It says which part they get in every duet, also in one of two men, two women or groups, where one
+ * theirs from then on: the account keeps it (AuthContext.tsx), for a guest this browser (each of the more microphones
+ * its own, in its slot: extraSingers.ts). It says which part they get in every duet, also in one of two men, two women or groups, where one
  * of the parts simply is the male one: nobody has to change anything from song to song. Whose voices the parts are in
- * the original is the server's to know (backend songSingers.ts). It is not sent anywhere, only the part is.
+ * the original is the server's to know (backend songSingers.ts). A party hears only of the part.
  */
 export type Voice = 'male' | 'female' | 'mixed';
 /** Which of a duet's two parts */
@@ -23,18 +23,6 @@ export type VoiceChoice = typeof VOICE_CHOICES[number];
 
 const KEY = 'singspree_voice';
 export const isVoiceChoice = (v: unknown): v is VoiceChoice => VOICE_CHOICES.some(voice => voice === v);
-const SOLO_KEY = 'singspree_solo_song';
-
-/** The song whose duet this host switched off, kept by the tab: a duet has both its parts by default, and a reload in the middle of one that was switched off leaves it off */
-export const keepSolo = (songId: string | null, storage: Pick<Storage, 'setItem' | 'removeItem'> | undefined = globalThis.sessionStorage) => {
-  try {
-    if (songId) storage?.setItem(SOLO_KEY, songId);
-    else storage?.removeItem(SOLO_KEY);
-  } catch { /* storage off: a reload has both parts again */ }
-};
-export const isKeptSolo = (songId: string, storage: Pick<Storage, 'getItem'> | undefined = globalThis.sessionStorage): boolean => {
-  try { return storage?.getItem(SOLO_KEY) === songId; } catch { return false; }
-};
 
 export const loadVoice = (): VoiceChoice | null => {
   try {
