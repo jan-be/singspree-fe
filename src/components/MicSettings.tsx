@@ -6,6 +6,9 @@ import { DEFAULT_DIFFICULTY, DIFFICULTIES, TOLERANCE, type Difficulty } from '..
 import { NAME_MAX, nameProblem, type ExtraMicSlot, type ExtraSingerState } from '../logic/extraSingers';
 import type { VoiceLinkState } from '../logic/voiceLink';
 
+/** Which of a duet's two parts */
+export type DuetPart = 1 | 2;
+
 /** An extra microphone's state: its singer's (extraSingers.ts), or the page's 'sameDevice' (two on one input) */
 export type ExtraMicState = ExtraSingerState | { phase: 'off'; error: 'sameDevice'; stats: null };
 
@@ -29,6 +32,8 @@ export interface MicSettingsProps {
   };
   /** whether it is this page's own singer; left out: somebody else here is */
   me?: { on: boolean; onChange: (on: boolean) => void };
+  /** a duet on stage: the part sung into it */
+  part?: { value: DuetPart; singers: readonly [string | null | undefined, string | null | undefined]; onChange: (part: DuetPart) => void };
   color: number;
   onColor: (hue: number) => void;
   difficulty: Difficulty;
@@ -51,10 +56,10 @@ const voiceLine = ({ on, link }: MicVoice, micActive: boolean, t: TFunction): [t
 
 /**
  * What there is to set for one microphone, inside its tile (MicPicker.tsx): who
- * sings into it, their colour and difficulty, and whether their voice comes out
- * of the speakers.
+ * sings into it, their part of a duet, their colour and difficulty, and whether
+ * their voice comes out of the speakers.
  */
-const MicSettings = ({ name, me, color, onColor, difficulty, onDifficulty, voice, micActive, state }: MicSettingsProps) => {
+const MicSettings = ({ name, me, part, color, onColor, difficulty, onDifficulty, voice, micActive, state }: MicSettingsProps) => {
   const { t, i18n } = useTranslation();
   const id = useId();
   const field = useRef<HTMLInputElement>(null);
@@ -109,6 +114,29 @@ const MicSettings = ({ name, me, color, onColor, difficulty, onDifficulty, voice
       )}
       {error && <p role="alert" className="text-xs leading-snug text-red-400">{error}</p>}
       {state?.phase === 'starting' && <p className="text-xs text-neon-cyan">{t('mic.starting')}</p>}
+
+      {part && (
+        <div role="group" aria-label={t('party.whichPart')} className="grid grid-cols-2 gap-1.5" data-mic-part="">
+          {([1, 2] as const).map(p => {
+            const sung = part.singers[p - 1];
+            return (
+              <button
+                key={p}
+                type="button"
+                aria-pressed={part.value === p}
+                title={`${t(p === 2 ? 'party.duetP2' : 'party.duetP1')}${sung ? ` · ${sung}` : ''}`}
+                onClick={() => part.onChange(p)}
+                className={`min-w-0 px-1.5 rounded-lg text-xs leading-tight font-semibold cursor-pointer transition-colors ${sung ? 'h-9' : 'h-7'} ${
+                  part.value === p ? 'fill-hot' : 'bg-white/[0.08] text-white/80 hover:bg-white/[0.14]'
+                }`}
+              >
+                P{p}
+                {sung && <span className="block truncate text-[10px] font-normal opacity-75">{sung}</span>}
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       <div role="group" aria-label={t('mic.color')} className="flex -mx-0.5" data-mic-colors="">
         {PLAYER_COLOR_PALETTE.map(h => (

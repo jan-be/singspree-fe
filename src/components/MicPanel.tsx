@@ -1,9 +1,9 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { MicIcon, MicOffIcon, Spinner } from './Icons';
+import { DuetIcon, MicIcon, MicOffIcon, Spinner } from './Icons';
 import PingIndicator from './PingIndicator';
 import MicPicker, { threeColumns, type MicTile } from './MicPicker';
-import MicSettings, { type ExtraMicState, type MicVoice } from './MicSettings';
+import MicSettings, { type ExtraMicState, type MicVoice, type DuetPart } from './MicSettings';
 import { PLAYER_COLOR_PALETTE } from '../logic/playerColor';
 import { DEFAULT_DIFFICULTY, type Difficulty } from '../logic/difficulty';
 import { canScout } from '../logic/micScout';
@@ -65,6 +65,22 @@ export interface MultiMic {
   onSlotsChange: (slots: ExtraMicSlot[]) => void;
 }
 
+/** A duet in the panel: whether two parts are on stage, and who sings which */
+export interface DuetPanel {
+  on: boolean;
+  /** the host's and co-hosts' switch, where the song has one part and two */
+  onToggle?: () => void;
+  /** who sings them on the recording, where the chart says */
+  singers: readonly [string | null | undefined, string | null | undefined];
+  /** the parts here, by the microphone's slot ('' this page's own singer; none: the first) */
+  parts: Readonly<Record<string, DuetPart>>;
+  onPart: (id: string, part: DuetPart) => void;
+  /** opens the panel for that choice, and closes it again after */
+  ask: boolean;
+  /** it was closed without one */
+  onAsked: () => void;
+}
+
 /** Your latency in ms as it is measured, undefined until it is (logic/valueStore.ts createValueStore) */
 export type LatencyStore = ValueStore<number | undefined>;
 
@@ -81,6 +97,8 @@ export interface MicPanelProps {
   deviceId: string | null;
   onDeviceChange: (deviceId: string | null) => void;
   multiMic?: MultiMic;
+  /** left out: the song is no duet (or not this person's to make one) */
+  duet?: DuetPanel;
   ownColor: number;
   onColorChange: (hue: number) => void;
   latency?: LatencyStore;
@@ -110,7 +128,7 @@ const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().t
 
 const MicPanel = ({
   micActive, micPhase = null, micError = null, onJoin, onLeave, statsRef,
-  deviceId, onDeviceChange, multiMic,
+  deviceId, onDeviceChange, multiMic, duet,
   ownColor, onColorChange, latency, onOpenChange,
   difficulty = DEFAULT_DIFFICULTY, onDifficultyChange,
   saveRecordings = true, onSaveRecordingsChange, voice, tourOpen = false,
@@ -133,6 +151,17 @@ const MicPanel = ({
     if (tourOpen !== toured.current) setOpen(tourOpen);
     toured.current = tourOpen;
   }, [tourOpen]);
+
+  // So does a duet that asks for the part, once it has it
+  const askPart = !!duet?.ask;
+  const cameToAsk = useRef(false);
+  const askedRef = useRef(duet?.onAsked);
+  askedRef.current = duet?.onAsked;
+  useEffect(() => {
+    if (askPart) setOpen(was => { cameToAsk.current ||= !was; return true; });
+    else if (cameToAsk.current) { cameToAsk.current = false; setOpen(false); }
+  }, [askPart]);
+  useEffect(() => { if (!open) askedRef.current?.(); }, [open]);
 
   useCloseOnPressOutside(open, setOpen, ref);
   useEffect(() => {
@@ -237,6 +266,7 @@ const MicPanel = ({
         on: !slot,
         onChange: on => { if (!on) setSlots([addMic(null, true), ...slots]); else if (slot?.first) setSlots(further); else if (slot) beYou(slot.deviceId, slot); },
       }}
+      part={duet?.on ? { value: duet.parts[slot?.id ?? ''] ?? 1, singers: duet.singers, onChange: part => duet.onPart(slot?.id ?? '', part) } : undefined}
       color={slot ? slot.color ?? ownColor : ownColor}
       onColor={hue => { if (slot) change(slot, { color: hue }); else onColorChange(hue); }}
       difficulty={slot?.difficulty ?? difficulty}
@@ -352,6 +382,13 @@ const MicPanel = ({
           </button>
           {micPhase === 'loading' && <p className="text-xs text-white/50 -mt-2">{t('mic.firstTime')}</p>}
           {micError && !starting && <p role="alert" className="text-xs text-red-400 -mt-2">{t(`mic.error.${micError}`)}</p>}
+
+          {duet?.onToggle && (
+            <div className="flex items-center justify-between gap-3" title={t(duet.on ? 'party.switchSolo' : 'party.switchDuet')}>
+              <span id="mic-duet" className="flex items-center gap-1.5 text-xs text-white/70"><DuetIcon size={14} />{t('party.duetOn')}</span>
+              <button type="button" role="switch" aria-checked={duet.on} aria-labelledby="mic-duet" data-duet="" onClick={duet.onToggle} className="switch" />
+            </div>
+          )}
 
           {devices && <MicPicker tiles={tiles} singing={micActive} disabled={starting} quiet={tourOpen} onPress={press} t={t} />}
           {devices && !mics.length && canScout() && !!navigator.mediaDevices?.getUserMedia && !starting && (

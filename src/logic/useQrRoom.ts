@@ -6,7 +6,7 @@ import { useLayoutEffect, type RefObject } from 'react';
  * The card lies over the stage's top corner, and how far down the stage's column
  * the first rows are goes by the screen: on a tall one they are well under the
  * card, on a short one (a TV of 960 x 540, the watch page's player) the scores
- * and the duet's button ran behind it. A row marked [data-qr-clear] gets
+ * and the lyrics script's button ran behind it. A row marked [data-qr-clear] gets
  * --qr-room, how far the card reaches into it from its end side, 0 where it does
  * not, and leaves that much free itself.
  *
