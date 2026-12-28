@@ -1,5 +1,5 @@
 import { assert, describe, expect, test, vi } from 'vitest';
-import { createExtraSinger, deviceKey, freeDevices, loadExtraMics, nameProblem, newExtraMic, saveExtraMics } from './extraSingers';
+import { createExtraSinger, deviceKey, freeDevices, loadExtraMics, nameProblem, singstarReceiver, slotInputs, newExtraMic, saveExtraMics } from './extraSingers';
 import type { ExtraSingerState, SingerSocketOptions } from './extraSingers';
 import { readTextFile } from './LyricsParser';
 import { createMicStats } from './MicrophoneInput';
@@ -121,6 +121,25 @@ describe('extra microphone slots', () => {
     expect(newExtraMic([], { device: 'b' }).deviceId).toBe('b');
   });
 
+  test("a receiver's red microphone: kept as stored, and on the page's own input, so it takes none from the others", () => {
+    const s = memory();
+    const red = newExtraMic([], { red: true });
+    expect(red).toMatchObject({ red: true, deviceId: null, name: 'Mic 2' });
+    const plain = newExtraMic([red], { device: 'cam' });
+    expect(plain).not.toHaveProperty('red');
+    saveExtraMics([red, plain], s);
+    expect(loadExtraMics(s)).toEqual([red, plain]);
+    expect(slotInputs([red, plain])).toEqual(['cam']);
+  });
+
+  test('a receiver is told by its name, any other microphone is none', () => {
+    const named = (...labels: string[]) => labels.map((label, i) => ({ deviceId: `d${i}`, groupId: 'g', label }));
+    expect(singstarReceiver(named('Webcam C920 (046d:082d)', 'Wireless Mic #012000304 (1415:0020)'))?.deviceId).toBe('d1');
+    expect(singstarReceiver(named('USBMIC Serial# 012345678 (1415:0000)'))?.deviceId).toBe('d0');
+    expect(singstarReceiver(named('Webcam C920 (046d:082d)', 'Microphone (Realtek High Definition Audio)', 'USB Microphone (1415:2000)', ''))).toBeUndefined();
+    expect(singstarReceiver([{ deviceId: 'default', groupId: 'g', label: 'Default - Wireless Mic (1415:0020)' }])).toBeUndefined(); // (an alias, not the device)
+  });
+
   test('names: empty, or taken by someone in the party or another slot', () => {
     const list = [{ id: 'a', name: 'Mic 2' }, { id: 'b', name: 'Mic 3' }];
     expect(nameProblem('  ', 'a', list)).toBe('empty');
@@ -215,6 +234,45 @@ describe('an extra microphone as a singer', () => {
     const broken = setup({ fail: Object.assign(new Error('no'), { name: 'NotAllowedError' }) });
     await broken.singer.openMic();
     expect(broken.states.at(-1)).toMatchObject({ phase: 'off', error: 'denied' });
+  });
+
+  test("a receiver's red microphone opens the second channel, any other the whole input", async () => {
+    for (const red of [true, undefined] as const) {
+      const initMic = vi.fn(async (_: { deviceId?: string, channel?: 0 | 1 }) => fakeMic());
+      const singer = createExtraSinger({
+        slot: { name: 'Mic 2', deviceId: 'receiver', red, color: 1, guestId: 'g', difficulty: 'easy' }, partyId: 'ABCD', songTime: () => 1,
+        isSongPlaying: () => true, initMic, keep: ({ onOpen }) => { onOpen(fakeSocket(), { reconnect: false }); return { close() {} }; },
+      });
+      await singer.openMic();
+      expect(initMic.mock.calls[0][0]).toMatchObject({ deviceId: 'receiver' });
+      expect(initMic.mock.calls[0][0].channel).toBe(red && 1);
+      singer.close();
+    }
+  });
+
+  test('its receiver goes away: never another input in its place', async () => {
+    let label = 'receiver', lose = (_: MicLoss) => {};
+    const opened: ReturnType<typeof fakeMic>[] = [];
+    const initMic = vi.fn(async ({ onLost }: { onLost?: (why: MicLoss) => void }) => {
+      const mic = { ...fakeMic(), track: { label } as MediaStreamTrack };
+      if (onLost) lose = onLost;
+      opened.push(mic);
+      return mic;
+    });
+    const onLoss = vi.fn();
+    const singer = createExtraSinger({
+      slot: { name: 'Mic 2', deviceId: null, red: true, color: 1, guestId: 'g', difficulty: 'easy' }, partyId: 'ABCD', songTime: () => 1,
+      isSongPlaying: () => true, defaultFree: async () => true, onLoss, initMic, keep: ({ onOpen }) => { onOpen(fakeSocket(), { reconnect: false }); return { close() {} }; },
+    });
+    await singer.openMic();
+    lose('device');
+    await vi.waitFor(() => expect(singer.state.phase).toBe('on')); // (only interrupted: the same one again)
+    label = 'built-in';
+    lose('device');
+    await vi.waitFor(() => expect(singer.state).toMatchObject({ phase: 'off', error: 'noDevice' }));
+    expect(opened).toHaveLength(3);
+    expect(opened[2].stopMicInput).toHaveBeenCalledTimes(1);
+    expect(onLoss).toHaveBeenCalledWith('off');
   });
 
   describe('its microphone goes away mid-song', () => {

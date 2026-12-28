@@ -15,6 +15,9 @@ export const isDeviceGone = (e: unknown): boolean => {
   return name === 'OverconstrainedError' || name === 'NotFoundError' || name === 'DevicesNotFoundError';
 };
 
+/** The second microphone of an input that has only one (openMicStream's channel) */
+export const isOneChannel = (e: unknown): boolean => typeof e === 'object' && e !== null && 'name' in e && e.name === 'OneChannelError';
+
 /** Access refused, in every spelling browsers use */
 export const isDenied = (e: unknown): boolean => {
   const name = typeof e === 'object' && e !== null && 'name' in e ? e.name : undefined;
@@ -64,21 +67,69 @@ export function whenTrackEnds(track: Pick<MediaStreamTrack, 'readyState' | 'addE
  *     default one).
  *   afterLoss: the microphone just went away: whatever fails with the device
  *     then, access withheld aside, counts as gone (the browser may still list it)
+ *   channel: one microphone of a SingStar receiver, which is one stereo input:
+ *     0 the blue one, 1 the red one. The stream is the whole input, asked for in
+ *     stereo; the red one of an input that is not fails (isOneChannel).
  *   getUserMedia: for tests.
  */
-export async function openMicStream({ deviceId, onDeviceGone, afterLoss = false, getUserMedia = constraints => navigator.mediaDevices.getUserMedia(constraints) }: {
+export async function openMicStream({ deviceId, onDeviceGone, afterLoss = false, channel, getUserMedia = constraints => navigator.mediaDevices.getUserMedia(constraints) }: {
   deviceId?: string,
   onDeviceGone?: () => void,
   afterLoss?: boolean,
+  channel?: 0 | 1,
   getUserMedia?: (constraints: MediaStreamConstraints) => Promise<MediaStream>,
 } = {}): Promise<MediaStream> {
-  if (!deviceId) return getUserMedia({ audio: RAW_AUDIO });
+  const raw = channel === undefined ? RAW_AUDIO : { ...RAW_AUDIO, channelCount: { ideal: 2 } };
+  const open = async (audio: MediaTrackConstraints) => {
+    const stream = await getUserMedia({ audio });
+    if (channel !== 1 || stream.getAudioTracks()[0]?.getSettings().channelCount !== 1) return stream;
+    for (const track of stream.getTracks()) track.stop();
+    throw Object.assign(new Error('the input has one channel'), { name: 'OneChannelError' });
+  };
+  if (!deviceId) return open(raw);
   try {
-    return await getUserMedia({ audio: { ...RAW_AUDIO, deviceId: { exact: deviceId } } });
+    return await open({ ...raw, deviceId: { exact: deviceId } });
   } catch (e) {
     if (!onDeviceGone || !(isDeviceGone(e) || (afterLoss && !isDenied(e)))) throw e;
   }
-  const stream = await getUserMedia({ audio: RAW_AUDIO });
+  const stream = await open(raw);
   onDeviceGone();
   return stream;
+}
+
+/** One channel of a stereo input as a stream of its own (splitChannel) */
+export interface SplitChannel {
+  stream: MediaStream;
+  /** the browser may hold the sound back until the page was tapped: tried again with every song */
+  resume(): void;
+  close(): void;
+}
+
+/** s: how much later the sound comes out of splitChannel (24-33 ms measured in Chrome 155) */
+export const SPLIT_DELAY = 0.025;
+
+/**
+ * One channel of a stereo input as a stream of its own, for what takes a whole
+ * track: the recording and the voice on the speakers. The pitch does not come
+ * this way: it reads its channel from the input itself (micChunker.ts channelOf),
+ * without the delay.
+ */
+export function splitChannel(input: MediaStream, channel: 0 | 1): SplitChannel {
+  const context = new AudioContext({ latencyHint: 'interactive' });
+  const source = context.createMediaStreamSource(input);
+  const splitter = context.createChannelSplitter(2);
+  const out = new MediaStreamAudioDestinationNode(context, { channelCount: 1 });
+  source.connect(splitter);
+  splitter.connect(out, channel);
+  const resume = () => { if (context.state !== 'running' && context.state !== 'closed') context.resume().catch(() => {}); };
+  resume();
+  return {
+    stream: out.stream,
+    resume,
+    close() {
+      source.disconnect();
+      for (const track of out.stream.getTracks()) track.stop();
+      if (context.state !== 'closed') context.close().catch(() => {});
+    },
+  };
 }

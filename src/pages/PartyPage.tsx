@@ -37,7 +37,7 @@ import { createRecordingVoice, type RecordingVoice } from "../logic/recordingVoi
 import { fetchSongPitch, type SongPitch } from "../logic/songPitch";
 import { isEarlyContextEnabled, isFastPitchEnabled } from "../logic/fastPitchFlag";
 import { isPitchGpuEnabled } from "../logic/pitchGpuFlag";
-import { createExtraSinger, freeDevices, loadExtraMics, saveExtraMics } from "../logic/extraSingers";
+import { createExtraSinger, freeDevices, slotInputs, loadExtraMics, saveExtraMics } from "../logic/extraSingers";
 import { usePartyVoices } from "../logic/usePartyVoices";
 import { getGapOverride, setGapOverride, clearGapOverride } from "../logic/gapOverrides";
 import { carryGap } from "../logic/gapFrame";
@@ -2825,6 +2825,10 @@ const PartyPage = () => {
   const setExtraMics = useCallback((next: ExtraMicSlot[]) => { setExtraMicsState(next); saveExtraMics(next); }, []);
   const extraMicsRef = useRef(extraMics);
   extraMicsRef.current = extraMics;
+  // SingStar microphones (the mic panel's checkbox): this page's own is the receiver's blue one, a slot the red one
+  const singstar = extraMics.some(m => m.red);
+  const singstarRef = useRef(singstar);
+  singstarRef.current = singstar;
   const [extraStates, setExtraStates] = useState<Record<string, ExtraMicState>>({});
   // Whether the song is running right now: the host asks its own player,
   // joiners follow the host's clock (their own player may be muted, hidden,
@@ -2860,7 +2864,8 @@ const PartyPage = () => {
     if (stopMicRef.current || joiningRef.current) return; // already singing, or on the way (a second click would open a second microphone)
     joiningRef.current = true;
     askedDeviceRef.current = deviceId;
-    const stillWanted = () => askedDeviceRef.current === deviceId;
+    const blue = singstarRef.current;
+    const stillWanted = () => askedDeviceRef.current === deviceId && singstarRef.current === blue;
     setMicError(null);
     micErrorRef.current = null;
     let track: MediaStreamTrack | undefined;
@@ -2875,7 +2880,9 @@ const PartyPage = () => {
           if (!stillWanted()) return; // (another was chosen meanwhile)
           setMicDeviceId(null);
           store('singspree_mic_device', null);
+          if (blue) setExtraMics(extraMicsRef.current.filter(m => !m.red)); // (a receiver takes both its microphones with it)
         },
+        channel: blue ? 0 : undefined,
         afterLoss: !!lostMicRef.current, stillWanted, onLost: why => micLostRef.current(why, track),
       });
       track = result.track;
@@ -2892,7 +2899,7 @@ const PartyPage = () => {
       delayLeadRef.current = result.delayLead;
       result.setActive(isSongPlaying());
       // a copy goes to the host's speakers, when wanted (usePartyVoices.ts)
-      voicesRef.current?.setMicTrack(result.track);
+      voicesRef.current?.setMicTrack(result.voiceTrack);
       voicesRef.current?.setActive(isSongPlaying());
       store('singspree_mic_on', '1');
       micActiveRef.current = true;
@@ -2934,7 +2941,7 @@ const PartyPage = () => {
       setMicPhase(null);
       if (!stillWanted() && !goneRef.current) joinSingingWith(askedDeviceRef.current);
     }
-  }, [startRecordingIfActive, isSongPlaying, syncBleedSong, mayReopenMic]);
+  }, [startRecordingIfActive, isSongPlaying, syncBleedSong, mayReopenMic, setExtraMics]);
   const handleJoinSinging = useCallback(() => joinSingingWith(micDeviceId), [joinSingingWith, micDeviceId]);
 
   // Lets go of the microphone and everything reading it (the recording so far
@@ -3072,6 +3079,17 @@ const PartyPage = () => {
     };
   }, [micActive, isSongPlaying, closeMic, joinSingingWith]);
 
+  // The SingStar checkbox changed: the open microphone starts again, as one of two or as the whole
+  // input (one still opening sees it by itself, joinSingingWith)
+  const openedForRef = useRef(singstar);
+  useEffect(() => {
+    if (openedForRef.current === singstar) return;
+    openedForRef.current = singstar;
+    if (joiningRef.current || !stopMicRef.current) return;
+    closeMic();
+    checkMicRef.current?.();
+  }, [singstar, closeMic]);
+
   // Process mic input — uses refs to avoid re-registering the callback on every tick
   const lastDelayRef = useRef(FALLBACK_DELAY); // the delay the last note was taken back by (influencer mode's camera too)
   const speakersHeardRef = useRef(false); // the last pitch was the recording's, out of the speakers
@@ -3158,12 +3176,13 @@ const PartyPage = () => {
   useEffect(() => {
     if (!inParty || !partyId) return;
     const running = extraSingersRef.current;
-    const keyOf = (slot: ExtraMicSlot) => JSON.stringify([slot.name.trim(), slot.deviceId, slot.color, slot.guestId]);
+    const keyOf = (slot: ExtraMicSlot) => JSON.stringify([slot.name.trim(), slot.deviceId, !!slot.red, slot.color, slot.guestId]);
     const inUse = new Set([micDeviceId || 'default']);
     const wanted = new Map<string, ExtraMicSlot>();
     const doubled: string[] = [];
     for (const slot of extraMics) {
       if (!slot.name.trim()) continue;
+      if (slot.red) { wanted.set(slot.id, { ...slot, deviceId: micDeviceId }); continue; } // (the other channel of this page's own input)
       const device = slot.deviceId || 'default';
       if (inUse.has(device)) { doubled.push(slot.id); continue; }
       inUse.add(device);
@@ -3192,7 +3211,7 @@ const PartyPage = () => {
         onState: st => setExtraStates(prev => ({ ...prev, [id]: st })),
         defaultFree: async () => {
           const inputs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput');
-          return freeDevices(inputs, [micDeviceIdRef.current, ...extraMicsRef.current.filter(m => m.id !== id).map(m => m.deviceId)]).defaultFree;
+          return freeDevices(inputs, [micDeviceIdRef.current, ...slotInputs(extraMicsRef.current.filter(m => m.id !== id))]).defaultFree;
         },
         onLoss: what => setMicNotice({ what, name: slot.name.trim() }),
       });

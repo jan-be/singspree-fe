@@ -709,6 +709,9 @@
     "device": "Dispositivo di ingresso",
     "defaultDevice": "Microfono predefinito",
     "unnamedDevice": "Microfono",
+    "singstar": "Microfoni SingStar (stereo)",
+    "singstarHint": "Due microfoni su un ricevitore: il blu è il tuo, il rosso canta come un giocatore a sé.",
+    "singstarRed": "Microfono SingStar rosso",
     "level": "Livello di ingresso",
     "starting": "Avvio del microfono…",
     "loading": "Caricamento del rilevamento dell’intonazione…",
@@ -727,6 +730,7 @@
     "error": {
       "denied": "L’accesso al microfono è stato bloccato. Consentilo per questo sito nel browser e riprova.",
       "noDevice": "Nessun microfono trovato. Collegane uno o scegli un altro dispositivo di ingresso.",
+      "oneChannel": "Questo ingresso non è stereo: non ha un secondo microfono.",
       "failed": "Impossibile avviare il microfono. Riprova.",
       "closed": "Questa festa non accetta nuove persone al momento."
     },

@@ -709,6 +709,9 @@
     "device": "Input device",
     "defaultDevice": "Default na mikropono",
     "unnamedDevice": "Mikropono",
+    "singstar": "Mga mikroponong SingStar (stereo)",
+    "singstarHint": "Dalawang mikropono sa isang receiver: sa iyo ang asul, ang pula ay kumakanta bilang sariling manlalaro.",
+    "singstarRed": "Pulang mikroponong SingStar",
     "level": "Input level",
     "starting": "Sinisimulan ang mikropono…",
     "loading": "Nilo-load ang pitch detection…",
@@ -727,6 +730,7 @@
     "error": {
       "denied": "Naka-block ang access sa mikropono. Payagan ito para sa site na ito sa browser, saka subukang muli.",
       "noDevice": "Walang nakitang mikropono. Magkabit ng isa o pumili ng ibang input device.",
+      "oneChannel": "Hindi stereo ang input na ito: wala itong pangalawang mikropono.",
       "failed": "Hindi masimulan ang mikropono. Subukang muli.",
       "closed": "Hindi tumatanggap ng bagong tao ang party na ito ngayon."
     },

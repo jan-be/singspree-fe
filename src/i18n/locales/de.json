@@ -709,6 +709,9 @@
     "device": "Eingabegerät",
     "defaultDevice": "Standardmikrofon",
     "unnamedDevice": "Mikrofon",
+    "singstar": "SingStar-Mikrofone (Stereo)",
+    "singstarHint": "Zwei Mikrofone an einem Empfänger: Das blaue ist deins, das rote singt als eigener Spieler.",
+    "singstarRed": "Rotes SingStar-Mikrofon",
     "level": "Eingangspegel",
     "starting": "Mikrofon wird gestartet…",
     "loading": "Tonerkennung wird geladen…",
@@ -727,6 +730,7 @@
     "error": {
       "denied": "Der Mikrofonzugriff wurde blockiert. Erlaube ihn für diese Seite im Browser und versuch es noch einmal.",
       "noDevice": "Kein Mikrofon gefunden. Schließ eins an oder wähle ein anderes Eingabegerät.",
+      "oneChannel": "Dieses Eingabegerät ist nicht stereo: Es hat kein zweites Mikrofon.",
       "failed": "Das Mikrofon konnte nicht gestartet werden. Versuch es noch einmal.",
       "closed": "Diese Party lässt gerade keine neuen Leute rein."
     },

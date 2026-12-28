@@ -707,6 +707,9 @@
     "device": "Perangkat input",
     "defaultDevice": "Mikrofon bawaan",
     "unnamedDevice": "Mikrofon",
+    "singstar": "Mikrofon SingStar (stereo)",
+    "singstarHint": "Dua mikrofon pada satu penerima: yang biru milikmu, yang merah bernyanyi sebagai pemain sendiri.",
+    "singstarRed": "Mikrofon SingStar merah",
     "level": "Level input",
     "starting": "Menyalakan mikrofon…",
     "loading": "Memuat deteksi nada…",
@@ -725,6 +728,7 @@
     "error": {
       "denied": "Akses mikrofon diblokir. Izinkan untuk situs ini di browser, lalu coba lagi.",
       "noDevice": "Mikrofon tidak ditemukan. Sambungkan mikrofon atau pilih perangkat input lain.",
+      "oneChannel": "Input ini tidak stereo: tidak ada mikrofon kedua.",
       "failed": "Mikrofon tidak dapat dinyalakan. Coba lagi.",
       "closed": "Pesta ini sedang tidak menerima orang baru."
     },

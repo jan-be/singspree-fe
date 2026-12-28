@@ -8,9 +8,9 @@ import type { RecordingCapture } from "./AudioRecorder";
 import { WINDOW_SAMPLES, HOP_SAMPLES, MODEL_SAMPLES, MODEL_DELAY_LEAD, createModelWindows } from "./pitchModel";
 import { createInferenceScheduler } from "./inferenceScheduler";
 import { createLevelCalibration } from "./levelCalibration";
-import { createFrameAgeMeter, createLagWatch, createMicCapture } from "./micChunker";
+import { channelOf, createFrameAgeMeter, createLagWatch, createMicCapture } from "./micChunker";
 import { PROVISIONAL, createProvisionalTracker } from "./provisionalPitch";
-import { isDenied, isDeviceGone, openMicStream, whenTrackEnds } from "./micStream";
+import { SPLIT_DELAY, isDenied, isDeviceGone, isOneChannel, openMicStream, splitChannel, whenTrackEnds } from "./micStream";
 import { createPitchWorkerKeeper } from "./pitchWorkerKeeper";
 import type { CaptureOutput, DisplayChunk, FrameAge, MicCapture, MicCaptureMessage, MicCaptureRequest, MicCaptureWorkerOptions, MicChunk, MicLevel, PitchWorkletOptions, PitchWorkletRequest } from "./micChunker";
 import type { PitchDetectRequest, PitchWorkerRequest, PitchWorkerResponse } from "./pitchModel";
@@ -49,7 +49,7 @@ export type ProvisionalCallback = (freq: number) => void;
 export type MicAudioCallback = (samples: Float32Array<ArrayBuffer>, pos: number) => void;
 
 /** Why joining failed, for the mic panel (micErrorKind) */
-export type MicErrorKind = 'denied' | 'noDevice' | 'failed';
+export type MicErrorKind = 'denied' | 'noDevice' | 'oneChannel' | 'failed';
 
 /** Why a running microphone cannot go on (initMicInput onLost): its device is gone, or its pitch detector */
 export type MicLoss = 'device' | 'pitch';
@@ -118,8 +118,10 @@ export interface MicInput {
   setActive(value: boolean): void;
   stats: MicStats;
   recorder: UserAudioRecorder;
-  /** the microphone's track, raw (the voices on the speakers send a copy: voiceLink.ts, voiceMixer.ts) */
+  /** the input's track, raw */
   track: MediaStreamTrack;
+  /** this microphone's sound alone, for the voices on the speakers (they send a copy: voiceLink.ts, voiceMixer.ts): `track`, or its one channel */
+  voiceTrack: MediaStreamTrack;
   /** s: how much newer the sound in a window is than the singing delay counts on, to take off that delay (pitchModel.ts) */
   delayLead: number;
   stopMicInput(): void;
@@ -159,7 +161,7 @@ const hasTrackProcessor = typeof globalThis.MediaStreamTrackProcessor === 'funct
  * Read the track processor's frames on the main thread, a microtask chain, into
  * `capture` (createMicCapture). Returns a function that stops reading.
  */
-function readOnMainThread(readable: ReadableStream<AudioData>, capture: MicCapture, age: ReturnType<typeof createFrameAgeMeter>): () => void {
+function readOnMainThread(readable: ReadableStream<AudioData>, capture: MicCapture, age: ReturnType<typeof createFrameAgeMeter>, channel?: number): () => void {
   const reader = readable.getReader();
   let running = true;
   (async () => {
@@ -168,8 +170,7 @@ function readOnMainThread(readable: ReadableStream<AudioData>, capture: MicCaptu
       if (done || !running) { frame?.close(); break; }
 
       // Extract float32 samples from the AudioData frame
-      const channelData = new Float32Array(frame.numberOfFrames);
-      frame.copyTo(channelData, { planeIndex: 0 });
+      const channelData = channelOf(frame, channel);
       age.push(frame.timestamp, 1000 * frame.numberOfFrames / frame.sampleRate, performance.now());
       frame.close();
       capture.push(channelData, channelData.length);
@@ -181,17 +182,17 @@ function readOnMainThread(readable: ReadableStream<AudioData>, capture: MicCaptu
   };
 }
 
-/** Display chunks a capture path is to make (createChunker), none without */
-type DisplayOptions = Pick<MicCaptureWorkerOptions, 'displaySamples' | 'displayHopSamples'>;
+/** Display chunks a capture path is to make (createChunker), none without; and the input's channel to read */
+type CaptureOptions = Pick<MicCaptureWorkerOptions, 'displaySamples' | 'displayHopSamples' | 'channel'>;
 
-async function initViaTrackProcessor(stream: MediaStream, display: DisplayOptions = {}): Promise<MicCaptureHandle> {
+async function initViaTrackProcessor(stream: MediaStream, capture: CaptureOptions = {}): Promise<MicCaptureHandle> {
   const track = stream.getAudioTracks()[0];
   const nativeSampleRate = track.getSettings().sampleRate || 48000;
   // We accumulate and downsample in JS since we don't have a worklet (the
   // same chunks as PitchFinderWorklet.ts, see micChunker.ts)
   const options: MicCaptureWorkerOptions = {
     nativeRate: nativeSampleRate,
-    ...display,
+    ...capture,
   };
 
   let onChunk: ((chunk: CaptureOutput) => void) | null = null;
@@ -220,7 +221,7 @@ async function initViaTrackProcessor(stream: MediaStream, display: DisplayOption
       onLevel: volume => onChunk?.({ volume }),
     });
     mainCapture.setActive(active);
-    stopReading = readOnMainThread(readable, mainCapture, mainAge);
+    stopReading = readOnMainThread(readable, mainCapture, mainAge, capture.channel);
   };
   // A worker that cannot read at all hands over before it sent anything
   const takeOver = () => {
@@ -277,7 +278,7 @@ async function startContextEarly(): Promise<AudioContext | null> {
   } catch { return null; }
 }
 
-async function initViaAudioWorklet(stream: MediaStream, display: DisplayOptions = {}, started: AudioContext | null = null): Promise<MicCaptureHandle> {
+async function initViaAudioWorklet(stream: MediaStream, capture: CaptureOptions = {}, started: AudioContext | null = null): Promise<MicCaptureHandle> {
   // Desktop fallback — AudioContext won't cause call-mode issues on desktop
   const context = started ?? new AudioContext({ latencyHint: 'interactive' });
   // (a context started early may stand 'interrupted' now that capture took the audio session)
@@ -292,7 +293,7 @@ async function initViaAudioWorklet(stream: MediaStream, display: DisplayOptions 
     throw e;
   }
   const workletNode = new AudioWorkletNode(context, 'pitch-finder-worklet', {
-    processorOptions: display satisfies PitchWorkletOptions,
+    processorOptions: capture satisfies PitchWorkletOptions,
   });
 
   source.connect(workletNode);
@@ -350,10 +351,12 @@ const startPitchWorker = (WorkerCtor: new () => Worker, modelPath: string) => ne
 /**
  * Why joining failed, for the mic panel: 'denied' (the browser or the user
  * refused access), 'noDevice' (none; or the one asked for is gone, where the
- * default was not tried in its place: micStream.ts) or 'failed'.
+ * default was not tried in its place: micStream.ts), 'oneChannel' (the second
+ * microphone of an input that is not stereo) or 'failed'.
  */
 export const micErrorKind = (e: unknown): MicErrorKind => {
   if (isDenied(e)) return 'denied';
+  if (isOneChannel(e)) return 'oneChannel';
   return isDeviceGone(e) ? 'noDevice' : 'failed';
 };
 
@@ -368,6 +371,8 @@ export const micErrorKind = (e: unknown): MicErrorKind => {
  *   onLost: the running microphone cannot go on: its track ended by itself, or
  *     its pitch worker crashed and could not be started again. Once at most,
  *     never after stopMicInput(); the caller still has to call that.
+ *   channel: one microphone of a SingStar receiver (micStream.ts): 0 the blue
+ *     one, 1 the red one; without it the input is one microphone
  *   gpu: try the WebGPU pitch worker first (opt-in, see pitchGpuFlag.ts); WASM if it cannot start
  *   provisional: the highway's earlier pitch too (provisionalPitch.ts)
  *   earlyContext: start the AudioWorklet path's AudioContext before the microphone (opt-in, see fastPitchFlag.ts)
@@ -375,10 +380,10 @@ export const micErrorKind = (e: unknown): MicErrorKind => {
  *     for permission), 'loading' while the pitch detector loads, which the
  *     first time means downloading ~1 MB (runtime and model, compressed)
  */
-export const initMicInput = async ({ deviceId, onDeviceGone, afterLoss, stillWanted = () => true, onLost, gpu = false, provisional = false, earlyContext = false, onPhase }: { deviceId?: string, onDeviceGone?: () => void, afterLoss?: boolean, stillWanted?: () => boolean, onLost?: (why: MicLoss) => void, gpu?: boolean, provisional?: boolean, earlyContext?: boolean, onPhase?: (phase: MicPhase) => void } = {}): Promise<MicInput> => {
+export const initMicInput = async ({ deviceId, onDeviceGone, afterLoss, channel, stillWanted = () => true, onLost, gpu = false, provisional = false, earlyContext = false, onPhase }: { deviceId?: string, onDeviceGone?: () => void, afterLoss?: boolean, channel?: 0 | 1, stillWanted?: () => boolean, onLost?: (why: MicLoss) => void, gpu?: boolean, provisional?: boolean, earlyContext?: boolean, onPhase?: (phase: MicPhase) => void } = {}): Promise<MicInput> => {
   onPhase?.('starting');
   const earlyAudioContext = earlyContext && !hasTrackProcessor ? await startContextEarly() : null;
-  const stream = await openMicStream({ deviceId, onDeviceGone, afterLoss }).catch((e: unknown) => {
+  const stream = await openMicStream({ deviceId, onDeviceGone, afterLoss, channel }).catch((e: unknown) => {
     earlyAudioContext?.close();
     throw e;
   });
@@ -505,12 +510,12 @@ export const initMicInput = async ({ deviceId, onDeviceGone, afterLoss, stillWan
   // --- Audio capture ---
   // Use MediaStreamTrackProcessor on mobile to avoid AudioContext call-mode.
   // Fall back to AudioWorklet on desktop / older browsers.
-  const display: DisplayOptions = provisional ? { displaySamples: PROVISIONAL.samples, displayHopSamples: PROVISIONAL.hopSamples } : {};
+  const captureOptions: CaptureOptions = { channel, ...(provisional && { displaySamples: PROVISIONAL.samples, displayHopSamples: PROVISIONAL.hopSamples }) };
   let capture: MicCaptureHandle;
   try {
     capture = hasTrackProcessor
-      ? await initViaTrackProcessor(stream, display)
-      : await initViaAudioWorklet(stream, display, earlyAudioContext);
+      ? await initViaTrackProcessor(stream, captureOptions)
+      : await initViaAudioWorklet(stream, captureOptions, earlyAudioContext);
   } catch (e) {
     stream.getTracks().forEach(t => t.stop()); // no capture: let go of the microphone and the workers
     keeper.stop();
@@ -537,8 +542,11 @@ export const initMicInput = async ({ deviceId, onDeviceGone, afterLoss, stillWan
     ...(secondNetwork ? { model: '0.3' } : {}),
     hopSeconds: HOP_SECONDS,
   };
-  const recorder = new UserAudioRecorder(stream, {
-    position: capturePosition,
+  // The recording and the voice on the speakers take a whole track: a SingStar
+  // microphone's is made of its channel, or both singers would be on it
+  const own = channel === undefined ? null : splitChannel(stream, channel);
+  const recorder = new UserAudioRecorder(own?.stream ?? stream, {
+    position: own ? () => capturePosition() - SPLIT_DELAY : capturePosition,
     capture: captureFacts,
   });
   // How late the sound really reaches us on this device, for later: both
@@ -627,6 +635,7 @@ export const initMicInput = async ({ deviceId, onDeviceGone, afterLoss, stillWan
     fast.reset();
     lagWatch.restart();
     capture.setActive(value);
+    if (value) own?.resume();
     recorder.setPaused(!value);
   };
 
@@ -638,6 +647,7 @@ export const initMicInput = async ({ deviceId, onDeviceGone, afterLoss, stillWan
     stats,
     recorder,
     track,
+    voiceTrack: own?.stream.getAudioTracks()[0] ?? track,
     delayLead: secondNetwork ? MODEL_DELAY_LEAD : 0,
     stopMicInput: () => {
       over = true;
@@ -651,7 +661,8 @@ export const initMicInput = async ({ deviceId, onDeviceGone, afterLoss, stillWan
       capture.stop();
       keeper.stop();
       stopDisplayWorker();
-      recorder.stopAndUpload();
+      const saved = recorder.stopAndUpload();
+      if (own) Promise.resolve(saved).catch(() => {}).then(own.close); // (the recording ends before its track does)
     },
   };
 };

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { openMicStream } from './micStream';
+import { isOneChannel, openMicStream } from './micStream';
 
 const err = (name: string) => Object.assign(new Error(name), { name });
 const RAW = { echoCancellation: false, autoGainControl: false, noiseSuppression: false };
@@ -88,5 +88,35 @@ describe('openMicStream', () => {
     const getUserMedia = browser({ byId: err('OverconstrainedError'), byDefault: DEFAULT_MIC });
     await expect(openMicStream({ deviceId: 'unplugged', getUserMedia })).rejects.toMatchObject({ name: 'OverconstrainedError' });
     expect(getUserMedia).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('a SingStar receiver: two microphones on one stereo input', () => {
+  /** an input with this many channels (undefined: a browser that does not say) */
+  const input = (channelCount?: number) => {
+    const track = { getSettings: () => ({ channelCount }), stop: vi.fn() };
+    return { track, stream: { getTracks: () => [track], getAudioTracks: () => [track] } as unknown as MediaStream };
+  };
+
+  it('either one opens the whole input, asked for in stereo', async () => {
+    for (const channel of [0, 1] as const) {
+      const { stream } = input(2);
+      const getUserMedia = browser({ byId: stream });
+      expect(await openMicStream({ deviceId: 'receiver', channel, getUserMedia })).toBe(stream);
+      expect(getUserMedia.mock.calls).toEqual([[{ audio: { ...RAW, channelCount: { ideal: 2 }, deviceId: { exact: 'receiver' } } }]]);
+    }
+  });
+
+  it('an input with one channel has no red microphone: it fails and is let go of', async () => {
+    const { stream, track } = input(1);
+    const failed = await openMicStream({ deviceId: 'webcam', channel: 1, getUserMedia: browser({ byId: stream }) }).catch((e: unknown) => e);
+    expect(isOneChannel(failed)).toBe(true);
+    expect(track.stop).toHaveBeenCalledTimes(1);
+  });
+
+  it('...but a blue one: the input as it is', async () => {
+    const { stream, track } = input(1);
+    expect(await openMicStream({ channel: 0, getUserMedia: browser({ byDefault: stream }) })).toBe(stream);
+    expect(track.stop).not.toHaveBeenCalled();
   });
 });

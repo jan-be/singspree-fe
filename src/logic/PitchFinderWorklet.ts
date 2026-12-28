@@ -15,11 +15,15 @@
 import { createMicCapture } from './micChunker';
 import type { CaptureOutput, MicCapture, PitchWorkletOptions, PitchWorkletRequest } from './micChunker';
 
+const SILENCE = new Float32Array(128);
+
 class PitchFinderWorklet extends AudioWorkletProcessor {
   capture: MicCapture;
+  channel: number;
 
   constructor({ processorOptions }: AudioWorkletProcessorOptions<PitchWorkletOptions>) {
     super();
+    this.channel = processorOptions?.channel ?? 0;
     this.capture = createMicCapture({
       nativeRate: sampleRate, // a global in worklet scope
       ...processorOptions,
@@ -34,7 +38,9 @@ class PitchFinderWorklet extends AudioWorkletProcessor {
   }
 
   process(inputs: Float32Array[][]) {
-    const input = inputs[0]?.[0]; // 128 native-rate samples per render quantum
+    const channels = inputs[0]; // 128 native-rate samples per render quantum, each
+    // (a channel the input does not have is silence, as in micChunker.ts channelOf)
+    const input = channels?.[this.channel] ?? (channels?.[0] && SILENCE);
     if (input) this.capture.push(input);
     return true;
   }

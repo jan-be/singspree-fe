@@ -10,7 +10,7 @@
 //
 // Messages in:
 //   { type: 'start', readable, options }     the track processor's stream; options for createMicCapture
-//                                            (nativeRate, and those of the display chunks)
+//                                            (nativeRate, and those of the display chunks), and the channel to read
 //   { type: 'active', active, gen }          the song paused / runs again: `gen` tags everything sent after
 // Out:
 //   { audio, volume, fric, pos, gen }        a chunk (audio transferred)
@@ -19,7 +19,7 @@
 //   { type: 'frameAge', age }                how old the frames are when read (createFrameAgeMeter), every few seconds
 //   { type: 'failed', error }                the stream could not be read (nothing else was sent)
 
-import { createFrameAgeMeter, createMicCapture } from './micChunker';
+import { channelOf, createFrameAgeMeter, createMicCapture } from './micChunker';
 import type { AudioFrame, MicCapture, MicCaptureMessage, MicCaptureScope, MicCaptureWorkerOptions } from './micChunker';
 
 // This file's global scope: a dedicated worker's, as far as it uses it (the
@@ -46,8 +46,7 @@ async function read(readable: ReadableStream<AudioFrame>, options: MicCaptureWor
       const { value: frame, done } = await reader.read();
       if (done) { frame?.close(); break; }
       // Extract float32 samples from the AudioData frame
-      const channelData = new Float32Array(frame.numberOfFrames);
-      frame.copyTo(channelData, { planeIndex: 0 });
+      const channelData = channelOf(frame, options.channel);
       if (frame.timestamp !== undefined) age.push(frame.timestamp, 1000 * frame.numberOfFrames / (frame.sampleRate || options.nativeRate), performance.now());
       frame.close();
       frames++;

@@ -9,7 +9,9 @@
  *
  * One input cannot be split into voices afterwards (two people singing the same
  * melody into one microphone stay one singer; measured 2026-10-08): separate
- * microphones are what makes separate scores.
+ * microphones are what makes separate scores. A SingStar receiver has them: two
+ * microphones on one stereo input, one per channel. The page's own microphone is
+ * then the blue one (the first channel), and a slot marked `red` the other.
  */
 import { initMicInput, micErrorKind } from './MicrophoneInput';
 import { createAttemptLimit } from './micStream';
@@ -39,6 +41,8 @@ export interface ExtraMicSlot {
   name: string;
   /** null: the default microphone */
   deviceId: string | null;
+  /** a SingStar receiver's red microphone: the second channel of the page's own input, whatever that is (deviceId stays null) */
+  red?: true;
   color: number | null;
   /** the guest id it scores under */
   guestId: string;
@@ -62,7 +66,7 @@ export interface BleedStems {
 }
 
 /** The part of a running microphone (initMicInput) an extra singer uses (its track: for the voices on the speakers) */
-export type ExtraMic = Pick<MicInput, 'stats' | 'setOnAudio' | 'setOnProcessing' | 'setActive' | 'stopMicInput'> & Partial<Pick<MicInput, 'track'>>;
+export type ExtraMic = Pick<MicInput, 'stats' | 'setOnAudio' | 'setOnProcessing' | 'setActive' | 'stopMicInput'> & Partial<Pick<MicInput, 'track' | 'voiceTrack'>>;
 
 /** What an extra singer uses of its socket (keepWebSocket's PartySocket) */
 export type SingerSocket = Pick<PartySocket, 'sendObj' | 'send' | 'readyState' | 'onmessage'>;
@@ -133,6 +137,7 @@ export function loadExtraMics(storage: Pick<Storage, 'getItem'> | undefined = gl
         id: s.id,
         name: s.name.slice(0, NAME_MAX),
         deviceId: typeof s.deviceId === 'string' && s.deviceId ? s.deviceId : null,
+        ...(s.red === true && { red: true }),
         color: typeof s.color === 'number' ? s.color : null,
         guestId: typeof s.guestId === 'string' && s.guestId ? s.guestId : `mic-${randomId()}`,
         // (a slot from when they all sang at the page's level keeps singing at it)
@@ -165,6 +170,17 @@ export function deviceKey(deviceId: string | null, devices: readonly InputDevice
   return (meant ?? real[0])?.deviceId ?? id;
 }
 
+/** The inputs these slots use for themselves (ids, null for the default): a red microphone is on the page's own */
+export const slotInputs = (slots: readonly Pick<ExtraMicSlot, 'deviceId' | 'red'>[]): (string | null)[] =>
+  slots.filter(s => !s.red).map(s => s.deviceId);
+
+// Sony's USB ids, which Chrome and Edge put behind the name (0000 wired, 0020 wireless), and the wired one's own name
+const SINGSTAR = /\(1415:00[02]0\)|USBMIC/i;
+
+/** The SingStar receiver among these inputs, as far as its name tells */
+export const singstarReceiver = <D extends InputDevice>(devices: readonly D[]): D | undefined =>
+  devices.find(d => !ALIASES.has(d.deviceId) && SINGSTAR.test(d.label));
+
 /**
  * What one microphone may still choose: the real devices nobody else on this
  * page uses (`used`: the other choices, ids or null for the default), its own
@@ -182,10 +198,11 @@ export function freeDevices<D extends InputDevice>(devices: readonly D[], used: 
 /**
  * A new slot: the first free "Mic N" name (`label(n)` makes it, n from 2: the
  * page's own microphone is the first), the first colour nobody here wears, the
- * first microphone nobody here uses (`device`), the level a new singer starts at.
+ * first microphone nobody here uses (`device`) or the receiver's `red` one, the
+ * level a new singer starts at.
  */
-export function newExtraMic(list: readonly Pick<ExtraMicSlot, 'name' | 'color'>[], { label = n => `Mic ${n}`, taken = [], palette = [], usedColors = [], device = null }: {
-  label?: (n: number) => string, taken?: readonly string[], palette?: readonly number[], usedColors?: readonly (number | null)[], device?: string | null,
+export function newExtraMic(list: readonly Pick<ExtraMicSlot, 'name' | 'color'>[], { label = n => `Mic ${n}`, taken = [], palette = [], usedColors = [], device = null, red = false }: {
+  label?: (n: number) => string, taken?: readonly string[], palette?: readonly number[], usedColors?: readonly (number | null)[], device?: string | null, red?: boolean,
 } = {}): ExtraMicSlot {
   const names = new Set([...taken, ...list.map(s => s.name)].map(n => n.trim().toLowerCase()));
   let n = 2;
@@ -195,6 +212,7 @@ export function newExtraMic(list: readonly Pick<ExtraMicSlot, 'name' | 'color'>[
     id: randomId(),
     name: label(n),
     deviceId: device,
+    ...(red && { red }),
     color: palette.find(c => !colors.has(c)) ?? palette[0] ?? null,
     guestId: `mic-${randomId()}`,
     difficulty: DEFAULT_DIFFICULTY,
@@ -229,7 +247,7 @@ export function syncBleedSong(bleed: BleedController | null, current: string | n
  * One extra microphone as a singer. The connection opens at once and stays (the
  * seat and its score live with it); the microphone opens and closes with the
  * page's own (openMic / closeMic: the page's standby decides when).
- *   slot         { name, deviceId, color, guestId, difficulty }
+ *   slot         { name, deviceId, red, color, guestId, difficulty } (a red one's deviceId: the page's own input)
  *   songTime()   the song time the page scores at (the host's clock)
  *   chart()      the chart sung (lyricData), for telling singing from talking (singingGate.ts)
  *   isSongPlaying()
@@ -246,7 +264,7 @@ export function syncBleedSong(bleed: BleedController | null, current: string | n
 export function createExtraSinger({ slot, partyId, songTime, chart = () => undefined, isSongPlaying, held = () => false, songKey = () => 0, onState = () => {}, gpu = false,
   defaultFree = async () => false, onLoss = () => {},
   voice, initMic = initMicInput, keep = keepWebSocket }: {
-  slot: Pick<ExtraMicSlot, 'name' | 'deviceId' | 'color' | 'guestId' | 'difficulty'>,
+  slot: Pick<ExtraMicSlot, 'name' | 'deviceId' | 'red' | 'color' | 'guestId' | 'difficulty'>,
   partyId: string,
   songTime: () => number,
   /** undefined: no chart (yet) */
@@ -259,7 +277,7 @@ export function createExtraSinger({ slot, partyId, songTime, chart = () => undef
   voice?: ExtraVoice,
   defaultFree?: () => Promise<boolean>,
   onLoss?: (what: MicLossNotice) => void,
-  initMic?: (options: { deviceId?: string, gpu?: boolean, onLost?: (why: MicLoss) => void }) => Promise<ExtraMic>,
+  initMic?: (options: { deviceId?: string, channel?: 0 | 1, gpu?: boolean, onLost?: (why: MicLoss) => void }) => Promise<ExtraMic>,
   keep?: (options: SingerSocketOptions) => KeptWebSocket,
 }): ExtraSinger {
   let ws: SingerSocket | null = null;
@@ -285,7 +303,8 @@ export function createExtraSinger({ slot, partyId, songTime, chart = () => undef
   let voiceOn = false;
   let hostUp = true;
   const link = voice?.link?.(signal => (ws ? sendRtcSignal(ws, signal) : false), st => set({ voice: st.phase })) ?? null;
-  const giveTrack = () => voice?.onTrack?.(voiceOn && mic?.track ? mic.track : null);
+  const voiceTrack = () => mic?.voiceTrack ?? mic?.track ?? null;
+  const giveTrack = () => voice?.onTrack?.(voiceOn ? voiceTrack() : null);
 
   const socket = keep({
     url: socketUrl(partyId), // the party named, as on the page's own socket
@@ -340,9 +359,15 @@ export function createExtraSinger({ slot, partyId, songTime, chart = () => undef
     if (lost) lost.told = true;
     onLoss(what);
   };
-  const init = (deviceId: string | null) => initMic({ deviceId: deviceId || undefined, gpu, onLost: micLost });
+  const init = (deviceId: string | null) => initMic({ deviceId: deviceId || undefined, ...(slot.red && { channel: 1 }), gpu, onLost: micLost });
   // After a loss: its own device if that is still there (only interrupted), else the default if nobody here has it
   const initAgain = async () => {
+    if (slot.red) { // (only ever on its receiver: another input's second channel is no second microphone)
+      const again = await init(slot.deviceId);
+      if (again.track?.label === lost?.label) return again;
+      again.stopMicInput();
+      throw Object.assign(new Error('its receiver is gone'), { name: 'NotFoundError' });
+    }
     if (slot.deviceId) {
       try { return await init(slot.deviceId); } catch (e) { if (micErrorKind(e) === 'denied') throw e; }
     }
@@ -376,7 +401,7 @@ export function createExtraSinger({ slot, partyId, songTime, chart = () => undef
         m.setOnAudio((samples, pos) => bleed?.pushAudio(samples, pos));
         m.setOnProcessing(onPitch);
         m.setActive(isSongPlaying());
-        link?.setTrack(m.track ?? null);
+        link?.setTrack(voiceTrack());
         link?.setActive(isSongPlaying());
         giveTrack();
         set({ phase: 'on', stats: m.stats });

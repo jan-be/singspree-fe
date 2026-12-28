@@ -709,6 +709,9 @@
     "device": "Giriş cihazı",
     "defaultDevice": "Varsayılan mikrofon",
     "unnamedDevice": "Mikrofon",
+    "singstar": "SingStar mikrofonları (stereo)",
+    "singstarHint": "Tek alıcıda iki mikrofon: mavi olan senin, kırmızı olan ayrı bir oyuncu olarak söyler.",
+    "singstarRed": "Kırmızı SingStar mikrofonu",
     "level": "Giriş seviyesi",
     "starting": "Mikrofon başlatılıyor…",
     "loading": "Ses perdesi algılama yükleniyor…",
@@ -727,6 +730,7 @@
     "error": {
       "denied": "Mikrofon erişimi engellendi. Tarayıcıda bu site için izin ver ve tekrar dene.",
       "noDevice": "Mikrofon bulunamadı. Bir mikrofon bağla veya başka bir giriş cihazı seç.",
+      "oneChannel": "Bu giriş stereo değil: ikinci bir mikrofonu yok.",
       "failed": "Mikrofon başlatılamadı. Tekrar dene.",
       "closed": "Bu parti şu an yeni kimseyi almıyor."
     },

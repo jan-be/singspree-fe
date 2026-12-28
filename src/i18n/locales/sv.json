@@ -709,6 +709,9 @@
     "device": "Ingångsenhet",
     "defaultDevice": "Standardmikrofon",
     "unnamedDevice": "Mikrofon",
+    "singstar": "SingStar-mikrofoner (stereo)",
+    "singstarHint": "Två mikrofoner på en mottagare: den blå är din, den röda sjunger som en egen spelare.",
+    "singstarRed": "Röd SingStar-mikrofon",
     "level": "Ingångsnivå",
     "starting": "Startar mikrofonen…",
     "loading": "Laddar tonhöjdsigenkänningen…",
@@ -727,6 +730,7 @@
     "error": {
       "denied": "Mikrofonåtkomsten blockerades. Tillåt den för den här webbplatsen i webbläsaren och försök igen.",
       "noDevice": "Ingen mikrofon hittades. Anslut en eller välj en annan ingångsenhet.",
+      "oneChannel": "Ingången är inte i stereo: den har ingen andra mikrofon.",
       "failed": "Mikrofonen kunde inte startas. Försök igen.",
       "closed": "Den här festen tar inte emot nya personer just nu."
     },

@@ -707,6 +707,9 @@
     "device": "Thiết bị đầu vào",
     "defaultDevice": "Micro mặc định",
     "unnamedDevice": "Micro",
+    "singstar": "Micro SingStar (stereo)",
+    "singstarHint": "Hai micro trên một bộ thu: chiếc xanh là của bạn, chiếc đỏ hát như một người chơi riêng.",
+    "singstarRed": "Micro SingStar đỏ",
     "level": "Mức đầu vào",
     "starting": "Đang khởi động micro…",
     "loading": "Đang tải tính năng nhận diện cao độ…",
@@ -725,6 +728,7 @@
     "error": {
       "denied": "Quyền truy cập micro đã bị chặn. Hãy cho phép trang này trong trình duyệt rồi thử lại.",
       "noDevice": "Không tìm thấy micro. Hãy cắm micro hoặc chọn thiết bị đầu vào khác.",
+      "oneChannel": "Đầu vào này không phải stereo: không có micro thứ hai.",
       "failed": "Không thể khởi động micro. Hãy thử lại.",
       "closed": "Bữa tiệc này hiện không nhận người mới."
     },

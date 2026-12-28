@@ -707,6 +707,9 @@
     "device": "输入设备",
     "defaultDevice": "默认麦克风",
     "unnamedDevice": "麦克风",
+    "singstar": "SingStar 麦克风（立体声）",
+    "singstarHint": "一个接收器上有两支麦克风：蓝色是你的，红色作为单独的玩家演唱。",
+    "singstarRed": "红色 SingStar 麦克风",
     "level": "输入音量",
     "starting": "正在启动麦克风…",
     "loading": "正在加载音高识别…",
@@ -725,6 +728,7 @@
     "error": {
       "denied": "麦克风访问被阻止。请在浏览器中允许此网站使用麦克风，然后重试。",
       "noDevice": "未找到麦克风。请连接麦克风或选择其他输入设备。",
+      "oneChannel": "这个输入不是立体声，没有第二支麦克风。",
       "failed": "无法启动麦克风。请重试。",
       "closed": "这个派对现在不接受新的人。"
     },

@@ -707,6 +707,9 @@
     "device": "輸入裝置",
     "defaultDevice": "預設麥克風",
     "unnamedDevice": "麥克風",
+    "singstar": "SingStar 麥克風（立體聲）",
+    "singstarHint": "一個接收器上有兩支麥克風：藍色是你的，紅色以獨立玩家的身分演唱。",
+    "singstarRed": "紅色 SingStar 麥克風",
     "level": "輸入音量",
     "starting": "正在啟動麥克風…",
     "loading": "正在載入音高辨識…",
@@ -725,6 +728,7 @@
     "error": {
       "denied": "麥克風存取遭到封鎖。請在瀏覽器中允許此網站使用麥克風，然後再試一次。",
       "noDevice": "找不到麥克風。請連接麥克風或選擇其他輸入裝置。",
+      "oneChannel": "這個輸入不是立體聲，沒有第二支麥克風。",
       "failed": "無法啟動麥克風。請再試一次。",
       "closed": "這個派對現在不接受新的人。"
     },

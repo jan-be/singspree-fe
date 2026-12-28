@@ -92,10 +92,25 @@ export interface MicLevel {
 export type CaptureOutput = MicChunk | MicLevel | DisplayOutput;
 
 /** The chunker's options as MicCaptureWorker.ts gets them (the callbacks are its own) */
-export type MicCaptureWorkerOptions = Omit<MicCaptureOptions, 'onChunk' | 'onLevel' | 'onDisplay'>;
+export type MicCaptureWorkerOptions = Omit<MicCaptureOptions, 'onChunk' | 'onLevel' | 'onDisplay'> & {
+  /** the input's channel to read (channelOf), its first without */
+  channel?: number;
+};
 
 /** What MicCaptureWorker.ts reads of a track processor's frame (an AudioData) */
-export type AudioFrame = Pick<AudioData, 'numberOfFrames' | 'copyTo' | 'close'> & Partial<Pick<AudioData, 'timestamp' | 'sampleRate'>>;
+export type AudioFrame = Pick<AudioData, 'numberOfFrames' | 'copyTo' | 'close'> & Partial<Pick<AudioData, 'timestamp' | 'sampleRate' | 'numberOfChannels'>>;
+
+/**
+ * One channel of a track processor's frame. A SingStar receiver is one stereo
+ * input with a microphone on each channel. A channel the input does not have is
+ * silence: a copy of the first would let one voice sing as two players.
+ */
+export function channelOf(frame: AudioFrame, channel = 0): Float32Array<ArrayBuffer> {
+  const samples = new Float32Array(frame.numberOfFrames);
+  if (channel === 0) frame.copyTo(samples, { planeIndex: 0 });
+  else if (channel < (frame.numberOfChannels ?? 1)) frame.copyTo(samples, { planeIndex: channel, format: 'f32-planar' });
+  return samples;
+}
 
 /** Messages to MicCaptureWorker.ts: the stream to read; the song paused / runs again (`gen` tags everything sent after) */
 export type MicCaptureRequest =
@@ -116,6 +131,8 @@ export type PitchWorkletRequest = { type: 'active', active: boolean };
 
 /** What PitchFinderWorklet.ts's processorOptions hold */
 export interface PitchWorkletOptions {
+  /** the input's channel to read, its first without */
+  channel?: number;
   displaySamples?: number;
   displayHopSamples?: number;
 }

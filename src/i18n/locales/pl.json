@@ -713,6 +713,9 @@
     "device": "Urządzenie wejściowe",
     "defaultDevice": "Domyślny mikrofon",
     "unnamedDevice": "Mikrofon",
+    "singstar": "Mikrofony SingStar (stereo)",
+    "singstarHint": "Dwa mikrofony na jednym odbiorniku: niebieski jest twój, czerwony śpiewa jako osobny gracz.",
+    "singstarRed": "Czerwony mikrofon SingStar",
     "level": "Poziom wejścia",
     "starting": "Uruchamianie mikrofonu…",
     "loading": "Ładowanie wykrywania wysokości dźwięku…",
@@ -731,6 +734,7 @@
     "error": {
       "denied": "Dostęp do mikrofonu został zablokowany. Zezwól na niego dla tej strony w przeglądarce i spróbuj ponownie.",
       "noDevice": "Nie znaleziono mikrofonu. Podłącz mikrofon lub wybierz inne urządzenie wejściowe.",
+      "oneChannel": "To wejście nie jest stereo: nie ma drugiego mikrofonu.",
       "failed": "Nie udało się uruchomić mikrofonu. Spróbuj ponownie.",
       "closed": "Ta impreza nie przyjmuje teraz nowych osób."
     },

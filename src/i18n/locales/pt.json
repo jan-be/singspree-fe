@@ -709,6 +709,9 @@
     "device": "Dispositivo de entrada",
     "defaultDevice": "Microfone padrão",
     "unnamedDevice": "Microfone",
+    "singstar": "Microfones SingStar (estéreo)",
+    "singstarHint": "Dois microfones em um receptor: o azul é o seu, o vermelho canta como um jogador próprio.",
+    "singstarRed": "Microfone SingStar vermelho",
     "level": "Nível de entrada",
     "starting": "Iniciando o microfone…",
     "loading": "Carregando a detecção de tom…",
@@ -727,6 +730,7 @@
     "error": {
       "denied": "O acesso ao microfone foi bloqueado. Permita-o para este site no navegador e tente de novo.",
       "noDevice": "Nenhum microfone encontrado. Conecte um ou escolha outro dispositivo de entrada.",
+      "oneChannel": "Esta entrada não é estéreo: não tem um segundo microfone.",
       "failed": "Não foi possível iniciar o microfone. Tente de novo.",
       "closed": "Esta festa não está aceitando gente nova agora."
     },

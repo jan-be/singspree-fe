@@ -132,6 +132,18 @@ describe('PitchFinderWorklet', () => {
     expect(chunks[0].volume).toBe(0);
   });
 
+  it('reads the channel asked for; one the input does not have is silence, not the first again', () => {
+    const loud = new Float32Array(128).fill(0.5), quiet = new Float32Array(128).fill(0.1);
+    const volume = (options: PitchWorkletOptions, input: Float32Array[]) => {
+      const w = makeWorklet(options);
+      for (let q = 0; q < 200; q++) w.process([input]);
+      return audioMessages(w).at(-1)?.volume;
+    };
+    expect(volume({}, [loud, quiet])).toBeCloseTo(0.5);
+    expect(volume({ channel: 1 }, [loud, quiet])).toBeCloseTo(0.1);
+    expect(volume({ channel: 1 }, [loud])).toBe(0);
+  });
+
   it('ignores a repeated "active" message (no window reset mid-stream)', () => {
     const w = makeWorklet();
     feed(w, 0.2);

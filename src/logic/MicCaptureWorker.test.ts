@@ -126,6 +126,25 @@ describe('MicCaptureWorker', () => {
     expect(report.age.p50).toBeGreaterThanOrEqual(15);
   });
 
+  it('reads the channel asked for; one the input does not have is silence, not the first again', async () => {
+    const left = tone(1), right = left.map((_, i) => 0.2 * Math.sin(2 * Math.PI * 330 * i / 48000));
+    const volumes = async (channel: number | undefined, planes: Float32Array[]) => {
+      posted.length = 0;
+      const frames = Array.from({ length: 50 }, (_, k): AudioFrame => ({
+        numberOfFrames: 480, numberOfChannels: planes.length, close: vi.fn(),
+        copyTo: (dest, { planeIndex }) => (dest as Float32Array).set(planes[planeIndex].subarray(k * 480, (k + 1) * 480)),
+      }));
+      const readable = new ReadableStream<AudioFrame>({ start: c => { frames.forEach(f => c.enqueue(f)); c.close(); } });
+      send({ type: 'start', readable, options: { ...OPTIONS, channel } });
+      await vi.waitFor(() => expect(chunksIn(posted).length).toBeGreaterThan(10));
+      return chunksIn(posted).at(-1)?.volume ?? NaN;
+    };
+    const rms = (x: Float32Array) => Math.sqrt(x.reduce((sum, v) => sum + v * v, 0) / x.length);
+    expect(await volumes(undefined, [left, right])).toBeCloseTo(rms(left), 1);
+    expect(await volumes(1, [left, right])).toBeCloseTo(rms(right), 2);
+    expect(await volumes(1, [left])).toBe(0);
+  });
+
   it('says so when the stream cannot be read at all', async () => {
     const src = frameSource(tone(1));
     send({ type: 'start', readable: src.readable, options: OPTIONS });

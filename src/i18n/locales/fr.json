@@ -709,6 +709,9 @@
     "device": "Périphérique d’entrée",
     "defaultDevice": "Micro par défaut",
     "unnamedDevice": "Microphone",
+    "singstar": "Micros SingStar (stéréo)",
+    "singstarHint": "Deux micros sur un récepteur : le bleu est le tien, le rouge chante comme un joueur à part.",
+    "singstarRed": "Micro SingStar rouge",
     "level": "Niveau d’entrée",
     "starting": "Démarrage du microphone…",
     "loading": "Chargement de la détection de hauteur…",
@@ -727,6 +730,7 @@
     "error": {
       "denied": "L’accès au microphone a été bloqué. Autorisez-le pour ce site dans le navigateur, puis réessayez.",
       "noDevice": "Aucun microphone trouvé. Branchez-en un ou choisissez un autre périphérique d’entrée.",
+      "oneChannel": "Cette entrée n’est pas stéréo : elle n’a pas de deuxième micro.",
       "failed": "Impossible de démarrer le microphone. Réessayez.",
       "closed": "Cette fête n’accepte personne de nouveau pour l’instant."
     },
