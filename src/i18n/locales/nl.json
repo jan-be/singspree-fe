@@ -735,7 +735,6 @@
     "lostOff": "Microfoon losgekoppeld. Hij staat nu uit.",
     "lostPitch": "De toonhoogtedetectie werkt niet meer, dus de microfoon staat nu uit. Zet hem weer aan om verder te zingen.",
     "saveRecordings": "Opnames bewaren",
-    "saveRecordingsHint": "Luister je nummers terug op je profiel.",
     "saveRecordingsHintGuest": "Luister je nummers terug op je profiel zodra je bent ingelogd."
   },
   "voices": {
@@ -925,7 +924,6 @@
     "friendsOnlyTitle": "Statistieken alleen voor vrienden",
     "friendsOnlyText": "{{username}} laat statistieken, beste nummers en prestaties alleen aan vrienden zien.",
     "recordingsLabel": "Opnames",
-    "recordingsHint": "Zolang ‘{{setting}}’ aan staat in het microfoonpaneel, worden de nummers die je zingt voor je bewaard: beluister ze bij {{best}} en {{recent}}.",
     "deleteRecordings": "Alle opnames verwijderen",
     "deleteRecordingsConfirm": "Allemaal verwijderen?",
     "recordingsDeleted": "Verwijderde opnames: {{count}}",
@@ -1059,7 +1057,7 @@
   "settings": {
     "title": "Instellingen",
     "viewProfile": "Profiel bekijken",
-    "saveRecordingsHint": "Op dit apparaat: bewaart elk nummer dat je zingt, om het op je profiel terug te luisteren.",
+    "saveRecordingsHint": "Bewaart de nummers die je zingt, zodat je ze op je profiel kunt beluisteren.",
     "experimental": "Experimenteel",
     "experimentalHint": "Dingen die we nog uitproberen. Ze kunnen veranderen of verdwijnen.",
     "influencerMode": "Influencermodus",
@@ -1093,7 +1091,7 @@
     "film": "Film mij",
     "waitingHint": "Wacht tot er een nummer speelt.",
     "needsMic": "Zing eerst mee met je microfoon.",
-    "needsRecordings": "Zet ‘Opnames bewaren’ aan in het microfoonpaneel: de video wordt gemaakt van je opname.",
+    "needsRecordings": "Zet ‘Opnames bewaren’ aan in de instellingen: de video wordt gemaakt van je opname.",
     "unsupported": "Deze browser kan niet filmen voor een gedeelde video.",
     "error": {
       "denied": "Cameratoegang is geblokkeerd. Sta die in de browser toe voor deze site en probeer het opnieuw.",

@@ -17,7 +17,7 @@ import {
 } from '../logic/authApi';
 import { appDomain } from '../GlobalConsts';
 import { inTvApp } from '../logic/tvApp';
-import { deleteAllTakes, loadSaveRecordings, storeSaveRecordings } from '../logic/takes';
+import { deleteAllTakes, savesRecordings } from '../logic/takes';
 import { errorMessage } from './AuthPage';
 import { useChartOffer } from '../logic/useChartOffer';
 import { getChartQuota, type ChartQuota } from '../logic/chartJobs';
@@ -86,15 +86,15 @@ const SECTION_LABELS: Record<PrivacyPart, string> = { stats: 'privacy.numbers', 
  * Who sees each part of your profile: everyone, friends, or only you
  * (logic/statsPrivacy.ts). Saved as soon as one is picked. The score you
  * sing in a party is the party's either way, which the note under the
- * choice says. Then your recordings: whether this browser keeps them (the
- * microphone panel's switch, logic/takes.ts) and deleting all of them.
+ * choice says. Then your recordings: whether your singing is
+ * recorded (logic/takes.ts) and deleting all of them.
  */
 const PrivacySection = () => {
   const { t } = useTranslation();
   const { user, setUser } = useAuth();
   const { busy, note, run } = useSaving();
   const takes = useSaving();
-  const [saveRecordings, setSaveRecordings] = useState(loadSaveRecordings);
+  const saveRecordings = savesRecordings(user);
   const confirmAll = useSecondClick();
   const settings = privacyOf(user);
 
@@ -125,7 +125,7 @@ const PrivacySection = () => {
         </div>
         <p className={`${hint} mt-3`}>{t('privacy.partyNote')}</p>
 
-        {/* This browser's switch, the same as the microphone panel's */}
+        {/* The account's, wherever it sings (guests, who cannot come here, have theirs in the microphone panel) */}
         <div className="mt-5 pt-4 border-t border-white/10 flex items-start justify-between gap-4">
           <div className="min-w-0">
             <div id="settings-save-recordings" className={settingName}>{t('mic.saveRecordings')}</div>
@@ -137,21 +137,19 @@ const PrivacySection = () => {
             aria-checked={saveRecordings}
             aria-labelledby="settings-save-recordings"
             aria-describedby="settings-save-recordings-hint"
+            disabled={busy}
             data-save-recordings=""
-            onClick={() => { storeSaveRecordings(!saveRecordings); setSaveRecordings(!saveRecordings); }}
+            onClick={() => run(async () => { setUser(await updateAccount({ saveRecordings: !saveRecordings })); }, t('privacy.saved'))}
             className="switch flex-shrink-0 mt-0.5"
           />
         </div>
 
-        <div className="mt-5 pt-4 border-t border-white/10">
-          <div className="flex items-start justify-between gap-3">
-            <p className={hint}>{t('privacy.recordingsHint', { setting: t('mic.saveRecordings'), best: t('profile.bestSongs'), recent: t('profile.recent') })}</p>
-            <NoteLine note={takes.note} className="flex-shrink-0" />
-          </div>
+        <div className="mt-4 flex items-center justify-between gap-3">
           <button type="button" onClick={() => confirmAll.press(deleteRecordings)} disabled={takes.busy} data-delete-all-takes="" aria-pressed={confirmAll.armed}
-            className={`${sm(btn.danger)} mt-3 ${confirmAll.armed ? 'text-red-200 bg-red-500/15 border-red-400/40 animate-pulse' : ''}`}>
+            className={`${sm(btn.danger)} ${confirmAll.armed ? 'text-red-200 bg-red-500/15 border-red-400/40 animate-pulse' : ''}`}>
             <TrashIcon />{confirmAll.armed ? t('privacy.deleteRecordingsConfirm') : t('privacy.deleteRecordings')}
           </button>
+          <NoteLine note={takes.note} className="flex-shrink-0" />
         </div>
       </div>
     </Section>

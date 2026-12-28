@@ -733,7 +733,6 @@
     "lostOff": "マイクの接続が切れました。現在マイクはオフです。",
     "lostPitch": "音程検出が停止したため、マイクはオフになっています。続けて歌うには、もう一度オンにしてください。",
     "saveRecordings": "録音を保存",
-    "saveRecordingsHint": "歌った曲をプロフィールで聴き直せます。",
     "saveRecordingsHintGuest": "ログインすると、歌った曲をプロフィールで聴き直せます。"
   },
   "voices": {
@@ -921,7 +920,6 @@
     "friendsOnlyTitle": "統計は友達にだけ公開",
     "friendsOnlyText": "{{username}} さんは統計、ベスト曲、実績を友達にだけ公開しています。",
     "recordingsLabel": "録音",
-    "recordingsHint": "マイクパネルの「{{setting}}」がオンの間、歌った曲はあなたのために保存され、「{{best}}」と「{{recent}}」で聴けます。",
     "deleteRecordings": "すべての録音を削除",
     "deleteRecordingsConfirm": "すべて削除？",
     "recordingsDeleted": "削除した録音: {{count}}",
@@ -1054,7 +1052,7 @@
   "settings": {
     "title": "設定",
     "viewProfile": "プロフィールを見る",
-    "saveRecordingsHint": "この端末で：歌った曲をすべて残し、プロフィールで聴き直せます。",
+    "saveRecordingsHint": "歌った曲を残し、プロフィールで聴けるようにします。",
     "experimental": "実験的機能",
     "experimentalHint": "まだ試している機能です。変更されたり、なくなったりすることがあります。",
     "influencerMode": "インフルエンサーモード",
@@ -1088,7 +1086,7 @@
     "film": "自分を撮影",
     "waitingHint": "曲の再生を待っています。",
     "needsMic": "先にマイクで歌に参加してください。",
-    "needsRecordings": "マイクパネルで「録音を保存」をオンにしてください。動画はあなたの録音から作られます。",
+    "needsRecordings": "設定で「録音を保存」をオンにしてください。動画はあなたの録音から作られます。",
     "unsupported": "このブラウザではシェア動画用の撮影ができません。",
     "error": {
       "denied": "カメラへのアクセスがブロックされました。ブラウザでこのサイトを許可してから、もう一度お試しください。",

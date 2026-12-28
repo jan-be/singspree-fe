@@ -735,7 +735,6 @@
     "lostOff": "Microphone disconnected. It is off now.",
     "lostPitch": "The pitch detection stopped working, so the microphone is off now. Switch it on again to go on singing.",
     "saveRecordings": "Save recordings",
-    "saveRecordingsHint": "Listen to your songs again on your profile.",
     "saveRecordingsHintGuest": "Listen to your songs again on your profile once you sign in."
   },
   "voices": {
@@ -925,7 +924,6 @@
     "friendsOnlyTitle": "Stats for friends only",
     "friendsOnlyText": "{{username}} shows their stats, best songs and achievements to friends only.",
     "recordingsLabel": "Recordings",
-    "recordingsHint": "While “{{setting}}” is on in the microphone panel, the songs you sing are kept for you to listen to under {{best}} and {{recent}}.",
     "deleteRecordings": "Delete all recordings",
     "deleteRecordingsConfirm": "Delete them all?",
     "recordingsDeleted": "Recordings deleted: {{count}}",
@@ -1962,7 +1960,7 @@
   "settings": {
     "title": "Settings",
     "viewProfile": "View profile",
-    "saveRecordingsHint": "On this device: keeps each song you sing, to listen to again on your profile.",
+    "saveRecordingsHint": "Keeps the songs you sing so you can listen to them on your profile.",
     "experimental": "Experimental",
     "experimentalHint": "Things we're still trying out. They may change or go away.",
     "influencerMode": "Influencer mode",
@@ -1996,7 +1994,7 @@
     "film": "Film me",
     "waitingHint": "Waiting for a song to play.",
     "needsMic": "Join singing with your microphone first.",
-    "needsRecordings": "Turn on “Save recordings” in the microphone panel: the video is made from your recording.",
+    "needsRecordings": "Turn on “Save recordings” in the settings: the video is made from your recording.",
     "unsupported": "This browser can't film for share videos.",
     "error": {
       "denied": "Camera access was blocked. Allow it for this site in the browser, then try again.",

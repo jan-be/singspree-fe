@@ -52,7 +52,8 @@ import { TOUR_CAP } from './PartyTour';
  *
  * "Save recordings" (saveRecordings, on unless turned off; logic/takes.ts):
  * on, each song sung here is kept to listen to on the singer's profile;
- * off, nothing is recorded at all.
+ * off, nothing is recorded at all. Only guests have the switch here: whoever is
+ * signed in has it in the settings, which guests cannot open.
  *
  * "My voice on the speakers" (voice, while the party has voices on;
  * usePartyVoices.ts): this microphone also plays through the host's speakers,
@@ -411,7 +412,8 @@ const MicPanel = ({
             />
           ))}
 
-          {onSaveRecordingsChange && (
+          {/* (signed in, it is in the settings: SettingsPage) */}
+          {onSaveRecordingsChange && !user && (
             <div>
               <div className="flex items-center justify-between gap-3">
                 <span id="mic-save-recordings" className="text-xs text-white/70">{t('mic.saveRecordings')}</span>
@@ -427,7 +429,7 @@ const MicPanel = ({
                 />
               </div>
               <p id="mic-save-recordings-hint" className="mt-1 text-xs text-white/45 leading-snug">
-                {t(user ? 'mic.saveRecordingsHint' : 'mic.saveRecordingsHintGuest')}
+                {t('mic.saveRecordingsHintGuest')}
               </p>
             </div>
           )}

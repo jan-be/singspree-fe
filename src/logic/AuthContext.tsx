@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import i18n from 'i18next';
 import { getMe, getMyBest, logout as apiLogout, updateAccount, type BestScores, type Me } from './authApi';
 import { flushPlaylists, setPlaylistsAccount } from './playlists';
+import { loadSaveRecordings, storeSaveRecordings } from './takes';
 
 /** What useAuth gives */
 export interface AuthContextValue {
@@ -96,6 +97,18 @@ export const AuthProvider = ({ children }: { children?: React.ReactNode }) => {
     tell();
     i18n.on('languageChanged', tell);
     return () => { i18n.off('languageChanged', tell); };
+  }, [user]);
+
+  // "Save recordings" is the account's (logic/takes.ts). It was each browser's own switch until Dec 2026: one that
+  // is off here goes to an account that never chose. What the account has is kept here too, for the page's first
+  // moments and for singing on signed out.
+  const recordingsTold = useRef<number | null>(null);
+  useEffect(() => {
+    if (!user || user.saveRecordings === undefined) return; // (a backend from before)
+    if (user.saveRecordings !== null) { storeSaveRecordings(user.saveRecordings); return; }
+    if (loadSaveRecordings() || recordingsTold.current === user.id) return;
+    recordingsTold.current = user.id;
+    updateAccount({ saveRecordings: false }).catch(() => { recordingsTold.current = null; /* offline: the next answer to /auth/me tries again */ });
   }, [user]);
 
   // The playlists are the account's while it is signed in (logic/playlists.ts), this browser's when signed out

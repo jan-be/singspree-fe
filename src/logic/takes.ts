@@ -1,26 +1,37 @@
 import { apiUrl } from '../GlobalConsts';
-import { ApiError, answer, call, request } from './authApi';
+import { ApiError, answer, call, request, type Me } from './authApi';
 import type { MelodyNote } from './shareImage';
 
 /**
  * Takes: the recordings of your singing you keep (backend takes.ts,
- * routes/takes.ts). The microphone panel's "Save recordings" switch, on
- * unless turned off, decides whether this browser records at all: off, it
- * neither records nor uploads any audio. (The pitch the scoring runs on goes to
- * the server either way, which keeps it with the score: backend playSamples.ts.)
- * On, each song you sing is uploaded
- * with your guest id or account and the play it belongs to, so your profile
- * can play it back over the song's backing track, and the score screen can
- * make a short video of it to share.
+ * routes/takes.ts). "Save recordings", on unless turned off, decides whether
+ * your singing is recorded at all: off, no audio is recorded or uploaded. (The
+ * pitch the scoring runs on goes to the server either way, which keeps it with
+ * the score: backend playSamples.ts.) It is the account's setting, wherever it
+ * sings (SettingsPage; the server keeps nothing it is sent against it). A guest
+ * has no account: theirs is this browser's, a switch in the microphone panel.
+ * On, each song you sing is uploaded with your guest id or account and the play
+ * it belongs to, so your profile can play it back over the song's backing track,
+ * and the score screen can make a short video of it to share.
  */
 const KEY = 'singspree_save_recordings';
 
-/** Whether this browser saves recordings (on unless it was turned off) */
+/** This browser's own switch: a guest's, and what the account signed in here last had (AuthContext), known before /auth/me answers */
 export const loadSaveRecordings = () => {
   try { return localStorage.getItem(KEY) !== '0'; } catch { return true; }
 };
 export const storeSaveRecordings = (on: boolean) => {
   try { localStorage.setItem(KEY, on ? '1' : '0'); } catch { /* the switch still holds for this page */ }
+};
+
+/** Whether the singer's songs are recorded: as the account says, for a guest (and an account that never chose) as this browser does */
+export const savesRecordings = (user: Pick<Me, 'saveRecordings'> | null, browser = loadSaveRecordings()): boolean => user?.saveRecordings ?? browser;
+
+/** Tells when this browser's switch changes in another tab (the settings, beside a party: AuthContext); returns how to stop */
+export const watchSaveRecordings = (onChange: (on: boolean) => void) => {
+  const listen = (e: StorageEvent) => { if (e.key === KEY || e.key === null) onChange(loadSaveRecordings()); };
+  window.addEventListener('storage', listen);
+  return () => window.removeEventListener('storage', listen);
 };
 
 /**

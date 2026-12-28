@@ -735,7 +735,6 @@
     "lostOff": "Nadiskonekta ang mikropono. Naka-off na ito ngayon.",
     "lostPitch": "Huminto sa paggana ang pitch detection, kaya naka-off na ang mikropono. I-on ito ulit para magpatuloy sa pagkanta.",
     "saveRecordings": "I-save ang mga recording",
-    "saveRecordingsHint": "Pakinggan ulit ang mga kanta mo sa profile mo.",
     "saveRecordingsHintGuest": "Pakinggan ulit ang mga kanta mo sa profile mo kapag naka-sign in ka na."
   },
   "voices": {
@@ -925,7 +924,6 @@
     "friendsOnlyTitle": "Stats para sa mga kaibigan lang",
     "friendsOnlyText": "Ipinapakita lang ni {{username}} ang kanyang stats, pinakamagagaling na kanta at mga achievement sa mga kaibigan.",
     "recordingsLabel": "Mga recording",
-    "recordingsHint": "Habang naka-on ang “{{setting}}” sa panel ng mikropono, itinatabi para sa iyo ang mga kantang kinakanta mo: pakinggan sila sa {{best}} at {{recent}}.",
     "deleteRecordings": "Burahin lahat ng recording",
     "deleteRecordingsConfirm": "Burahin lahat?",
     "recordingsDeleted": "Mga binurang recording: {{count}}",
@@ -1059,7 +1057,7 @@
   "settings": {
     "title": "Mga setting",
     "viewProfile": "Tingnan ang profile",
-    "saveRecordingsHint": "Sa device na ito: itinatabi ang bawat kantang kinakanta mo, para mapakinggan ulit sa profile mo.",
+    "saveRecordingsHint": "Itinatabi ang mga kantang kinakanta mo para mapakinggan sa profile mo.",
     "experimental": "Eksperimental",
     "experimentalHint": "Mga bagay na sinusubukan pa namin. Puwedeng magbago o mawala ang mga ito.",
     "influencerMode": "Influencer mode",
@@ -1093,7 +1091,7 @@
     "film": "I-film ako",
     "waitingHint": "Naghihintay na tumugtog ang kanta.",
     "needsMic": "Sumali muna sa pagkanta gamit ang mikropono mo.",
-    "needsRecordings": "I-on ang “I-save ang mga recording” sa panel ng mikropono: ginagawa ang video mula sa recording mo.",
+    "needsRecordings": "I-on ang “I-save ang mga recording” sa mga setting: ginagawa ang video mula sa recording mo.",
     "unsupported": "Hindi makakapag-film ang browser na ito para sa mga share video.",
     "error": {
       "denied": "Naka-block ang access sa camera. Payagan ito para sa site na ito sa browser, saka subukang muli.",

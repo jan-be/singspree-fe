@@ -735,7 +735,6 @@
     "lostOff": "Mikrofonun bağlantısı kesildi. Mikrofon şimdi kapalı.",
     "lostPitch": "Ses perdesi algılama durdu, bu yüzden mikrofon şimdi kapalı. Söylemeye devam etmek için tekrar aç.",
     "saveRecordings": "Kayıtları sakla",
-    "saveRecordingsHint": "Şarkılarını profilinde tekrar dinle.",
     "saveRecordingsHintGuest": "Giriş yaptıktan sonra şarkılarını profilinde tekrar dinle."
   },
   "voices": {
@@ -925,7 +924,6 @@
     "friendsOnlyTitle": "İstatistikler yalnızca arkadaşlara açık",
     "friendsOnlyText": "{{username}} istatistiklerini, en iyi şarkılarını ve başarımlarını yalnızca arkadaşlarına gösteriyor.",
     "recordingsLabel": "Kayıtlar",
-    "recordingsHint": "Mikrofon panelinde “{{setting}}” açık olduğu sürece söylediğin şarkılar senin için saklanır: onları {{best}} ve {{recent}} bölümlerinde dinleyebilirsin.",
     "deleteRecordings": "Tüm kayıtları sil",
     "deleteRecordingsConfirm": "Hepsi silinsin mi?",
     "recordingsDeleted": "Silinen kayıtlar: {{count}}",
@@ -1059,7 +1057,7 @@
   "settings": {
     "title": "Ayarlar",
     "viewProfile": "Profili gör",
-    "saveRecordingsHint": "Bu cihazda: söylediğin her şarkıyı, profilinde tekrar dinleyebilmen için saklar.",
+    "saveRecordingsHint": "Söylediğin şarkıları, profilinde dinleyebilmen için saklar.",
     "experimental": "Deneysel",
     "experimentalHint": "Hâlâ denediğimiz şeyler. Değişebilir ya da kaldırılabilirler.",
     "influencerMode": "Influencer modu",
@@ -1093,7 +1091,7 @@
     "film": "Beni çek",
     "waitingHint": "Bir şarkının çalması bekleniyor.",
     "needsMic": "Önce mikrofonunla şarkıya katıl.",
-    "needsRecordings": "Mikrofon panelinde “Kayıtları sakla” seçeneğini aç: video senin kaydından yapılır.",
+    "needsRecordings": "Ayarlarda “Kayıtları sakla” seçeneğini aç: video senin kaydından yapılır.",
     "unsupported": "Bu tarayıcı paylaşım videoları için çekim yapamıyor.",
     "error": {
       "denied": "Kamera erişimi engellendi. Tarayıcıda bu site için izin ver ve tekrar dene.",

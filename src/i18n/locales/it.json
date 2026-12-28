@@ -735,7 +735,6 @@
     "lostOff": "Microfono scollegato. Ora è spento.",
     "lostPitch": "Il rilevamento dell’intonazione ha smesso di funzionare, quindi il microfono ora è spento. Riaccendilo per continuare a cantare.",
     "saveRecordings": "Salva le registrazioni",
-    "saveRecordingsHint": "Riascolta le tue canzoni sul tuo profilo.",
     "saveRecordingsHintGuest": "Riascolta le tue canzoni sul tuo profilo dopo aver effettuato l’accesso."
   },
   "voices": {
@@ -925,7 +924,6 @@
     "friendsOnlyTitle": "Statistiche solo per gli amici",
     "friendsOnlyText": "{{username}} mostra statistiche, canzoni migliori e traguardi solo agli amici.",
     "recordingsLabel": "Registrazioni",
-    "recordingsHint": "Finché «{{setting}}» è attivo nel pannello del microfono, le canzoni che canti vengono conservate per te: ascoltale in {{best}} e {{recent}}.",
     "deleteRecordings": "Elimina tutte le registrazioni",
     "deleteRecordingsConfirm": "Eliminarle tutte?",
     "recordingsDeleted": "Registrazioni eliminate: {{count}}",
@@ -1059,7 +1057,7 @@
   "settings": {
     "title": "Impostazioni",
     "viewProfile": "Vedi profilo",
-    "saveRecordingsHint": "Su questo dispositivo: conserva ogni canzone che canti, per riascoltarla sul tuo profilo.",
+    "saveRecordingsHint": "Conserva le canzoni che canti, così puoi ascoltarle sul tuo profilo.",
     "experimental": "Sperimentale",
     "experimentalHint": "Cose che stiamo ancora provando. Potrebbero cambiare o sparire.",
     "influencerMode": "Modalità influencer",
@@ -1093,7 +1091,7 @@
     "film": "Riprendimi",
     "waitingHint": "In attesa che parta una canzone.",
     "needsMic": "Prima inizia a cantare con il tuo microfono.",
-    "needsRecordings": "Attiva «Salva le registrazioni» nel pannello del microfono: il video viene creato dalla tua registrazione.",
+    "needsRecordings": "Attiva «Salva le registrazioni» nelle impostazioni: il video viene creato dalla tua registrazione.",
     "unsupported": "Questo browser non può riprendere per i video condivisi.",
     "error": {
       "denied": "L’accesso alla fotocamera è stato bloccato. Consentilo per questo sito nel browser e riprova.",

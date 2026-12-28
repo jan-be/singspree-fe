@@ -735,7 +735,6 @@
     "lostOff": "Micrófono desconectado. Ahora está desactivado.",
     "lostPitch": "La detección de tono dejó de funcionar, así que el micrófono está desactivado. Actívalo de nuevo para seguir cantando.",
     "saveRecordings": "Guardar grabaciones",
-    "saveRecordingsHint": "Vuelve a escuchar tus canciones en tu perfil.",
     "saveRecordingsHintGuest": "Vuelve a escuchar tus canciones en tu perfil cuando inicies sesión."
   },
   "voices": {
@@ -925,7 +924,6 @@
     "friendsOnlyTitle": "Estadísticas solo para amigos",
     "friendsOnlyText": "{{username}} solo muestra sus estadísticas, mejores canciones y logros a sus amigos.",
     "recordingsLabel": "Grabaciones",
-    "recordingsHint": "Mientras «{{setting}}» esté activado en el panel del micrófono, las canciones que cantas se guardan para que las escuches en {{best}} y {{recent}}.",
     "deleteRecordings": "Eliminar todas las grabaciones",
     "deleteRecordingsConfirm": "¿Eliminarlas todas?",
     "recordingsDeleted": "Grabaciones eliminadas: {{count}}",
@@ -1059,7 +1057,7 @@
   "settings": {
     "title": "Ajustes",
     "viewProfile": "Ver perfil",
-    "saveRecordingsHint": "En este dispositivo: guarda cada canción que cantas para que vuelvas a escucharla en tu perfil.",
+    "saveRecordingsHint": "Guarda las canciones que cantas para que puedas escucharlas en tu perfil.",
     "experimental": "Experimental",
     "experimentalHint": "Cosas que todavía estamos probando. Pueden cambiar o desaparecer.",
     "influencerMode": "Modo influencer",
@@ -1093,7 +1091,7 @@
     "film": "Grabarme",
     "waitingHint": "Esperando a que suene una canción.",
     "needsMic": "Primero únete a cantar con tu micrófono.",
-    "needsRecordings": "Activa «Guardar grabaciones» en el panel del micrófono: el vídeo se hace a partir de tu grabación.",
+    "needsRecordings": "Activa «Guardar grabaciones» en los ajustes: el vídeo se hace a partir de tu grabación.",
     "unsupported": "Este navegador no puede grabar para vídeos compartidos.",
     "error": {
       "denied": "Se bloqueó el acceso a la cámara. Permítelo para este sitio en el navegador y vuelve a intentarlo.",

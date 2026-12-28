@@ -735,7 +735,6 @@
     "lostOff": "Mikrofon getrennt. Es ist jetzt aus.",
     "lostPitch": "Die Tonerkennung funktioniert nicht mehr, deshalb ist das Mikrofon jetzt aus. Schalte es wieder ein, um weiterzusingen.",
     "saveRecordings": "Aufnahmen speichern",
-    "saveRecordingsHint": "Hör dir deine Songs auf deinem Profil noch einmal an.",
     "saveRecordingsHintGuest": "Hör dir deine Songs auf deinem Profil noch einmal an, sobald du angemeldet bist."
   },
   "voices": {
@@ -925,7 +924,6 @@
     "friendsOnlyTitle": "Statistiken nur für Freunde",
     "friendsOnlyText": "{{username}} zeigt Statistiken, beste Songs und Erfolge nur Freunden.",
     "recordingsLabel": "Aufnahmen",
-    "recordingsHint": "Solange „{{setting}}“ im Mikrofon-Menü an ist, werden die Songs, die du singst, für dich aufbewahrt. Anhören kannst du sie unter {{best}} und {{recent}}.",
     "deleteRecordings": "Alle Aufnahmen löschen",
     "deleteRecordingsConfirm": "Wirklich alle löschen?",
     "recordingsDeleted": "Gelöschte Aufnahmen: {{count}}",
@@ -1962,7 +1960,7 @@
   "settings": {
     "title": "Einstellungen",
     "viewProfile": "Profil ansehen",
-    "saveRecordingsHint": "Auf diesem Gerät: Bewahrt jeden Song auf, den du singst, damit du ihn dir auf deinem Profil noch einmal anhören kannst.",
+    "saveRecordingsHint": "Bewahrt die Songs auf, die du singst, damit du sie dir auf deinem Profil anhören kannst.",
     "experimental": "Experimentell",
     "experimentalHint": "Dinge, die wir noch ausprobieren. Sie können sich ändern oder wieder verschwinden.",
     "influencerMode": "Influencer-Modus",
@@ -1996,7 +1994,7 @@
     "film": "Mich filmen",
     "waitingHint": "Wartet, bis ein Song läuft.",
     "needsMic": "Sing zuerst mit deinem Mikrofon mit.",
-    "needsRecordings": "Schalte „Aufnahmen speichern“ im Mikrofon-Menü ein: Das Video wird aus deiner Aufnahme gemacht.",
+    "needsRecordings": "Schalte „Aufnahmen speichern“ in den Einstellungen ein: Das Video wird aus deiner Aufnahme gemacht.",
     "unsupported": "Dieser Browser kann nicht für Share-Videos filmen.",
     "error": {
       "denied": "Der Kamerazugriff wurde blockiert. Erlaube ihn für diese Seite im Browser und versuch es noch einmal.",

@@ -735,7 +735,6 @@
     "lostOff": "Microfone desconectado. Agora ele está desligado.",
     "lostPitch": "A detecção de tom parou de funcionar, então o microfone está desligado. Ligue-o de novo para continuar cantando.",
     "saveRecordings": "Salvar gravações",
-    "saveRecordingsHint": "Ouça suas músicas de novo no seu perfil.",
     "saveRecordingsHintGuest": "Ouça suas músicas de novo no seu perfil depois de entrar."
   },
   "voices": {
@@ -925,7 +924,6 @@
     "friendsOnlyTitle": "Estatísticas só para amigos",
     "friendsOnlyText": "{{username}} mostra as estatísticas, as melhores músicas e as conquistas só para os amigos.",
     "recordingsLabel": "Gravações",
-    "recordingsHint": "Enquanto “{{setting}}” estiver ligado no painel do microfone, as músicas que você canta ficam guardadas para você ouvir em {{best}} e {{recent}}.",
     "deleteRecordings": "Excluir todas as gravações",
     "deleteRecordingsConfirm": "Excluir todas?",
     "recordingsDeleted": "Gravações excluídas: {{count}}",
@@ -1059,7 +1057,7 @@
   "settings": {
     "title": "Configurações",
     "viewProfile": "Ver perfil",
-    "saveRecordingsHint": "Neste dispositivo: guarda cada música que você canta, para ouvir de novo no seu perfil.",
+    "saveRecordingsHint": "Guarda as músicas que você canta para ouvir no seu perfil.",
     "experimental": "Experimental",
     "experimentalHint": "Coisas que ainda estamos testando. Podem mudar ou sumir.",
     "influencerMode": "Modo influencer",
@@ -1093,7 +1091,7 @@
     "film": "Me filmar",
     "waitingHint": "Esperando uma música tocar.",
     "needsMic": "Primeiro cante junto com seu microfone.",
-    "needsRecordings": "Ative “Salvar gravações” no painel do microfone: o vídeo é feito a partir da sua gravação.",
+    "needsRecordings": "Ative “Salvar gravações” nas configurações: o vídeo é feito a partir da sua gravação.",
     "unsupported": "Este navegador não consegue filmar para vídeos compartilhados.",
     "error": {
       "denied": "O acesso à câmera foi bloqueado. Permita-o para este site no navegador e tente de novo.",

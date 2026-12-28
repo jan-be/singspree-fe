@@ -739,7 +739,6 @@
     "lostOff": "Mikrofon odłączony. Jest teraz wyłączony.",
     "lostPitch": "Wykrywanie wysokości dźwięku przestało działać, więc mikrofon jest teraz wyłączony. Włącz go ponownie, aby śpiewać dalej.",
     "saveRecordings": "Zapisuj nagrania",
-    "saveRecordingsHint": "Odsłuchaj swoje piosenki w profilu.",
     "saveRecordingsHintGuest": "Odsłuchaj swoje piosenki w profilu po zalogowaniu."
   },
   "voices": {
@@ -933,7 +932,6 @@
     "friendsOnlyTitle": "Statystyki tylko dla znajomych",
     "friendsOnlyText": "{{username}} pokazuje statystyki, najlepsze piosenki i osiągnięcia tylko znajomym.",
     "recordingsLabel": "Nagrania",
-    "recordingsHint": "Dopóki „{{setting}}” jest włączone w panelu mikrofonu, śpiewane przez ciebie piosenki są zachowywane: odsłuchasz je w sekcjach {{best}} i {{recent}}.",
     "deleteRecordings": "Usuń wszystkie nagrania",
     "deleteRecordingsConfirm": "Usunąć wszystkie?",
     "recordingsDeleted": "Usunięte nagrania: {{count}}",
@@ -1069,7 +1067,7 @@
   "settings": {
     "title": "Ustawienia",
     "viewProfile": "Zobacz profil",
-    "saveRecordingsHint": "Na tym urządzeniu: zachowuje każdą piosenkę, którą śpiewasz, do ponownego odsłuchania w profilu.",
+    "saveRecordingsHint": "Zachowuje piosenki, które śpiewasz, aby można było ich posłuchać w profilu.",
     "experimental": "Eksperymentalne",
     "experimentalHint": "Rzeczy, które wciąż testujemy. Mogą się zmienić lub zniknąć.",
     "influencerMode": "Tryb influencera",
@@ -1103,7 +1101,7 @@
     "film": "Nagrywaj mnie",
     "waitingHint": "Czeka, aż zacznie się piosenka.",
     "needsMic": "Najpierw dołącz do śpiewania z mikrofonem.",
-    "needsRecordings": "Włącz „Zapisuj nagrania” w panelu mikrofonu: wideo powstaje z twojego nagrania.",
+    "needsRecordings": "Włącz „Zapisuj nagrania” w ustawieniach: wideo powstaje z twojego nagrania.",
     "unsupported": "Ta przeglądarka nie może nagrywać do udostępnianych wideo.",
     "error": {
       "denied": "Dostęp do kamery został zablokowany. Zezwól na niego dla tej strony w przeglądarce i spróbuj ponownie.",

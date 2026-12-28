@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach, assert } from 'vitest';
 import { UserAudioRecorder } from './AudioRecorder';
-import { loadSaveRecordings, storeSaveRecordings, makeShareVideo, deleteTake, takeAudioBlob, takeAudioUrl } from './takes';
+import { loadSaveRecordings, savesRecordings, storeSaveRecordings, makeShareVideo, deleteTake, takeAudioBlob, takeAudioUrl } from './takes';
 
 /** What the stand-ins for fetch below are called with */
 type FetchInit = { method: string; body: FormData };
@@ -19,6 +19,17 @@ describe('Save recordings switch', () => {
     expect(loadSaveRecordings()).toBe(false);
     storeSaveRecordings(true);
     expect(loadSaveRecordings()).toBe(true);
+  });
+
+  it('is the account\'s when signed in, whatever this browser says; one that never chose goes by the browser', () => {
+    storeSaveRecordings(false);
+    expect(savesRecordings(null)).toBe(false);
+    expect(savesRecordings({ saveRecordings: true })).toBe(true);
+    expect(savesRecordings({ saveRecordings: null })).toBe(false);
+    expect(savesRecordings({})).toBe(false); // (a backend from before)
+    storeSaveRecordings(true);
+    expect(savesRecordings({ saveRecordings: false })).toBe(false);
+    expect(savesRecordings({ saveRecordings: null })).toBe(true);
   });
 
   it('is on where the browser keeps no storage', () => {

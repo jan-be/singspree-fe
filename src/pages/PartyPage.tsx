@@ -105,7 +105,7 @@ import { loadNoteNames } from "../logic/noteNames";
 import { loadTranslationLang, translatable, useLyricsTranslation, useTranslationLang } from "../logic/lyricsTranslation";
 import { canPickOutput, createVocalsOutput, loadVocalsDevice, storeVocalsDevice, type OutputDevice, type VocalsOutput, type VocalsOutputState } from "../logic/vocalsOutput";
 import { loadLyricRows } from "../logic/lyricRows";
-import { loadSaveRecordings, storeSaveRecordings, takeMoment } from "../logic/takes";
+import { loadSaveRecordings, savesRecordings, storeSaveRecordings, takeMoment, watchSaveRecordings } from "../logic/takes";
 import { DEFAULT_DIFFICULTY, TOLERANCE, loadDifficulty, storeDifficulty, type Difficulty } from "../logic/difficulty";
 import { CAMERA_LATENCY_S, cameraAction, cameraEncoderSupported, createCameraFilm, type CameraFilm } from "../logic/cameraClip";
 import CameraButton, { CameraPreview } from "../components/CameraButton";
@@ -610,8 +610,9 @@ const PartyPage = () => {
   micActiveRef.current = micActive;
   const stopMicRef = useRef<MicInput['stopMicInput'] | null>(null);
   const micRecorderRef = useRef<MicRecorder | null>(null);
-  // "Save recordings" (logic/takes.ts): off, this page records nothing at all
-  const [saveRecordings, setSaveRecordings] = useState(loadSaveRecordings);
+  // "Save recordings" (logic/takes.ts): off, this page records nothing at all. The account's setting; a guest's is this browser's
+  const [browserSaves, setBrowserSaves] = useState(loadSaveRecordings);
+  const saveRecordings = savesRecordings(authUser, browserSaves);
   const saveRecordingsRef = useRef(saveRecordings);
   // The level I sing at (the microphone panel's slider, kept in this browser;
   // this page's other microphones follow it), and everyone's: each singer's
@@ -2674,18 +2675,21 @@ const PartyPage = () => {
     if (wssRef.current) sendPlayerDifficulty(wssRef.current, level);
   }, []);
 
-  // The microphone panel's "Save recordings": off drops the take of the song on
+  // "Save recordings" switched: off drops the take of the song on
   // (nothing of it is uploaded) and records nothing more; on records the rest
   // of the song on, if the microphone is open
-  const handleSaveRecordingsChange = useCallback((on: boolean) => {
-    saveRecordingsRef.current = on;
-    setSaveRecordings(on);
-    storeSaveRecordings(on);
-    if (!on) micRecorderRef.current?.discard();
+  useEffect(() => {
+    if (saveRecordingsRef.current === saveRecordings) return;
+    saveRecordingsRef.current = saveRecordings;
+    if (!saveRecordings) micRecorderRef.current?.discard();
     else if (micRecorderRef.current && !micRecorderRef.current.isRecording) {
       startRecordingIfActive(activeSongIdRef.current, songInfoRef.current, lyricDataRef.current);
     }
-  }, [startRecordingIfActive]);
+  }, [saveRecordings, startRecordingIfActive]);
+  // (the guest's switch in the microphone panel)
+  const handleSaveRecordingsChange = useCallback((on: boolean) => { storeSaveRecordings(on); setBrowserSaves(on); }, []);
+  // Changed in the settings in another tab: it holds here at once, for the song on too
+  useEffect(() => watchSaveRecordings(on => { setBrowserSaves(on); refreshAuth(); }), [refreshAuth]);
 
   // A new play begins: the last one's notes, board and score screen go
   const clearPlay = useCallback(() => {

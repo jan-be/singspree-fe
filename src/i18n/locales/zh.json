@@ -733,7 +733,6 @@
     "lostOff": "麦克风已断开，现在已关闭。",
     "lostPitch": "音高识别停止工作了，所以麦克风现在已关闭。重新打开即可继续唱。",
     "saveRecordings": "保存录音",
-    "saveRecordingsHint": "在个人主页重听你唱过的歌。",
     "saveRecordingsHintGuest": "登录后可在个人主页重听你唱过的歌。"
   },
   "voices": {
@@ -921,7 +920,6 @@
     "friendsOnlyTitle": "统计数据仅限好友",
     "friendsOnlyText": "{{username}} 只向好友公开统计数据、最佳歌曲和成就。",
     "recordingsLabel": "录音",
-    "recordingsHint": "只要麦克风面板中的“{{setting}}”开着，你唱的歌就会为你保存，可以在“{{best}}”和“{{recent}}”中收听。",
     "deleteRecordings": "删除所有录音",
     "deleteRecordingsConfirm": "全部删除？",
     "recordingsDeleted": "已删除的录音：{{count}}",
@@ -1054,7 +1052,7 @@
   "settings": {
     "title": "设置",
     "viewProfile": "查看主页",
-    "saveRecordingsHint": "在此设备上：保存你唱的每首歌，可在个人主页重听。",
+    "saveRecordingsHint": "保存你唱的歌，可在个人主页收听。",
     "experimental": "实验功能",
     "experimentalHint": "我们仍在尝试的功能，可能会更改或移除。",
     "influencerMode": "网红模式",
@@ -1088,7 +1086,7 @@
     "film": "拍我",
     "waitingHint": "正在等待歌曲播放。",
     "needsMic": "请先用麦克风加入演唱。",
-    "needsRecordings": "请在麦克风面板中打开“保存录音”：视频由你的录音生成。",
+    "needsRecordings": "请在设置中打开“保存录音”：视频由你的录音生成。",
     "unsupported": "此浏览器无法为分享视频拍摄。",
     "error": {
       "denied": "摄像头访问被阻止。请在浏览器中允许此网站使用摄像头，然后重试。",

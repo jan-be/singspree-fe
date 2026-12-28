@@ -735,7 +735,6 @@
     "lostOff": "Mikrofonen kopplades från. Den är av nu.",
     "lostPitch": "Tonhöjdsigenkänningen slutade fungera, så mikrofonen är av nu. Slå på den igen för att fortsätta sjunga.",
     "saveRecordings": "Spara inspelningar",
-    "saveRecordingsHint": "Lyssna på dina låtar igen på din profil.",
     "saveRecordingsHintGuest": "Lyssna på dina låtar igen på din profil när du har loggat in."
   },
   "voices": {
@@ -925,7 +924,6 @@
     "friendsOnlyTitle": "Statistik bara för vänner",
     "friendsOnlyText": "{{username}} visar sin statistik, sina bästa låtar och prestationer bara för vänner.",
     "recordingsLabel": "Inspelningar",
-    "recordingsHint": "Så länge ”{{setting}}” är på i mikrofonpanelen sparas låtarna du sjunger åt dig: lyssna på dem under {{best}} och {{recent}}.",
     "deleteRecordings": "Radera alla inspelningar",
     "deleteRecordingsConfirm": "Radera alla?",
     "recordingsDeleted": "Raderade inspelningar: {{count}}",
@@ -1059,7 +1057,7 @@
   "settings": {
     "title": "Inställningar",
     "viewProfile": "Visa profil",
-    "saveRecordingsHint": "På den här enheten: sparar varje låt du sjunger, så att du kan lyssna på den igen på din profil.",
+    "saveRecordingsHint": "Sparar låtarna du sjunger så att du kan lyssna på dem på din profil.",
     "experimental": "Experimentellt",
     "experimentalHint": "Saker vi fortfarande testar. De kan ändras eller försvinna.",
     "influencerMode": "Influencerläge",
@@ -1093,7 +1091,7 @@
     "film": "Filma mig",
     "waitingHint": "Väntar på att en låt ska spelas.",
     "needsMic": "Börja sjunga med din mikrofon först.",
-    "needsRecordings": "Slå på ”Spara inspelningar” i mikrofonpanelen: videon görs av din inspelning.",
+    "needsRecordings": "Slå på ”Spara inspelningar” i inställningarna: videon görs av din inspelning.",
     "unsupported": "Den här webbläsaren kan inte filma för delade videor.",
     "error": {
       "denied": "Kameraåtkomsten blockerades. Tillåt den för den här webbplatsen i webbläsaren och försök igen.",

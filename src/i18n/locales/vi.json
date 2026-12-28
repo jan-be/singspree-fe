@@ -733,7 +733,6 @@
     "lostOff": "Micro đã ngắt kết nối. Micro hiện đang tắt.",
     "lostPitch": "Tính năng nhận diện cao độ đã ngừng hoạt động nên micro hiện đang tắt. Hãy bật lại để hát tiếp.",
     "saveRecordings": "Lưu bản ghi âm",
-    "saveRecordingsHint": "Nghe lại các bài bạn hát trên hồ sơ.",
     "saveRecordingsHintGuest": "Nghe lại các bài bạn hát trên hồ sơ sau khi đăng nhập."
   },
   "voices": {
@@ -921,7 +920,6 @@
     "friendsOnlyTitle": "Thống kê chỉ dành cho bạn bè",
     "friendsOnlyText": "{{username}} chỉ cho bạn bè xem thống kê, bài hay nhất và thành tích của mình.",
     "recordingsLabel": "Bản ghi âm",
-    "recordingsHint": "Khi “{{setting}}” đang bật trong bảng micro, các bài bạn hát được giữ lại cho bạn: nghe lại trong {{best}} và {{recent}}.",
     "deleteRecordings": "Xóa tất cả bản ghi âm",
     "deleteRecordingsConfirm": "Xóa tất cả?",
     "recordingsDeleted": "Đã xóa bản ghi âm: {{count}}",
@@ -1054,7 +1052,7 @@
   "settings": {
     "title": "Cài đặt",
     "viewProfile": "Xem hồ sơ",
-    "saveRecordingsHint": "Trên thiết bị này: lưu lại mỗi bài bạn hát để nghe lại trên hồ sơ của bạn.",
+    "saveRecordingsHint": "Lưu lại các bài bạn hát để nghe trên hồ sơ của bạn.",
     "experimental": "Thử nghiệm",
     "experimentalHint": "Những tính năng chúng tôi vẫn đang thử. Chúng có thể thay đổi hoặc biến mất.",
     "influencerMode": "Chế độ influencer",
@@ -1088,7 +1086,7 @@
     "film": "Quay tôi",
     "waitingHint": "Đang chờ phát bài hát.",
     "needsMic": "Hãy tham gia hát bằng micro của bạn trước.",
-    "needsRecordings": "Bật “Lưu bản ghi âm” trong bảng micro: video được tạo từ bản thu của bạn.",
+    "needsRecordings": "Bật “Lưu bản ghi âm” trong phần cài đặt: video được tạo từ bản thu của bạn.",
     "unsupported": "Trình duyệt này không quay được video để chia sẻ.",
     "error": {
       "denied": "Quyền truy cập camera đã bị chặn. Hãy cho phép trang này trong trình duyệt rồi thử lại.",

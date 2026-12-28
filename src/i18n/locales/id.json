@@ -733,7 +733,6 @@
     "lostOff": "Mikrofon terputus. Sekarang mikrofon mati.",
     "lostPitch": "Deteksi nada berhenti bekerja, jadi mikrofon sekarang mati. Nyalakan lagi untuk lanjut bernyanyi.",
     "saveRecordings": "Simpan rekaman",
-    "saveRecordingsHint": "Dengarkan lagi lagumu di profilmu.",
     "saveRecordingsHintGuest": "Dengarkan lagi lagumu di profilmu setelah kamu masuk."
   },
   "voices": {
@@ -921,7 +920,6 @@
     "friendsOnlyTitle": "Statistik hanya untuk teman",
     "friendsOnlyText": "{{username}} hanya menampilkan statistik, lagu terbaik, dan pencapaiannya kepada teman.",
     "recordingsLabel": "Rekaman",
-    "recordingsHint": "Selama “{{setting}}” aktif di panel mikrofon, lagu yang kamu nyanyikan disimpan untukmu: dengarkan di {{best}} dan {{recent}}.",
     "deleteRecordings": "Hapus semua rekaman",
     "deleteRecordingsConfirm": "Hapus semuanya?",
     "recordingsDeleted": "Rekaman dihapus: {{count}}",
@@ -1054,7 +1052,7 @@
   "settings": {
     "title": "Pengaturan",
     "viewProfile": "Lihat profil",
-    "saveRecordingsHint": "Di perangkat ini: menyimpan setiap lagu yang kamu nyanyikan, untuk didengarkan lagi di profilmu.",
+    "saveRecordingsHint": "Menyimpan lagu yang kamu nyanyikan agar bisa didengarkan di profilmu.",
     "experimental": "Eksperimental",
     "experimentalHint": "Hal-hal yang masih kami coba. Bisa berubah atau dihapus.",
     "influencerMode": "Mode influencer",
@@ -1088,7 +1086,7 @@
     "film": "Rekam aku",
     "waitingHint": "Menunggu lagu diputar.",
     "needsMic": "Ikut bernyanyi dengan mikrofonmu dulu.",
-    "needsRecordings": "Aktifkan “Simpan rekaman” di panel mikrofon: videonya dibuat dari rekamanmu.",
+    "needsRecordings": "Aktifkan “Simpan rekaman” di pengaturan: videonya dibuat dari rekamanmu.",
     "unsupported": "Browser ini tidak bisa merekam untuk video yang dibagikan.",
     "error": {
       "denied": "Akses kamera diblokir. Izinkan untuk situs ini di browser, lalu coba lagi.",

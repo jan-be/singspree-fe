@@ -7,7 +7,7 @@ import { useAuth } from "../logic/AuthContext";
 import { useSongNames } from "../logic/useSongNames";
 import { achievementInfo } from "../logic/achievements";
 import { completionText } from "../logic/scoreScale";
-import { loadSaveRecordings } from "../logic/takes";
+import { savesRecordings } from "../logic/takes";
 import { loadRecap, takeSource, type PartyRecapData } from "../logic/partyRecap";
 
 /** Why the party page sent the joiner home (party:closed), and from which party */
@@ -83,7 +83,7 @@ const PartyRecap = ({ recap, onClose }: PartyRecapProps) => {
   const { user } = useAuth();
   const [loading, setLoading] = useState(true);
   const [night, setNight] = useState<PartyRecapData | null>(null); // null while loading, and when it could not be loaded
-  const showTakes = loadSaveRecordings();
+  const showTakes = savesRecordings(user);
   const player = useTakePlayer(recap.partyId, night?.keptBy);
   useEffect(() => {
     let active = true;

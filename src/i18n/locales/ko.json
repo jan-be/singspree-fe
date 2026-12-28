@@ -733,7 +733,6 @@
     "lostOff": "마이크 연결이 끊겼어요. 지금은 꺼져 있어요.",
     "lostPitch": "음정 인식이 작동을 멈춰서 지금은 마이크가 꺼져 있어요. 계속 노래하려면 다시 켜 주세요.",
     "saveRecordings": "녹음 저장",
-    "saveRecordingsHint": "부른 노래를 프로필에서 다시 들을 수 있어요.",
     "saveRecordingsHintGuest": "로그인하면 부른 노래를 프로필에서 다시 들을 수 있어요."
   },
   "voices": {
@@ -921,7 +920,6 @@
     "friendsOnlyTitle": "친구에게만 공개된 통계",
     "friendsOnlyText": "{{username}} 님은 통계, 최고 기록 노래, 업적을 친구에게만 공개합니다.",
     "recordingsLabel": "녹음",
-    "recordingsHint": "마이크 패널에서 '{{setting}}'이 켜져 있는 동안 부른 노래가 저장돼요. '{{best}}'와 '{{recent}}'에서 들을 수 있어요.",
     "deleteRecordings": "모든 녹음 삭제",
     "deleteRecordingsConfirm": "모두 삭제할까요?",
     "recordingsDeleted": "삭제한 녹음: {{count}}",
@@ -1054,7 +1052,7 @@
   "settings": {
     "title": "설정",
     "viewProfile": "프로필 보기",
-    "saveRecordingsHint": "이 기기에서: 부르는 노래를 모두 저장해서 프로필에서 다시 들을 수 있어요.",
+    "saveRecordingsHint": "부른 노래를 저장해서 프로필에서 들을 수 있어요.",
     "experimental": "실험 기능",
     "experimentalHint": "아직 시험 중인 기능이에요. 바뀌거나 없어질 수 있어요.",
     "influencerMode": "인플루언서 모드",
@@ -1088,7 +1086,7 @@
     "film": "나 촬영하기",
     "waitingHint": "노래가 재생되길 기다리는 중이에요.",
     "needsMic": "먼저 마이크로 노래에 참가하세요.",
-    "needsRecordings": "마이크 패널에서 “녹음 저장”을 켜세요. 동영상은 내 녹음으로 만들어져요.",
+    "needsRecordings": "설정에서 “녹음 저장”을 켜세요. 동영상은 내 녹음으로 만들어져요.",
     "unsupported": "이 브라우저에서는 공유 동영상용 촬영을 할 수 없어요.",
     "error": {
       "denied": "카메라 접근이 차단됐어요. 브라우저에서 이 사이트를 허용한 뒤 다시 시도하세요.",
