@@ -25,8 +25,8 @@
  *   - The same setup carries a short way for the notes to the host's page, for
  *     its highway (noteLink.ts): a phone answers whatever the host's page
  *     offers, once it is seen to keep up with its frames.
- *   - The host's page sets the singers' level and the echo effect
- *     (singspree_voices_level, singspree_voices_echo) and each singer's level
+ *   - The host's page sets the singers' level, the echo effect and autotune
+ *     (singspree_voices_level, _echo, _tune) and each singer's level
  *     (the volume panel), and plays the voices at the page's volume.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -38,7 +38,7 @@ import { isAppleMobile } from './youtubeSilence';
 import { sendRtcIce, sendRtcReport, sendRtcSignal } from './WebsocketHandling';
 import { debugLog } from './debugLog';
 import type { VoiceLink, VoiceLinkState } from './voiceLink';
-import type { VoiceMixer, VoiceSingerView } from './voiceMixer';
+import type { TuneSource, VoiceMixer, VoiceSingerView } from './voiceMixer';
 import type { NoteReport } from './noteLink';
 import type { HitNote } from './MicInputToTick';
 import type { ValueStore } from './valueStore';
@@ -55,6 +55,7 @@ const partyOutKey = (partyId: string | undefined) => `singspree_voice_out_${part
 const OUT_MICS_KEY = 'singspree_voice_out_mics';
 const LEVEL_KEY = 'singspree_voices_level';
 const ECHO_KEY = 'singspree_voices_echo';
+const TUNE_KEY = 'singspree_voices_tune';
 const VIEW_MS = 400;
 const ICE_WAIT_MS = 3_000;
 /** Whether ICE servers include a TURN relay */
@@ -100,6 +101,10 @@ export interface PartyVoicesOptions {
   onDirectNote?: (name: string, freq: number, videoTime: number) => boolean;
   /** ...and a singer's pitch ahead of its note */
   onEarlyPitch?: (name: string, freq: number, videoTime: number) => void;
+  /** whether the account has the autotune experiment on (SettingsPage): without it the voices stay as sung, whatever this browser remembers */
+  tuneAllowed?: boolean;
+  /** what a singer sings now, for autotune (null: nothing to hold them to) */
+  tuneSource?: (name: string) => TuneSource | null;
 }
 
 export interface PartyVoices {
@@ -116,6 +121,9 @@ export interface PartyVoices {
   setSingersLevel(level: number): void;
   echo: boolean;
   setEcho(on: boolean): void;
+  /** the voices pulled to the chart's notes (autotune.ts) */
+  tune: boolean;
+  setTune(on: boolean): void;
   setSingerLevel(name: string, level: number): void;
   /** the voices as they are this moment, for meters that move faster than `singers` is refreshed */
   readSingers(): VoiceSingerView[];
@@ -148,7 +156,7 @@ export interface PartyVoices {
   debugLines(): string[];
 }
 
-export function usePartyVoices({ isHost, partyId, partyVoices, socket, myName, pageAudio, volume, onDirectNote, onEarlyPitch }: PartyVoicesOptions): PartyVoices {
+export function usePartyVoices({ isHost, partyId, partyVoices, socket, myName, pageAudio, volume, onDirectNote, onEarlyPitch, tuneAllowed = false, tuneSource }: PartyVoicesOptions): PartyVoices {
   // Off until turned on. The host's own microphone stays on its own screen. A singer's goes to
   // someone else's page, and a party link can come from a stranger: it starts off in each party
   const [hostOut, setHostOut] = useState(() => read(OUT_KEY) === '1');
@@ -164,6 +172,10 @@ export function usePartyVoices({ isHost, partyId, partyVoices, socket, myName, p
     return read(LEVEL_KEY) !== null && Number.isFinite(v) ? Math.max(0, Math.min(100, v)) : 80;
   });
   const [echo, setEchoState] = useState(() => read(ECHO_KEY) === '1');
+  const [tuneOn, setTuneState] = useState(() => read(TUNE_KEY) === '1');
+  const tune = tuneOn && tuneAllowed;
+  const tuneSourceRef = useRef(tuneSource);
+  tuneSourceRef.current = tuneSource;
   const [linkState, setLinkState] = useState<VoiceLinkState | null>(null);
   const iceRef = useRef<RTCIceServer[]>(DEFAULT_ICE);
   // the servers for a party with voices on are in (with the relay), or waited for long enough
@@ -278,6 +290,7 @@ export function usePartyVoices({ isHost, partyId, partyVoices, socket, myName, p
   }, [mixer, partyVoices]);
   useEffect(() => { mixer?.setLevels(singersLevel / 100, volume / 100); }, [mixer, singersLevel, volume]);
   useEffect(() => { mixer?.setEcho(echo); }, [mixer, echo]);
+  useEffect(() => { mixer?.setTune(tune ? name => tuneSourceRef.current?.(name) ?? null : null); }, [mixer, tune]);
   // The meters and the measured lag, a few times a second while voices play
   useEffect(() => {
     if (!mixer || !singers || !partyVoices) return;
@@ -341,6 +354,8 @@ export function usePartyVoices({ isHost, partyId, partyVoices, socket, myName, p
     setSingersLevel: useCallback((level: number) => { setSingersLevelState(level); write(LEVEL_KEY, String(level)); }, []),
     echo,
     setEcho: useCallback((on: boolean) => { setEchoState(on); write(ECHO_KEY, on ? '1' : '0'); }, []),
+    tune,
+    setTune: useCallback((on: boolean) => { setTuneState(on); write(TUNE_KEY, on ? '1' : '0'); }, []),
     setSingerLevel: useCallback((name: string, level: number) => mixer?.setSingerLevel(name, level), [mixer]),
     readSingers: useCallback(() => mixer?.singers() ?? [], [mixer]),
     singersOut: useCallback(() => mixer?.output() ?? null, [mixer]),
@@ -368,7 +383,7 @@ export function usePartyVoices({ isHost, partyId, partyVoices, socket, myName, p
         if (!mixer.enabled) return ['voices: off', ...notes];
         const list = mixer.singers();
         if (!list.length) return ['voices: on, nobody yet', ...notes];
-        return [...notes, ...list.map(s => `voice ${s.name}: ${s.kind} ${s.phase}${s.route ? ` ${s.route}` : ''} lag=${s.lagMs ?? '?'}ms back=${s.couplingDb ?? '?'}dB gain=${s.gainDb.toFixed(1)}dB${s.capped ? ' capped' : ''} jitter=${s.jitterMs ?? '?'}ms loss=${s.lossPct ?? '?'}% pkt=${s.packetsPerSec ?? '?'}/s${s.howls ? ` howls=${s.howls}` : ''}${s.ducked ? ' ducked' : ''} rms=${s.rms.toFixed(4)}${s.open ? ' open' : ''}`)];
+        return [...notes, ...list.map(s => `voice ${s.name}: ${s.kind} ${s.phase}${s.route ? ` ${s.route}` : ''} lag=${s.lagMs ?? '?'}ms back=${s.couplingDb ?? '?'}dB gain=${s.gainDb.toFixed(1)}dB${s.capped ? ' capped' : ''} jitter=${s.jitterMs ?? '?'}ms loss=${s.lossPct ?? '?'}% pkt=${s.packetsPerSec ?? '?'}/s${s.howls ? ` howls=${s.howls}` : ''}${s.ducked ? ' ducked' : ''}${s.tuneCents !== null ? ` tune=${s.tuneCents}c` : ''} rms=${s.rms.toFixed(4)}${s.open ? ' open' : ''}`)];
       }
       const st = link?.state;
       return [`voice: ${wantedRef.current ? st?.phase ?? 'off' : 'not wanted'}${st?.route ? ` ${st.route}` : ''}${st?.rttMs != null ? ` rtt=${st.rttMs}ms` : ''}${st?.reason ? ` last failure: ${st.reason}` : ''}`];

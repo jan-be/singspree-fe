@@ -325,6 +325,7 @@ const MixerDesk = ({ volume, onVolumeChange, stems, nodes, voices, onAllowVoices
 
       <div className="mt-2.5 flex flex-wrap gap-x-6 gap-y-2">
         {voices && <DeskSwitch label={t('voices.echo')} on={voices.echo} onChange={voices.onEchoChange} />}
+        {voices?.onTuneChange && <DeskSwitch label={t('voices.tune')} on={voices.tune} onChange={voices.onTuneChange} hook="tune" />}
         {voices && ownMics.map(m => m.out && <DeskSwitch key={m.name} label={`${m.name}: ${t('mic.speakers')}`} on={m.out.on} onChange={m.out.onChange} hook="own-out" />)}
         {!voices && onAllowVoices && <DeskSwitch label={t('voices.partySwitch')} on={false} onChange={onAllowVoices} hook="voices" />}
       </div>

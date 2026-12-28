@@ -17,6 +17,10 @@ export interface SingerVoicesControl {
   onLevelChange: (level: number) => void;
   echo: boolean;
   onEchoChange: (on: boolean) => void;
+  /** the voices pulled to the song's notes (autotune.ts) */
+  tune: boolean;
+  /** none: the host's account has not turned the experiment on, and there is no switch */
+  onTuneChange?: (on: boolean) => void;
   /** 0–1 */
   onSingerLevelChange: (name: string, level: number) => void;
 }
@@ -220,6 +224,20 @@ const VolumeControl = ({
                   className="switch"
                 />
               </div>
+              {singerVoices.onTuneChange && (
+                <div className="flex items-center justify-between gap-3 text-xs">
+                  <span id="voices-tune" className="text-white/70">{t('voices.tune')}</span>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={singerVoices.tune}
+                    aria-labelledby="voices-tune"
+                    onClick={() => singerVoices.onTuneChange?.(!singerVoices.tune)}
+                    className="switch"
+                    data-voices-tune=""
+                  />
+                </div>
+              )}
             </div>
           )}
 

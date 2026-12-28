@@ -39,6 +39,7 @@ import { isEarlyContextEnabled, isFastPitchEnabled } from "../logic/fastPitchFla
 import { isPitchGpuEnabled } from "../logic/pitchGpuFlag";
 import { createExtraSinger, freeDevices, slotInputs, loadExtraMics, saveExtraMics } from "../logic/extraSingers";
 import { usePartyVoices } from "../logic/usePartyVoices";
+import { tuneNotesOf } from "../logic/autotune";
 import { getGapOverride, setGapOverride, clearGapOverride } from "../logic/gapOverrides";
 import { carryGap } from "../logic/gapFrame";
 import { getAndSetHitNotesByPlayer, applyRemoteNotes, applyDirectNote, applyEarlyPitch } from "../logic/MicInputToTick";
@@ -158,6 +159,7 @@ import type { BleedController } from "../logic/bleedController";
 import type { FriendSuggestion, SongScores } from "../logic/authApi";
 import type { ExtraMicSlot, ExtraSinger, MicLossNotice } from "../logic/extraSingers";
 import type { PartyVoices } from "../logic/usePartyVoices";
+import type { TuneSource } from "../logic/voiceMixer";
 import type { MicErrorKind, MicInput, MicLoss, MicPhase, MicStats } from "../logic/MicrophoneInput";
 import type { DialogShare } from "../components/ShareDialog";
 import type { QueueEntry } from "../components/QueuePanel";
@@ -1390,7 +1392,8 @@ const PartyPage = () => {
   }, () => voicesRef.current?.setKeepsUp(true))).current;
 
   // The singers' voices on the host's speakers: a phone sends its microphone,
-  // the host's page plays them (usePartyVoices.ts)
+  // the host's page plays them (usePartyVoices.ts). Autotune asks for what each sings (set further down)
+  const tuneSourceRef = useRef<(name: string) => TuneSource | null>(() => null);
   const voices = usePartyVoices({
     isHost,
     partyId,
@@ -1401,6 +1404,8 @@ const PartyPage = () => {
     volume,
     onDirectNote: (name, freq, videoTime) => applyDirectNote(live.notes, name, freq, videoTime, performance.now()),
     onEarlyPitch: (name, freq, videoTime) => applyEarlyPitch(live.notes, name, freq, videoTime, performance.now()),
+    tuneAllowed: !!authUser?.autotune,
+    tuneSource: name => tuneSourceRef.current(name),
   });
   voicesRef.current = voices;
   const isCohostRef = useRef(isCohost);
@@ -2905,6 +2910,14 @@ const PartyPage = () => {
     if (!isHost) return hostIsPlayingRef.current;
     try { return iframePlayerRef.current?.getPlayerState?.() === 1; } catch { return false; }
   }, []);
+  // Autotune: the notes of the part a singer has, and where the music this page plays is (ahead of
+  // the song's clock by its way to the ear, stemLead: a voice's delay is measured from there)
+  tuneSourceRef.current = name => {
+    const ld = lyricDataRef.current;
+    if (!ld || !isSongPlaying()) return null;
+    const part = name === currentUserName ? partOf('') : playerParts[name];
+    return { notes: tuneNotesOf(ld, part === 2 && ld.p2 ? ld.p2 : ld), song: hostVideoTime() + stemLead(), rate: clockRate(), key: audioRef.current?.key.key ?? 0 };
+  };
   // Joining takes a moment, the first time several seconds: the browser opens
   // the microphone (maybe asking first), then the pitch detector is downloaded
   // and compiled. micPhase shows that on the mic button, micError why it failed.
@@ -4392,7 +4405,7 @@ const PartyPage = () => {
   // The singers' voices on this page's speakers (the host's): the volume menu's sliders and the mixer's
   const singerVoices = isHost && partySettings.voices && voices.singers ? {
     singers: voices.singers, level: voices.singersLevel, onLevelChange: voices.setSingersLevel,
-    echo: voices.echo, onEchoChange: voices.setEcho, onSingerLevelChange: voices.setSingerLevel,
+    echo: voices.echo, onEchoChange: voices.setEcho, tune: voices.tune, onTuneChange: authUser?.autotune ? voices.setTune : undefined, onSingerLevelChange: voices.setSingerLevel,
   } : undefined;
   // The language of the lyrics' own script, while it shows
   const scriptLang = lyricsScript.on ? SCRIPT_LANG[lyricsScript.tag] : undefined;

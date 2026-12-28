@@ -9,8 +9,9 @@
  * One singer's way to the speakers:
  *
  *   stream → high-pass 120 Hz → low-pass 9 kHz → guard (VoiceGuardWorklet.ts: gate, automatic
- *   level under a ceiling) → duck (a howl turns it down) → their level → limiter → the singers'
- *   level × the page's volume → speakers (and the echo effect, when on)
+ *   level under a ceiling) → autotune, when on (AutotuneWorklet.ts) → duck (a howl turns it down) →
+ *   their level → limiter → the singers' level × the page's volume → speakers (and the echo
+ *   effect, when on)
  *
  * Keeping it from howling (voiceGuard.ts): the guard worklet also hands over
  * the stream and the music around it, and VoiceLoopWorker.ts measures from
@@ -27,10 +28,12 @@
 import { countKind, newNotes, noteState, pairSummary, peerConfig, routeOf, tryReport, tuneOpusAnswer, watchPairs } from './voiceLink';
 import { createHowlDetector, dbToGain, feedbackCap, gainToDb, HOWL_MEMORY_S } from './voiceGuard';
 import guardWorkletUrl from './VoiceGuardWorklet.ts?worker&url';
+import autotuneWorkletUrl from './AutotuneWorklet.ts?worker&url';
 import VoiceLoopWorker from './VoiceLoopWorker.ts?worker';
 import type { TryNotes, VoiceReport, VoiceSignal } from './voiceLink';
 import type { VoiceGuardMessage, VoiceGuardRequest } from './voiceGuard';
 import type { VoiceLoopRequest, VoiceLoopResponse } from './voiceLoop';
+import type { AutotuneMessage, AutotuneRequest, TuneNote } from './autotune';
 
 /** One voice on the speakers, as the host's volume panel and the debug panel show it */
 export interface VoiceSingerView {
@@ -56,6 +59,8 @@ export interface VoiceSingerView {
   howls: number;
   /** turned down after a howl, right now */
   ducked: boolean;
+  /** autotune: how far the voice is moved right now, cents (null: off) */
+  tuneCents: number | null;
   route: string | null;
   /** the jitter buffer's delay, ms */
   jitterMs: number | null;
@@ -73,6 +78,17 @@ export type MixerPeer = Pick<RTCPeerConnection,
   oniceconnectionstatechange?: (() => void) | null;
   ontrack: ((e: { track: MediaStreamTrack; streams: readonly MediaStream[]; receiver: RTCRtpReceiver }) => void) | null;
 };
+
+/** What a singer sings now, for autotune: their part's notes (the same array while they stay the same) and where the music is */
+export interface TuneSource {
+  notes: readonly TuneNote[];
+  /** seconds of the song the page's music is at */
+  song: number;
+  /** song seconds a second, 0 while it is paused */
+  rate: number;
+  /** semitones the song plays above its chart */
+  key: number;
+}
 
 export interface VoiceMixerOptions {
   /** sends a signal to a singer's page (rtc:signal with `to`); false while the party socket is down */
@@ -102,6 +118,8 @@ export interface VoiceMixer {
   setLevels(singers: number, master: number): void;
   setSingerLevel(name: string, level: number): void;
   setEcho(on: boolean): void;
+  /** autotune: what each singer sings (null: off) */
+  setTune(source: ((name: string) => TuneSource | null) | null): void;
   /** a microphone of this page on the speakers (null: off) */
   setLocal(name: string, track: MediaStreamTrack | null): void;
   /** an rtc:signal from a singer's page */
@@ -126,6 +144,8 @@ const ECHO_WET = 0.3;
 const TICK_MS = 100;
 const STATS_MS = 2000;
 const FFT = 4096;
+/** How long after the music a voice comes back, until it is measured (s): a phone's over the network, this page's own microphone's */
+const LATE_GUESS = { remote: 0.18, local: 0.08 };
 
 /** What the mixer keeps per singer */
 interface Singer {
@@ -161,6 +181,8 @@ interface Singer {
   notes: TryNotes | null;
   /** stops reading its pairs into the notes' peak */
   stopPairs: (() => void) | null;
+  /** autotune's last word: cents moved, ms held back */
+  tuned: AutotuneMessage | null;
   measureId: string;
   detector: ReturnType<typeof createHowlDetector>;
 }
@@ -172,6 +194,9 @@ interface Chain {
   hp: BiquadFilterNode;
   lp: BiquadFilterNode;
   guard: AudioWorkletNode | null;
+  tune: AudioWorkletNode | null;
+  /** the notes the autotune has */
+  tuneNotes: readonly TuneNote[] | null;
   duck: GainNode;
   gain: GainNode;
   limiter: DynamicsCompressorNode;
@@ -201,6 +226,10 @@ export function createVoiceMixer({ send, iceServers, relayOnly = false, onChange
   let wet: GainNode | null = null;
   let echoNodes: AudioNode[] = [];
   let hasWorklet = false;
+  let tuneSource: ((name: string) => TuneSource | null) | null = null;
+  /** the context autotune's worklet is in, or on its way into */
+  let tuneCtx: AudioContext | null = null;
+  let tuneReady = false;
   let singersLevel = 0.8, master = 1, echo = false;
   let loopWorker: Worker | null = null;
   let tick: ReturnType<typeof setInterval> | null = null;
@@ -242,6 +271,62 @@ export function createVoiceMixer({ send, iceServers, relayOnly = false, onChange
       log(`voices: guard worklet unavailable (${e instanceof Error ? e.message : e}): no gate, no automatic level`);
       return false;
     });
+  };
+
+  // ── autotune: its worklet comes with the first time it is on, and sits in the chain only while it is ──
+  const loadTune = (c: AudioContext) => {
+    if (tuneCtx === c || !c.audioWorklet) return;
+    tuneCtx = c;
+    tuneReady = false;
+    c.audioWorklet.addModule(autotuneWorkletUrl).then(() => {
+      if (tuneCtx !== c) return;
+      tuneReady = true;
+      for (const s of singers.values()) wireTune(s);
+    }, (e: unknown) => log(`voices: autotune worklet unavailable (${e instanceof Error ? e.message : e})`));
+  };
+  const wireTune = (s: Singer) => {
+    const ch = s.chain;
+    if (!ch) return;
+    const want = !!tuneSource && tuneReady && tuneCtx === ch.ctx;
+    if (want === !!ch.tune) return;
+    const before = ch.guard ?? ch.lp;
+    if (want) {
+      let node: AudioWorkletNode;
+      try { node = new AudioWorkletNode(ch.ctx, 'autotune', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1] }); } catch { return; }
+      node.port.onmessage = ({ data }: MessageEvent<AutotuneMessage>) => { s.tuned = data; };
+      ch.tune = node;
+      ch.tuneNotes = null;
+      tellTune(s);
+      node.connect(ch.duck);
+      before.connect(node);
+      before.disconnect(ch.duck);
+    } else {
+      before.connect(ch.duck);
+      dropTune(s);
+    }
+  };
+  const dropTune = (s: Singer) => {
+    const ch = s.chain, node = ch?.tune;
+    s.tuned = null;
+    if (!ch || !node) return;
+    node.port.onmessage = null;
+    node.port.postMessage({ type: 'end' } satisfies AutotuneRequest);
+    try { (ch.guard ?? ch.lp).disconnect(node); } catch { /* */ }
+    try { node.disconnect(); } catch { /* */ }
+    ch.tune = null;
+    ch.tuneNotes = null;
+  };
+  /** Where the song is and what this singer has to sing, to their autotune */
+  const tellTune = (s: Singer) => {
+    const ch = s.chain;
+    if (!ch?.tune) return;
+    const now = tuneSource?.(s.name);
+    if (!now) { ch.tune.port.postMessage({ type: 'clock', song: 0, at: ch.ctx.currentTime, rate: 0, key: 0, late: 0 } satisfies AutotuneRequest); return; }
+    if (now.notes !== ch.tuneNotes) {
+      ch.tuneNotes = now.notes;
+      ch.tune.port.postMessage({ type: 'notes', notes: now.notes } satisfies AutotuneRequest);
+    }
+    ch.tune.port.postMessage({ type: 'clock', song: now.song, at: ch.ctx.currentTime, rate: now.rate, key: now.key, late: s.lag ?? LATE_GUESS[s.kind] } satisfies AutotuneRequest);
   };
 
   const worker = () => {
@@ -314,7 +399,8 @@ export function createVoiceMixer({ send, iceServers, relayOnly = false, onChange
     duck.connect(gain);
     gain.connect(limiter);
     limiter.connect(bus);
-    s.chain = { ctx: c, source, hp, lp, guard, duck, gain, limiter, analyser, spectrum: new Float32Array(analyser.frequencyBinCount) };
+    s.chain = { ctx: c, source, hp, lp, guard, tune: null, tuneNotes: null, duck, gain, limiter, analyser, spectrum: new Float32Array(analyser.frequencyBinCount) };
+    wireTune(s);
     applyCaps();
     startTicks();
     log(`voices: ${s.name} on the speakers (${s.kind}${guard ? '' : ', no guard'})`);
@@ -323,6 +409,7 @@ export function createVoiceMixer({ send, iceServers, relayOnly = false, onChange
   const dropChain = (s: Singer) => {
     const ch = s.chain;
     if (!ch) return;
+    dropTune(s);
     s.chain = null;
     if (ch.guard) ch.guard.port.onmessage = null;
     for (const n of [ch.source, ch.hp, ch.lp, ch.guard, ch.duck, ch.gain, ch.limiter, ch.analyser]) { try { n?.disconnect(); } catch { /* */ } }
@@ -363,6 +450,7 @@ export function createVoiceMixer({ send, iceServers, relayOnly = false, onChange
       const ch = s.chain;
       if (!ch) continue;
       any = true;
+      tellTune(s);
       if (!ch.guard) {
         // no worklet to report the level: the analyser's
         const buf = new Float32Array(ch.analyser.fftSize);
@@ -425,7 +513,7 @@ export function createVoiceMixer({ send, iceServers, relayOnly = false, onChange
         name, kind, link: null, pc: null, pending: [], stream: null, from: null, copy: null, release: null, chain: null, connected: false,
         level: levels.get(name) ?? 1, rms: 0, open: false, gain: 1, cap: 1, lag: null, coupling: null, howlTimes: [], duckUntil: 0,
         route: kind === 'local' ? 'local' : null, jitterMs: null, lossPct: null, packetsPerSec: null, lastInbound: null, notes: null, stopPairs: null,
-        measureId: `v${++ids}`, detector: createHowlDetector({ stepS: TICK_MS / 1000 }),
+        tuned: null, measureId: `v${++ids}`, detector: createHowlDetector({ stepS: TICK_MS / 1000 }),
       };
       singers.set(name, s);
     }
@@ -548,6 +636,7 @@ export function createVoiceMixer({ send, iceServers, relayOnly = false, onChange
         ctx = next;
         hasWorklet = false;
         buildBus(next);
+        if (tuneSource) loadTune(next);
         loadWorklet(next).then(ok => {
           if (ctx !== next || !ok) return;
           hasWorklet = true;
@@ -593,6 +682,11 @@ export function createVoiceMixer({ send, iceServers, relayOnly = false, onChange
       echo = on;
       if (wet && ctx) wet.gain.setTargetAtTime(on ? ECHO_WET : 0, ctx.currentTime, 0.05);
       applyCaps();
+    },
+    setTune(source) {
+      tuneSource = source;
+      if (source && ctx) loadTune(ctx);
+      for (const s of singers.values()) wireTune(s);
     },
     setLocal(name, track) {
       const s = singers.get(name);
@@ -650,9 +744,9 @@ export function createVoiceMixer({ send, iceServers, relayOnly = false, onChange
       return [...singers.values()].map(s => ({
         name: s.name, kind: s.kind, phase: s.chain ? 'on' : 'connecting', level: s.level,
         rms: s.rms, open: s.open, gainDb: gainToDb(s.gain), capped: s.gain >= s.cap * 0.98,
-        lagMs: s.lag === null ? null : Math.round(s.lag * 1000),
+        lagMs: s.lag === null ? null : Math.round(s.lag * 1000 + (s.tuned?.delayMs ?? 0)),
         couplingDb: s.coupling === null || s.coupling <= 0 ? null : Math.round(gainToDb(s.coupling) * 10) / 10,
-        howls: s.howlTimes.length, ducked: now < s.duckUntil, route: s.route, jitterMs: s.jitterMs, lossPct: s.lossPct, packetsPerSec: s.packetsPerSec,
+        howls: s.howlTimes.length, ducked: now < s.duckUntil, tuneCents: s.tuned?.cents ?? null, route: s.route, jitterMs: s.jitterMs, lossPct: s.lossPct, packetsPerSec: s.packetsPerSec,
       }));
     },
     output: () => bus,

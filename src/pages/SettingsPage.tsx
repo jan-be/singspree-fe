@@ -511,11 +511,22 @@ const CameraIcon = () => (
   </svg>
 );
 
+const TuneIcon = () => (
+  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M3 17h5v-5h5V7h8" /><path d="M3 21h18" opacity=".45" />
+  </svg>
+);
+
 /**
- * What is still being tried out, each on its own switch. Influencer mode:
- * the party's camera button (PartyPage, logic/cameraClip.ts), for share
- * videos with you in them; on for admins until they turn it off.
+ * What is still being tried out, each on its own switch; on for admins until
+ * they turn it off. Influencer mode: the party's camera button (PartyPage,
+ * logic/cameraClip.ts), for share videos with you in them. Autotune: its
+ * switch in the volume menu of the parties you host (logic/autotune.ts).
  */
+const EXPERIMENTS = [
+  { key: 'influencerMode', id: 'influencer-mode', name: 'settings.influencerMode', hint: 'settings.influencerModeHint', Icon: CameraIcon },
+  { key: 'autotune', id: 'autotune', name: 'voices.tune', hint: 'settings.autotuneHint', Icon: TuneIcon },
+] as const;
 const ExperimentalSection = ({ user }: { user: Me }) => {
   const { t } = useTranslation();
   const { setUser } = useAuth();
@@ -527,23 +538,25 @@ const ExperimentalSection = ({ user }: { user: Me }) => {
           <p className={hint}>{t('settings.experimentalHint')}</p>
           <NoteLine note={note} className="flex-shrink-0" />
         </div>
-        <div className="flex items-start justify-between gap-4 pt-3 border-t border-white/[0.07]">
-          <div className="min-w-0">
-            <div id="influencer-mode" className={`${settingName} inline-flex items-center gap-2`}><CameraIcon />{t('settings.influencerMode')}</div>
-            <p id="influencer-mode-hint" className={`${hint} mt-0.5`}>{t('settings.influencerModeHint')}</p>
+        {EXPERIMENTS.map(({ key, id, name, hint: about, Icon }, i) => (
+          <div key={key} className={`flex items-start justify-between gap-4 pt-3 border-t border-white/[0.07] ${i ? 'mt-3' : ''}`}>
+            <div className="min-w-0">
+              <div id={id} className={`${settingName} inline-flex items-center gap-2`}><Icon />{t(name)}</div>
+              <p id={`${id}-hint`} className={`${hint} mt-0.5`}>{t(about)}</p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={!!user[key]}
+              aria-labelledby={id}
+              aria-describedby={`${id}-hint`}
+              disabled={busy}
+              data-experiment={id}
+              onClick={() => run(async () => { setUser(await updateAccount({ [key]: !user[key] })); }, t('privacy.saved'))}
+              className="switch flex-shrink-0 mt-0.5"
+            />
           </div>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={user.influencerMode}
-            aria-labelledby="influencer-mode"
-            aria-describedby="influencer-mode-hint"
-            disabled={busy}
-            data-influencer-mode=""
-            onClick={() => run(async () => { setUser(await updateAccount({ influencerMode: !user.influencerMode })); }, t('privacy.saved'))}
-            className="switch flex-shrink-0 mt-0.5"
-          />
-        </div>
+        ))}
       </div>
     </Section>
   );
