@@ -268,10 +268,8 @@
     "backInAs": "{{name}} olarak geri dön"
   },
   "voice": {
-    "male": "Erkek sesi",
-    "female": "Kadın sesi",
-    "mixed": "Karışık",
-    "unknown": "Ses {{n}}"
+    "male": "Düet erkek sesi",
+    "female": "Düet kadın sesi"
   },
   "party": {
     "hitGreat": "HARİKA!",
@@ -303,7 +301,6 @@
     "skipOutro": "Kapanışı Atla »",
     "skipInterruption": "Arayı Atla »",
     "duetOn": "Düet",
-    "duetOff": "Düet",
     "scriptNative": "Şarkı sözleri özgün yazısıyla",
     "scriptLatin": "Şarkı sözleri Latin harfleriyle",
     "translation": "Çeviri",

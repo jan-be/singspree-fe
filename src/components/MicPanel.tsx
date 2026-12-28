@@ -12,7 +12,7 @@ import { useCloseOnPressOutside } from '../logic/useCloseOnPressOutside';
 import { useStoreValue } from '../logic/valueStore';
 import { connectedMics, deviceKey, micName, nameProblem, namedMic, newExtraMic, numbered, type ExtraMicSlot } from '../logic/extraSingers';
 import type { MicPhase, MicStats } from '../logic/MicrophoneInput';
-import type { DuetPart, Singers, VoiceChoice } from '../logic/voices';
+import type { VoiceChoice } from '../logic/voices';
 import { useAuth } from '../logic/AuthContext';
 import type { ValueStore } from '../logic/valueStore';
 import { TOUR_CAP } from './PartyTour';
@@ -66,19 +66,6 @@ export interface MultiMic {
   onSlotsChange: (slots: ExtraMicSlot[]) => void;
 }
 
-/** A duet on stage, in the panel: who sings which part */
-export interface DuetPanel {
-  /** whose the parts are in the original */
-  singers: Singers;
-  /** the parts here, by the microphone's slot ('' this page's own singer; none: the first) */
-  parts: Readonly<Record<string, DuetPart>>;
-  onPart: (id: string, part: DuetPart) => void;
-  /** opens the panel for that choice, and closes it again after */
-  ask: boolean;
-  /** it was closed without one */
-  onAsked: () => void;
-}
-
 /** Your latency in ms as it is measured, undefined until it is (logic/valueStore.ts createValueStore) */
 export type LatencyStore = ValueStore<number | undefined>;
 
@@ -95,17 +82,20 @@ export interface MicPanelProps {
   deviceId: string | null;
   onDeviceChange: (deviceId: string | null) => void;
   multiMic?: MultiMic;
-  /** left out: one part is on stage */
-  duet?: DuetPanel;
   ownColor: number;
   onColorChange: (hue: number) => void;
   latency?: LatencyStore;
   onOpenChange?: (open: boolean) => void;
   difficulty?: Difficulty;
   onDifficultyChange?: (level: Difficulty) => void;
-  /** the voice this page's own singer picked */
-  singVoice: VoiceChoice | null;
-  onSingVoiceChange: (choice: VoiceChoice | null) => void;
+  /** everyone's here, by their microphone's slot ('' this page's own singer; voices.ts) */
+  duetVoices: Readonly<Record<string, VoiceChoice>>;
+  /** this page's own singer picked theirs */
+  onDuetVoiceChange: (voice: VoiceChoice) => void;
+  /** a duet asks for it: opens the panel, and closes it again after */
+  askVoice?: boolean;
+  /** it was picked, or the panel closed without */
+  onVoiceAsked?: () => void;
   saveRecordings?: boolean;
   onSaveRecordingsChange?: (on: boolean) => void;
   /** the voices on the host's speakers, each microphone's by its slot's id ('' this page's own singer); left out: the party has none */
@@ -129,9 +119,9 @@ const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().t
 
 const MicPanel = ({
   micActive, micPhase = null, micError = null, onJoin, onLeave, statsRef,
-  deviceId, onDeviceChange, multiMic, duet,
+  deviceId, onDeviceChange, multiMic, duetVoices, onDuetVoiceChange, askVoice = false, onVoiceAsked,
   ownColor, onColorChange, latency, onOpenChange,
-  difficulty = DEFAULT_DIFFICULTY, onDifficultyChange, singVoice, onSingVoiceChange,
+  difficulty = DEFAULT_DIFFICULTY, onDifficultyChange,
   saveRecordings = true, onSaveRecordingsChange, voice, tourOpen = false,
 }: MicPanelProps) => {
   const { t } = useTranslation();
@@ -153,15 +143,16 @@ const MicPanel = ({
     toured.current = tourOpen;
   }, [tourOpen]);
 
-  // So does a duet that asks for the part, once it has it
-  const askPart = !!duet?.ask;
+  // So does a duet that asks for the voice, once it has it (with more microphones by now it stays, for the others')
+  const alone = useRef(true);
+  alone.current = !multiMic?.slots.some(s => !s.first);
   const cameToAsk = useRef(false);
-  const askedRef = useRef(duet?.onAsked);
-  askedRef.current = duet?.onAsked;
+  const askedRef = useRef(onVoiceAsked);
+  askedRef.current = onVoiceAsked;
   useEffect(() => {
-    if (askPart) setOpen(was => { cameToAsk.current ||= !was; return true; });
-    else if (cameToAsk.current) { cameToAsk.current = false; setOpen(false); }
-  }, [askPart]);
+    if (askVoice) setOpen(was => { cameToAsk.current ||= !was; return true; });
+    else if (cameToAsk.current) { cameToAsk.current = false; if (alone.current) setOpen(false); }
+  }, [askVoice]);
   useEffect(() => { if (!open) askedRef.current?.(); }, [open]);
 
   useCloseOnPressOutside(open, setOpen, ref);
@@ -267,9 +258,8 @@ const MicPanel = ({
         on: !slot,
         onChange: on => { if (!on) setSlots([addMic(null, true), ...slots]); else if (slot?.first) setSlots(further); else if (slot) beYou(slot.deviceId, slot); },
       }}
-      part={duet && { value: duet.parts[slot?.id ?? ''] ?? 1, onChange: part => duet.onPart(slot?.id ?? '', part), singers: duet.singers }}
-      choice={slot ? slot.voice ?? null : singVoice}
-      onChoice={choice => { if (slot) change(slot, { voice: choice ?? undefined }); else onSingVoiceChange(choice); }}
+      duetVoice={duetVoices[slot?.id ?? ''] ?? 'male'}
+      onDuetVoice={v => { if (slot) change(slot, { voice: v }); else onDuetVoiceChange(v); onVoiceAsked?.(); }}
       color={slot ? slot.color ?? ownColor : ownColor}
       onColor={hue => { if (slot) change(slot, { color: hue }); else onColorChange(hue); }}
       difficulty={slot?.difficulty ?? difficulty}

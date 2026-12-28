@@ -268,10 +268,8 @@
     "backInAs": "Volver a entrar como {{name}}"
   },
   "voice": {
-    "male": "Voz\u00a0de hombre",
-    "female": "Voz\u00a0de mujer",
-    "mixed": "Voces mixtas",
-    "unknown": "Voz {{n}}"
+    "male": "Voz de hombre del dúo",
+    "female": "Voz de mujer del dúo"
   },
   "party": {
     "hitGreat": "¡GENIAL!",
@@ -303,7 +301,6 @@
     "skipOutro": "Saltar outro »",
     "skipInterruption": "Saltar interrupción »",
     "duetOn": "Dúo",
-    "duetOff": "Dúo",
     "scriptNative": "Letra en su escritura original",
     "scriptLatin": "Letra en alfabeto latino",
     "translation": "Traducción",

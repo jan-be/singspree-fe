@@ -108,6 +108,43 @@ export function withScript(base: LyricData, script: LyricData): LyricData {
   return { ...p1, p2: p2 ?? base.p2 };
 }
 
+const sung = (syllable: string) => syllable.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, '');
+
+/**
+ * The song's duet twin in the script of its main chart (`chart`, and `script`
+ * the same in its own script). The scripts are made for the main chart only,
+ * and the twin has its own lines and timing, so a line finds its text by its
+ * syllables: the next place in the song that has the same ones in a row. One
+ * that the main chart does not have stays as it is.
+ */
+export function duetInScript(duet: LyricData, chart: LyricData, script: LyricData): LyricData {
+  const song: { roman: string; own: string }[] = [];
+  const shown = withScript(chart, script);
+  if (shown === chart) return duet;
+  chart.lyricLines.forEach((line, i) => line.forEach((el, j) => {
+    const own = shown.lyricLines[i]?.[j];
+    if (!el.isBreak && own && !own.isBreak && sung(el.syllable)) song.push({ roman: sung(el.syllable), own: own.syllable });
+  }));
+  const track = <T extends LyricTrack>(t: T): T => {
+    let next = 0;
+    return {
+      ...t,
+      lyricLines: t.lyricLines.map(line => {
+        const words = line.flatMap(el => (!el.isBreak && sung(el.syllable)) || []);
+        const fits = (at: number) => words.every((w, i) => song[at + i]?.roman === w);
+        let at = next;
+        while (at < song.length && !fits(at)) at++;
+        if (at >= song.length) for (at = 0; at < next && !fits(at);) at++;
+        if (!words.length || !fits(at)) return line;
+        next = at + words.length;
+        return line.map(el => (!el.isBreak && sung(el.syllable) ? { ...el, syllable: song[at++]!.own } : el));
+      }),
+    };
+  };
+  const p1 = track(duet);
+  return { ...p1, p2: duet.p2 ? track(duet.p2) : duet.p2 };
+}
+
 /**
  * A song's title and artist as a viewer reads them: in the song's own script
  * (API: song.titles, {Hans: {title: '晴天', artist}, …}) when they would see
@@ -128,9 +165,13 @@ export function songNames(song: SongNamesSource | null, { locale, saved = loadSc
   };
 }
 
-/** The chart as a viewer sees it: parsed, in the script they chose when there is one */
-export async function parseShown(lyrics: string, scripts: Record<string, string> | null | undefined, choice: ScriptChoice): Promise<LyricData> {
-  const ld = await readTextFile(lyrics);
+/** The chart as a viewer sees it: parsed, in the script they chose when there is one. `duet`: its duet twin instead */
+export async function parseShown(lyrics: string, scripts: Record<string, string> | null | undefined, choice: ScriptChoice, duet?: string | null): Promise<LyricData> {
   const script = choice.on && scripts?.[choice.tag];
+  if (duet) {
+    const twin = await readTextFile(duet);
+    return script ? duetInScript(twin, await readTextFile(lyrics), await readTextFile(script)) : twin;
+  }
+  const ld = await readTextFile(lyrics);
   return script ? withScript(ld, await readTextFile(script)) : ld;
 }

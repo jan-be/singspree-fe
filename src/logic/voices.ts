@@ -1,10 +1,9 @@
-import type { Translate } from '../types/i18n';
-
 /**
- * A duet's two parts are called by whose voice they are, "Male voice" and "Female voice", as far as the server knows
- * it (backend songSingers.ts). Which of the two a singer has, they pick in the microphone panel, on any song: this
- * browser keeps it (each of the more microphones its own, in its slot: extraSingers.ts), and a duet that has one of
- * each gives them theirs. It only decides the part: nothing else is done with it, and it is not sent anywhere.
+ * Everyone who sings has a voice, "Male duet voice" or "Female duet voice", picked once in the microphone panel and
+ * theirs for the whole party: this browser keeps it (each of the more microphones its own, in its slot:
+ * extraSingers.ts). It says which part they get in every duet, also in one of two men, two women or groups, where one
+ * of the parts simply is the male one: nobody has to change anything from song to song. Whose voices the parts are in
+ * the original is the server's to know (backend songSingers.ts). It is not sent anywhere, only the part is.
  */
 export type Voice = 'male' | 'female' | 'mixed';
 /** Which of a duet's two parts */
@@ -24,6 +23,19 @@ export type VoiceChoice = typeof VOICE_CHOICES[number];
 
 const KEY = 'singspree_voice';
 export const isVoiceChoice = (v: unknown): v is VoiceChoice => VOICE_CHOICES.some(voice => voice === v);
+const SOLO_KEY = 'singspree_solo_song';
+
+/** The song whose duet this host switched off, kept by the tab: a duet has both its parts by default, and a reload in the middle of one that was switched off leaves it off */
+export const keepSolo = (songId: string | null, storage: Pick<Storage, 'setItem' | 'removeItem'> | undefined = globalThis.sessionStorage) => {
+  try {
+    if (songId) storage?.setItem(SOLO_KEY, songId);
+    else storage?.removeItem(SOLO_KEY);
+  } catch { /* storage off: a reload has both parts again */ }
+};
+export const isKeptSolo = (songId: string, storage: Pick<Storage, 'getItem'> | undefined = globalThis.sessionStorage): boolean => {
+  try { return storage?.getItem(SOLO_KEY) === songId; } catch { return false; }
+};
+
 export const loadVoice = (): VoiceChoice | null => {
   try {
     const stored = localStorage.getItem(KEY);
@@ -35,41 +47,23 @@ export const storeVoice = (voice: VoiceChoice | null) => {
 };
 
 export const voicesOf = (singers: Singers | null | undefined): PartVoices => ({ 1: singers?.[1]?.voice ?? null, 2: singers?.[2]?.voice ?? null });
-const other = (part: DuetPart): DuetPart => (part === 1 ? 2 : 1);
-const known = (part: DuetPart, voices: PartVoices | null | undefined) => {
-  const voice = voices?.[part] ?? null;
-  return { voice, twice: voice === (voices?.[other(part)] ?? null) };
+/** Which of a song's two parts is the male one: a man's, else the one that is not a woman's. Between two women it is the second, as the female one is between two men: the first is for whoever has the original's voice. The first where nobody knows */
+const malePart = (voices: PartVoices): DuetPart => {
+  const male = (part: DuetPart) => ({ male: 2, mixed: 1, female: 0 })[voices[part] ?? 'mixed'];
+  return male(2) > male(1) || (voices[1] === 'female' && voices[2] === 'female') ? 2 : 1;
 };
 
-/** "Male voice"; "Male voice 2" where both parts are one; "Voice 2" where it is not known (the number never on a line of its own) */
-export const partText = (t: Translate, part: DuetPart, voices: PartVoices | null | undefined): string => {
-  const { voice, twice } = known(part, voices);
-  if (!voice) return t('voice.unknown', { n: part }).replace(' ', '\u00A0');
-  return `${t(`voice.${voice}`)}${twice ? `\u00A0${part}` : ''}`;
+/** The part whoever has this voice sings */
+export const partFor = (voice: VoiceChoice, voices: PartVoices): DuetPart => {
+  const male = malePart(voices);
+  return voice === 'male' ? male : male === 1 ? 2 : 1;
 };
 
-/** The same where there is only room for a sign (as text: some systems would draw a coloured picture) */
-export const partSign = (part: DuetPart, voices: PartVoices | null | undefined): string => {
-  const { voice, twice } = known(part, voices);
-  if (!voice) return `P${part}`;
-  return `${{ male: '♂\uFE0E', female: '♀\uFE0E', mixed: '♂\uFE0E♀\uFE0E' }[voice]}${twice ? part : ''}`;
-};
-
-/** The parts as the panel lists them: the male voice first, as it does without a duet */
-export const partOrder = (voices: PartVoices): DuetPart[] => {
-  const rank = (part: DuetPart) => ['male', 'female', 'mixed', null].indexOf(voices[part] ?? null);
-  return rank(2) < rank(1) ? [2, 1] : [1, 2];
-};
-
-/** The part of whoever has picked this voice; null where the song does not say, or both would do */
-export const partFor = (choice: VoiceChoice | null | undefined, voices: PartVoices): DuetPart | null => {
-  if (!choice) return null;
-  const fit = (part: DuetPart) => { const v = voices[part] ?? null; return v === choice ? 2 : v === 'mixed' || !v ? 1 : 0; };
-  return fit(1) === fit(2) ? null : fit(1) > fit(2) ? 1 : 2;
-};
-
-/** The voice a part taken in a duet says its singer has: only between a man's and a woman's, else it says nothing */
-export const choiceOf = (part: DuetPart, voices: PartVoices): VoiceChoice | null => {
-  const voice = voices[part], against = voices[other(part)];
-  return isVoiceChoice(voice) && isVoiceChoice(against) && voice !== against ? voice : null;
+/** Everyone's voice, by whose it is: what they picked, and for those who did not yet, the one that fewer here have */
+export const everyVoice = (picked: readonly (readonly [id: string, voice: VoiceChoice | null | undefined])[]): Record<string, VoiceChoice> => {
+  const all: Record<string, VoiceChoice> = {};
+  for (const [id, voice] of picked) if (voice) all[id] = voice;
+  const have = (voice: VoiceChoice) => Object.values(all).filter(v => v === voice).length;
+  for (const [id, voice] of picked) if (!voice) all[id] = have('female') < have('male') ? 'female' : 'male';
+  return all;
 };

@@ -268,10 +268,8 @@
     "backInAs": "Get back in as {{name}}"
   },
   "voice": {
-    "male": "Male voice",
-    "female": "Female voice",
-    "mixed": "Mixed voices",
-    "unknown": "Voice {{n}}"
+    "male": "Male duet voice",
+    "female": "Female duet voice"
   },
   "party": {
     "hitGreat": "GREAT!",
@@ -288,7 +286,6 @@
     "skipOutro": "Skip Outro »",
     "skipInterruption": "Skip Interruption »",
     "duetOn": "Duet",
-    "duetOff": "Duet",
     "scriptNative": "Lyrics in their own script",
     "scriptLatin": "Lyrics in Latin letters",
     "translation": "Translation",

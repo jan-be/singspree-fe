@@ -587,7 +587,7 @@ const Lyrics = ({ tickData, store, pick, label, compact, onSeek, translation = n
   const boxClass = [css.lyrics, compact && css.compact, onSeek && css.seekable].filter(Boolean).join(' ');
   return (
     <div ref={boxRef} className={boxClass} data-ui-quiet={onSeek ? '' : undefined}>
-      {label && <div className={css.trackLabel}>{label}</div>}
+      {label && <div className={css.singer}>{label}</div>}
       <div ref={viewRef} className={css.view}>
         <div ref={listRef} className={css.list}>
           {/* (a line has its place: getTickData's line is [] without one) */}

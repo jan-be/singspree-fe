@@ -965,8 +965,7 @@ const MusicBars = ({ store, isHost, playerColors, playerParts, playerDifficultie
     // (The avatar — an avatarSprite.ts sprite — is drawn with ctx.drawImage on
     // either path: the recorder sends it to the worker once.)
     const drawTag = (username: string, x: number, y: number, align: "left" | "right", alpha: number, letters: string | undefined) => {
-      const pin = lanes?.pinned.includes(username) ? "★" : "";
-      const text = p2TickData ? `${pin}P${partsRef.current[username] ?? 1}` : pin; // two parts on stage: say which
+      const text = lanes?.pinned.includes(username) ? "★" : "";
       // measureText is one of the most expensive calls of a frame (a few µs,
       // for every tag): measured again only when the label changes
       const hue = playerHue(colorsRef.current, username);

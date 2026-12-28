@@ -10,7 +10,6 @@ import { makeShareVideo } from "../logic/takes";
 import { footage, segmentFile } from "../logic/cameraClip";
 import { useShareCardDrawer, type ShareCardPaint } from "./useShareCardDrawer";
 import type { ShareCardImageProps, ShareCardSinger } from "./ShareCardImage";
-import type { PartVoices } from "../logic/voices";
 import type { DialogShare } from "./ShareDialog";
 import type { PlayerColors } from "../logic/playerColor";
 
@@ -42,8 +41,6 @@ export interface ShareCardProps {
   currentUserName: string;
   songId: string;
   playerColors: PlayerColors;
-  /** whose voices a duet's parts are */
-  voices?: PartVoices;
   take?: ShareCardTake | null;
   onVideo?: (share: DialogShare) => void;
   play?: ShareCardPlay | null;
@@ -86,7 +83,7 @@ interface SharePreview {
  * startedAt }), asked for with the art. After a good song (three stars or
  * more, or a previous best beaten) the button stands out and says so.
  */
-const ShareCard = ({ songInfo, scores, currentUserName, songId, playerColors, voices, take = null, onVideo, play = null }: ShareCardProps) => {
+const ShareCard = ({ songInfo, scores, currentUserName, songId, playerColors, take = null, onVideo, play = null }: ShareCardProps) => {
   const { t, i18n } = useTranslation();
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false); // a second tap before the re-render is ignored too
@@ -160,7 +157,7 @@ const ShareCard = ({ songInfo, scores, currentUserName, songId, playerColors, vo
     const [art, melody] = await prepare();
     const { rows, more } = leaderboardRows(ranked, mine.username);
     return [
-      { names, me: mine, ranked, rows, more, hueOf, melody, art: art && { aspect: art.aspect }, songUrl, t, voices },
+      { names, me: mine, ranked, rows, more, hueOf, melody, art: art && { aspect: art.aspect }, songUrl, t },
       { art, hue: hueOf(mine.username) },
     ];
   };

@@ -28,7 +28,6 @@ import { footage, segmentFile } from '../logic/cameraClip';
 import { shareLinkFor } from '../logic/shareLinks';
 import { cardNames, loadSongArt } from '../logic/shareImage';
 import { playerHue } from '../logic/playerColor';
-import { partText, type PartVoices } from '../logic/voices';
 import { useShareCardDrawer } from '../components/useShareCardDrawer';
 import ShareDialog, { type DialogShare } from '../components/ShareDialog';
 import type {
@@ -44,7 +43,6 @@ type ListedSong = Pick<ScoreRow, 'songId' | 'title' | 'artist' | 'videoId' | 'di
   score: number | null;
   stars?: number | null;
   part?: number | null;
-  voices?: PartVoices | null;
   partial?: boolean;
   completion?: number | null;
   takes?: Take[];
@@ -81,7 +79,7 @@ const SongRow = ({ row, date, actions = null }: { row: ListedSong; date?: string
       <div dir="auto" className="own-dir text-sm font-medium text-white truncate">{row.title ?? row.songId}</div>
       <div className={`${hint} truncate`}>
         <bdi>{row.artist}</bdi>
-        {row.part ? <span className="text-hot/85"> · {partText(t, row.part === 2 ? 2 : 1, row.voices)}</span> : null}
+        {row.part ? <span className="text-hot/85"> · {t('party.duetOn')}</span> : null}
         {stoppedAt !== null ? <span title={t('profile.stoppedHint')}> · {t('profile.stoppedAt', { percent: completionText(stoppedAt, i18n.language) })}</span> : null}
         {date ? <span> · {date}</span> : null}
       </div>
@@ -264,7 +262,7 @@ const ShareSongButton = ({ row, score, scoreId, username, onShare }: {
         [art, melody] = await Promise.all([loadSongArt(row.videoId).catch(() => null), scoreMelody(scoreId).catch(() => null)]);
         const me = { username, score, stars: row.stars ?? starsFor(score), rank: 1, difficulty: row.difficulty, ...(row.part ? { part: row.part } : {}) };
         const hueOf = (name: string) => playerHue(null, name);
-        const card = { names, me, ranked: [me], rows: [me], more: 0, hueOf, melody, art: art && { aspect: art.aspect }, songUrl, t, voices: row.voices };
+        const card = { names, me, ranked: [me], rows: [me], more: 0, hueOf, melody, art: art && { aspect: art.aspect }, songUrl, t };
         const paint = { art, hue: hueOf(username) };
         // drawVideo's pictures for the video, draw's image for the card
         const blob = target.kind === 'video'

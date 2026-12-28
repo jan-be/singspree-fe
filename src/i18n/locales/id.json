@@ -266,10 +266,8 @@
     "backInAs": "Masuk lagi sebagai {{name}}"
   },
   "voice": {
-    "male": "Suara pria",
-    "female": "Suara wanita",
-    "mixed": "Suara campuran",
-    "unknown": "Suara {{n}}"
+    "male": "Suara duet pria",
+    "female": "Suara duet wanita"
   },
   "party": {
     "hitGreat": "HEBAT!",
@@ -301,7 +299,6 @@
     "skipOutro": "Lewati Outro »",
     "skipInterruption": "Lewati Selingan »",
     "duetOn": "Duet",
-    "duetOff": "Duet",
     "scriptNative": "Lirik dalam aksara aslinya",
     "scriptLatin": "Lirik dalam huruf Latin",
     "translation": "Terjemahan",

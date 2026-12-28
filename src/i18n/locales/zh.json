@@ -266,10 +266,8 @@
     "backInAs": "以 {{name}} 回到派对"
   },
   "voice": {
-    "male": "男声",
-    "female": "女声",
-    "mixed": "混声",
-    "unknown": "声部 {{n}}"
+    "male": "对唱​男声",
+    "female": "对唱​女声"
   },
   "party": {
     "hitGreat": "很棒！",
@@ -301,7 +299,6 @@
     "skipOutro": "跳过片尾 »",
     "skipInterruption": "跳过中断 »",
     "duetOn": "对唱",
-    "duetOff": "对唱",
     "scriptNative": "以原文文字显示歌词",
     "scriptLatin": "以拉丁字母显示歌词",
     "translation": "翻译",

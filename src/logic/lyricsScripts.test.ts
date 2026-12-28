@@ -1,6 +1,6 @@
 import { describe, test, expect } from 'vitest';
 import { readTextFile } from './LyricsParser';
-import { scriptChoice, withScript, songNames } from './lyricsScripts';
+import { duetInScript, parseShown, scriptChoice, withScript, songNames } from './lyricsScripts';
 
 const chart = (...syllables: string[]) => `#BPM:300\n#GAP:1000\n${syllables.map((s, i) => (s === '-' ? `- ${i * 4}` : `: ${i * 4} 3 2 ${s}`)).join('\n')}\nE`;
 
@@ -42,6 +42,31 @@ describe('withScript', () => {
   test('a chart that does not line up is not used', async () => {
     const base = await readTextFile(chart('Qing ', 'tian', '-', 'gu', 'shi'));
     expect(withScript(base, await readTextFile(chart('晴', '天', '故', '事')))).toBe(base);
+  });
+});
+
+describe('duetInScript', () => {
+  const words = (track: { lyricLines: { syllable: string }[][] } | null | undefined) => track?.lyricLines.map(l => l.map(e => e.syllable).join(''));
+  // The twin: other lines than the main chart's, sung by two, at a tempo of its own
+  const twin = ['#BPM:300', '#GAP:0', 'P1', ': 0 2 0 Qing ', ': 4 2 0 tian', '- 8', ': 10 2 0 la', 'P2', ': 20 2 0 gu', ': 24 2 0 shi', '- 28', ': 30 2 0 Qing ', ': 34 2 0 tian', 'E'].join('\n');
+
+  test('each line has the text of the same syllables in the song, one the song does not have keeps its own', async () => {
+    const base = await readTextFile(chart('Qing ', 'tian', '-', 'gu', 'shi'));
+    const script = await readTextFile(chart('晴', '天', '-', '故', '事'));
+    const duet = await readTextFile(twin);
+    const shown = duetInScript(duet, base, script);
+    expect(words(shown)).toEqual(['晴天', 'la']);
+    expect(words(shown.p2)).toEqual(['故事', '晴天']);
+    expect(shown.lyricRefs).toBe(duet.lyricRefs);
+    expect(shown.p2?.lyricLines[0].at(-1)).toEqual({ ...duet.p2?.lyricLines[0].at(-1), syllable: '事' });
+    expect(words(duet)).toEqual(['Qing tian', 'la']);
+  });
+
+  test('parseShown: the twin where one is given, in the script only when it is on', async () => {
+    const roman = chart('Qing ', 'tian', '-', 'gu', 'shi'), scripts = { Hans: chart('晴', '天', '-', '故', '事') };
+    expect(words(await parseShown(roman, scripts, { tag: 'Hans', on: true }, twin))).toEqual(['晴天', 'la']);
+    expect(words(await parseShown(roman, scripts, { tag: 'Hans', on: false }, twin))).toEqual(['Qing tian', 'la']);
+    expect(words(await parseShown(roman, scripts, { tag: 'Hans', on: true }, null))).toEqual(['晴天', '故事']);
   });
 });
 

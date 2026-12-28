@@ -266,10 +266,8 @@
     "backInAs": "{{name}}として戻る"
   },
   "voice": {
-    "male": "男声",
-    "female": "女声",
-    "mixed": "混声",
-    "unknown": "パート{{n}}"
+    "male": "デュエット​男声",
+    "female": "デュエット​女声"
   },
   "party": {
     "hitGreat": "ナイス！",
@@ -301,7 +299,6 @@
     "skipOutro": "アウトロをスキップ »",
     "skipInterruption": "中断部分をスキップ »",
     "duetOn": "デュエット",
-    "duetOff": "デュエット",
     "scriptNative": "歌詞を原語の文字で表示",
     "scriptLatin": "歌詞をローマ字で表示",
     "translation": "翻訳",

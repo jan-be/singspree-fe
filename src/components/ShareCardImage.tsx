@@ -7,7 +7,6 @@ import { achievementInfo } from "../logic/achievements";
 import type { Difficulty } from "../logic/difficulty";
 import type { SongNames } from "../logic/lyricsScripts";
 import type { Translate } from "../types/i18n";
-import { partText, type PartVoices } from "../logic/voices";
 
 /**
  * The share image's card (logic/shareImage.ts draws it): a poster of one
@@ -71,8 +70,6 @@ export interface ShareCardImageProps {
   camera?: boolean;
   t: Translate;
   layer?: ShareCardLayer;
-  /** whose voices a duet's parts are */
-  voices?: PartVoices | null;
 }
 
 const FONT = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans', sans-serif";
@@ -256,7 +253,7 @@ const Gap = ({ min }: { min: number }) => <div style={{ flex: "1 1 0", minHeight
  * they sit on the whole card. Without it, the whole card.
  */
 const ShareCardImage = React.forwardRef<HTMLDivElement, ShareCardImageProps>(function ShareCardImage({
-  names, me, ranked, rows, more, hueOf, melody, songUrl, art, camera = false, t, layer, voices,
+  names, me, ranked, rows, more, hueOf, melody, songUrl, art, camera = false, t, layer,
 }, ref) {
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, ""); // usable in url(#…) whatever React puts in it
   const hue = hueOf(me.username);
@@ -270,7 +267,7 @@ const ShareCardImage = React.forwardRef<HTMLDivElement, ShareCardImageProps>(fun
   ];
   const shownBadges = badges.slice(0, 2);
   const eyebrow = t('share.iJustSang');
-  const duetLabel = me.part ? `${t('party.duetOn')} · ${partText(t, me.part === 2 ? 2 : 1, voices)}` : null;
+  const duetLabel = me.part ? t('party.duetOn') : null;
 
   // The art box: the picture's own shape (a square cover, a wide still) at
   // the most this tall; without art a square of the singer's colour; for the
@@ -426,7 +423,6 @@ const ShareCardImage = React.forwardRef<HTMLDivElement, ShareCardImageProps>(fun
                   <span dir="auto" style={{ flex: 1, minWidth: 0, fontSize: 21, fontWeight: mine ? 800 : 600, color: mine ? hsl(hue, 80) : "rgba(255,255,255,0.88)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
                     {p.username}
                   </span>
-                  {p.part && <Tag small text={partText(t, p.part === 2 ? 2 : 1, voices)} />}
                   {p.difficulty && <Tag small text={t(`difficulty.${p.difficulty}`)} />}
                   <MiniStars stars={p.stars ?? 0} gold={`${uid}-g${p.rank}`} />
                   <span style={{ width: 88, textAlign: "right", fontSize: 21, fontWeight: 800, fontVariantNumeric: "tabular-nums", color: mine ? "#fff" : "rgba(255,255,255,0.75)" }}>

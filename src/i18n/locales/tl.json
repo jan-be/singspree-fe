@@ -268,10 +268,8 @@
     "backInAs": "Bumalik bilang {{name}}"
   },
   "voice": {
-    "male": "Boses lalaki",
-    "female": "Boses babae",
-    "mixed": "Halo-halo",
-    "unknown": "Boses {{n}}"
+    "male": "Boses lalaki sa duet",
+    "female": "Boses babae sa duet"
   },
   "party": {
     "hitGreat": "MAGALING!",
@@ -303,7 +301,6 @@
     "skipOutro": "Laktawan ang Outro »",
     "skipInterruption": "Laktawan ang Interruption »",
     "duetOn": "Duet",
-    "duetOff": "Duet",
     "scriptNative": "Lyrics sa orihinal na sulat",
     "scriptLatin": "Lyrics sa mga letrang Latin",
     "translation": "Salin",

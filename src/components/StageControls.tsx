@@ -15,6 +15,9 @@ export interface StageControlsProps extends Omit<SongTimelineProps, 'timeRef' | 
   /** the watch page: whether the stage fills the window, and the button that switches (none: no button) */
   wide?: boolean;
   onToggleWide?: () => void;
+  /** the song has a duet version: whether both its parts are on, and the switch (the host's and co-hosts'; none: no such box) */
+  duet?: boolean;
+  onToggleDuet?: () => void;
   /** what the song is sung in, where its lyrics can be translated (logic/lyricsTranslation.ts); none: no such button */
   lyricsLanguage?: string | null;
   /** how the translation stands. `waiting`: the first line is on its way; `away`: not to be had now; `off`: none wanted, or the song is in that language already */
@@ -27,12 +30,12 @@ const OFF = 'off';
 /**
  * The bottom of the singing page, under the lyrics, like a video player's:
  * the song's progress bar across the page, under it play / pause and the time
- * on the left, the lyrics' translation (where a player has its subtitles)
- * and fullscreen on the right. While nobody touches the page
+ * on the left, the lyrics' translation (where a player has its subtitles),
+ * the duet's box and fullscreen on the right. While nobody touches the page
  * (useIdleControls) the buttons fade away and the bar, as wide as before,
  * gets slim and moves to the very bottom (index.css, `.ui-bar`).
  */
-const StageControls = ({ playing, onTogglePlay, wide = false, onToggleWide, lyricsLanguage, translation = 'off', ...timeline }: StageControlsProps) => {
+const StageControls = ({ playing, onTogglePlay, wide = false, onToggleWide, duet = false, onToggleDuet, lyricsLanguage, translation = 'off', ...timeline }: StageControlsProps) => {
   const { t, i18n } = useTranslation();
   const lang = useTranslationLang();
   // Off, the page's language, the others; not the song's own, unless it is what was picked before
@@ -111,6 +114,27 @@ const StageControls = ({ playing, onTogglePlay, wide = false, onToggleWide, lyri
                 )}
               </Dropdown>
             </span>
+          )}
+          {/* (a button, not an input: Space stays the player's play / pause after a click, logic/hotkeys.ts) */}
+          {onToggleDuet && (
+            <button
+              type="button"
+              role="checkbox"
+              aria-checked={duet}
+              onClick={onToggleDuet}
+              title={duet ? t('party.switchSolo') : t('party.switchDuet')}
+              data-duet=""
+              className="btn-icon inline-flex items-center w-auto min-w-0 shrink px-1.5 gap-1.5 text-xs sm:px-2.5 sm:gap-2 sm:text-[13px] font-medium"
+            >
+              <span className={`flex items-center justify-center shrink-0 w-[18px] h-[18px] rounded-[5px] border-2 transition-colors ${duet ? 'border-transparent bg-origin-border bg-linear-[135deg,var(--hot-from),var(--hot-to)]' : 'border-white/75'}`}>
+                {duet && (
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="4.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <polyline points="4.5 12.5 10 18 19.5 6.5" />
+                  </svg>
+                )}
+              </span>
+              <span className="truncate">{t('party.duetOn')}</span>
+            </button>
           )}
           {/* The watch page (WatchPage): the stage as wide as the window, or back in its place on the page.
               Not in fullscreen, which is the whole screen either way */}

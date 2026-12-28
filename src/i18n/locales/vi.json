@@ -266,10 +266,8 @@
     "backInAs": "Vào lại với tên {{name}}"
   },
   "voice": {
-    "male": "Giọng nam",
-    "female": "Giọng nữ",
-    "mixed": "Nam và\u00a0nữ",
-    "unknown": "Giọng {{n}}"
+    "male": "Giọng nam song ca",
+    "female": "Giọng nữ song ca"
   },
   "party": {
     "hitGreat": "HAY LẮM!",
@@ -301,7 +299,6 @@
     "skipOutro": "Bỏ qua phần kết »",
     "skipInterruption": "Bỏ qua đoạn ngắt quãng »",
     "duetOn": "Song ca",
-    "duetOff": "Song ca",
     "scriptNative": "Lời bài hát bằng chữ viết gốc",
     "scriptLatin": "Lời bài hát bằng chữ Latinh",
     "translation": "Bản dịch",

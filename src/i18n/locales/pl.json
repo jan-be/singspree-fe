@@ -272,10 +272,8 @@
     "backInAs": "Wróć jako {{name}}"
   },
   "voice": {
-    "male": "Głos męski",
-    "female": "Głos żeński",
-    "mixed": "Głosy miesza\u00adne",
-    "unknown": "Głos {{n}}"
+    "male": "Męski głos w duecie",
+    "female": "Żeński głos w duecie"
   },
   "party": {
     "hitGreat": "ŚWIETNIE!",
@@ -307,7 +305,6 @@
     "skipOutro": "Pomiń outro »",
     "skipInterruption": "Pomiń przerwę »",
     "duetOn": "Duet",
-    "duetOff": "Duet",
     "scriptNative": "Tekst w oryginalnym piśmie",
     "scriptLatin": "Tekst w alfabecie łacińskim",
     "translation": "Tłumaczenie",

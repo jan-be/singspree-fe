@@ -268,10 +268,8 @@
     "backInAs": "Als {{name}} wieder rein"
   },
   "voice": {
-    "male": "Männer\u00adstimme",
-    "female": "Frauen\u00adstimme",
-    "mixed": "Gemischt",
-    "unknown": "Stimme {{n}}"
+    "male": "Männliche Duett­stimme",
+    "female": "Weibliche Duett­stimme"
   },
   "party": {
     "hitGreat": "SUPER!",
@@ -303,7 +301,6 @@
     "skipOutro": "Outro überspringen »",
     "skipInterruption": "Unterbrechung überspringen »",
     "duetOn": "Duett",
-    "duetOff": "Duett",
     "scriptNative": "Liedtext in der Originalschrift",
     "scriptLatin": "Liedtext in lateinischer Schrift",
     "translation": "Übersetzung",

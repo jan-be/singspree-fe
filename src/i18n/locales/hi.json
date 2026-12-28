@@ -268,10 +268,8 @@
     "backInAs": "{{name}} के रूप में वापस शामिल हों"
   },
   "voice": {
-    "male": "पुरुष आवाज़",
-    "female": "महिला आवाज़",
-    "mixed": "मिली-जुली आवाज़ें",
-    "unknown": "आवाज़ {{n}}"
+    "male": "डुएट पुरुष आवाज़",
+    "female": "डुएट महिला आवाज़"
   },
   "party": {
     "hitGreat": "बढ़िया!",
@@ -303,7 +301,6 @@
     "skipOutro": "आउट्रो छोड़ें »",
     "skipInterruption": "ब्रेक छोड़ें »",
     "duetOn": "डुएट",
-    "duetOff": "डुएट",
     "scriptNative": "बोल मूल लिपि में",
     "scriptLatin": "बोल लैटिन अक्षरों में",
     "translation": "अनुवाद",

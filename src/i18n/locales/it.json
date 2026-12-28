@@ -268,10 +268,8 @@
     "backInAs": "Rientra come {{name}}"
   },
   "voice": {
-    "male": "Voce maschile",
-    "female": "Voce femminile",
-    "mixed": "Voci miste",
-    "unknown": "Voce {{n}}"
+    "male": "Voce maschile (duetto)",
+    "female": "Voce femminile (duetto)"
   },
   "party": {
     "hitGreat": "OTTIMO!",
@@ -303,7 +301,6 @@
     "skipOutro": "Salta outro »",
     "skipInterruption": "Salta interruzione »",
     "duetOn": "Duetto",
-    "duetOff": "Duetto",
     "scriptNative": "Testo nella scrittura originale",
     "scriptLatin": "Testo in alfabeto latino",
     "translation": "Traduzione",

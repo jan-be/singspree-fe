@@ -268,10 +268,8 @@
     "backInAs": "Terug als {{name}}"
   },
   "voice": {
-    "male": "Mannen\u00adstem",
-    "female": "Vrouwen\u00adstem",
-    "mixed": "Gemengd",
-    "unknown": "Stem {{n}}"
+    "male": "Mannen­stem in duet",
+    "female": "Vrouwen­stem in duet"
   },
   "party": {
     "hitGreat": "SUPER!",
@@ -303,7 +301,6 @@
     "skipOutro": "Outro overslaan »",
     "skipInterruption": "Onderbreking overslaan »",
     "duetOn": "Duet",
-    "duetOff": "Duet",
     "scriptNative": "Songtekst in het eigen schrift",
     "scriptLatin": "Songtekst in Latijnse letters",
     "translation": "Vertaling",

@@ -12,7 +12,6 @@ import type { BusyReason, ChartAccessLevel, ChartRoute, GeneratorName, JobFilter
 import type { ChartJobStatus } from './chartJobs';
 import type { SettingValue } from './settingsUse';
 import type { TrendsData } from './trends';
-import type { PartVoices } from './voices';
 
 /**
  * Account, friends and score API (backend routes/auth.ts, social.ts,
@@ -113,8 +112,6 @@ export interface ScoreRow {
   /** history rows only */
   isDuet?: boolean;
   part?: number | null;
-  /** whose voices a duet's parts are, as far as that is known (backend songSingers.ts) */
-  voices?: PartVoices | null;
   /** 0..1 for a play stopped before its end, null for one that ran to it (history rows only) */
   completion?: number | null;
   /** stopped too early to count as the song's (history rows only) */

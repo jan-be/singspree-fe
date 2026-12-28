@@ -37,10 +37,10 @@
     }
 }
 
-/* Two singers' lists, one above the other: room for a line of each, with
-   its label (two times a compact line, 1.3 x 0.8em, a label and the padding) */
+/* Two singers' lists, one above the other: room for a line of each
+   (two times a compact line, 1.3 x 0.8em, and the padding) */
 .duet {
-    min-height: calc(2.08em + 1.6em * var(--sub) + 62px);
+    min-height: calc(2.08em + 1.6em * var(--sub) + 32px);
 }
 
 /* One part's lines. All of them are in the list, which is moved so that the
@@ -64,7 +64,7 @@
 
 /* Stacked duet lines: a little smaller and tighter */
 .compact {
-    padding: 9px 16px 6px;
+    padding: 8px 16px 7px;
     font-size: 0.8em;
 }
 
@@ -80,16 +80,17 @@
     }
 }
 
-.trackLabel {
-    position: relative;
-    z-index: 2; /* (over the scrolled list and its faded edge) */
-    font-size: 11px;
+/* Who sings the part on the recording: a corner's small print. It takes no
+   room, and a line long enough to reach it goes over it (.view comes after) */
+.singer {
+    position: absolute;
+    top: 7px;
+    right: 20px;
+    max-width: 40%;
+    font-size: 12px;
     font-weight: 400;
     line-height: 1.2;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    color: rgba(180, 74, 255, 0.7);
-    margin-bottom: 2px;
+    color: rgba(255, 255, 255, 0.36);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;

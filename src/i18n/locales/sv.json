@@ -268,10 +268,8 @@
     "backInAs": "Tillbaka som {{name}}"
   },
   "voice": {
-    "male": "Mans\u00adröst",
-    "female": "Kvinno\u00adröst",
-    "mixed": "Blandat",
-    "unknown": "Röst {{n}}"
+    "male": "Manlig duett­röst",
+    "female": "Kvinnlig duett­röst"
   },
   "party": {
     "hitGreat": "TOPPEN!",
@@ -303,7 +301,6 @@
     "skipOutro": "Hoppa över outro »",
     "skipInterruption": "Hoppa över avbrott »",
     "duetOn": "Duett",
-    "duetOff": "Duett",
     "scriptNative": "Sångtext i originalskrift",
     "scriptLatin": "Sångtext med latinska bokstäver",
     "translation": "Översättning",
