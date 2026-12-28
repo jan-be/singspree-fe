@@ -1,5 +1,5 @@
 import { assert, describe, expect, test, vi } from 'vitest';
-import { createExtraSinger, deviceKey, freeDevices, loadExtraMics, nameProblem, singstarReceiver, slotInputs, newExtraMic, saveExtraMics } from './extraSingers';
+import { createExtraSinger, deviceKey, freeDevices, loadExtraMics, nameProblem, singstarKind, slotInputs, newExtraMic, saveExtraMics } from './extraSingers';
 import type { ExtraSingerState, SingerSocketOptions } from './extraSingers';
 import { readTextFile } from './LyricsParser';
 import { createMicStats } from './MicrophoneInput';
@@ -132,12 +132,20 @@ describe('extra microphone slots', () => {
     expect(slotInputs([red, plain])).toEqual(['cam']);
   });
 
-  test('a receiver is told by its name, any other microphone is none', () => {
-    const named = (...labels: string[]) => labels.map((label, i) => ({ deviceId: `d${i}`, groupId: 'g', label }));
-    expect(singstarReceiver(named('Webcam C920 (046d:082d)', 'Wireless Mic #012000304 (1415:0020)'))?.deviceId).toBe('d1');
-    expect(singstarReceiver(named('USBMIC Serial# 012345678 (1415:0000)'))?.deviceId).toBe('d0');
-    expect(singstarReceiver(named('Webcam C920 (046d:082d)', 'Microphone (Realtek High Definition Audio)', 'USB Microphone (1415:2000)', ''))).toBeUndefined();
-    expect(singstarReceiver([{ deviceId: 'default', groupId: 'g', label: 'Default - Wireless Mic (1415:0020)' }])).toBeUndefined(); // (an alias, not the device)
+  test('the chosen input: a receiver by its name, perhaps one if it is stereo, else one microphone', () => {
+    const input = (deviceId: string, label: string, max?: number) => ({ deviceId, groupId: deviceId, label, getCapabilities: () => (max ? { channelCount: { min: 1, max } } : {}) });
+    const mono = input('mono', 'Headset', 1), stereo = input('stereo', 'Microphone', 2), receiver = input('usb', 'Wireless Mic (1415:0020)', 2);
+    expect(singstarKind('usb', [mono, receiver])).toBe('receiver');
+    expect(singstarKind(null, [{ deviceId: 'default', groupId: 'usb', label: 'Default - Wireless Mic (1415:0020)' }, mono, receiver])).toBe('receiver');
+    expect(singstarKind('mono', [mono, receiver])).toBeNull(); // plugged in, not chosen
+    expect(singstarKind('mono', [mono, stereo])).toBeNull();
+    expect(singstarKind('stereo', [mono, stereo])).toBe('maybe');
+    expect(singstarKind(null, [mono, stereo])).toBeNull(); // (the default: the first)
+    expect(singstarKind(null, [stereo, mono])).toBe('maybe');
+    expect(singstarKind('a', [input('a', 'Mic')])).toBe('maybe'); // the browser does not say
+    expect(singstarKind('b', [{ deviceId: 'b', groupId: 'b', label: 'Mic' }])).toBe('maybe');
+    expect(singstarKind('gone', [stereo])).toBeNull();
+    expect(singstarKind(null, [input('', '')])).toBeNull(); // the microphone is not allowed yet
   });
 
   test('names: empty, or taken by someone in the party or another slot', () => {

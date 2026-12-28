@@ -10,7 +10,7 @@ import { createInferenceScheduler } from "./inferenceScheduler";
 import { createLevelCalibration } from "./levelCalibration";
 import { channelOf, createFrameAgeMeter, createLagWatch, createMicCapture } from "./micChunker";
 import { PROVISIONAL, createProvisionalTracker } from "./provisionalPitch";
-import { SPLIT_DELAY, isDenied, isDeviceGone, isOneChannel, openMicStream, splitChannel, whenTrackEnds } from "./micStream";
+import { SPLIT_DELAY, isDenied, isDeviceGone, isOneChannel, isSingstar, openMicStream, splitChannel, whenTrackEnds } from "./micStream";
 import { createPitchWorkerKeeper } from "./pitchWorkerKeeper";
 import type { CaptureOutput, DisplayChunk, FrameAge, MicCapture, MicCaptureMessage, MicCaptureRequest, MicCaptureWorkerOptions, MicChunk, MicLevel, PitchWorkletOptions, PitchWorkletRequest } from "./micChunker";
 import type { PitchDetectRequest, PitchWorkerRequest, PitchWorkerResponse } from "./pitchModel";
@@ -372,7 +372,8 @@ export const micErrorKind = (e: unknown): MicErrorKind => {
  *     its pitch worker crashed and could not be started again. Once at most,
  *     never after stopMicInput(); the caller still has to call that.
  *   channel: one microphone of a SingStar receiver (micStream.ts): 0 the blue
- *     one, 1 the red one; without it the input is one microphone
+ *     one, 1 the red one; without it the input is one microphone, or the blue
+ *     one where its name says it is a receiver
  *   gpu: try the WebGPU pitch worker first (opt-in, see pitchGpuFlag.ts); WASM if it cannot start
  *   provisional: the highway's earlier pitch too (provisionalPitch.ts)
  *   earlyContext: start the AudioWorklet path's AudioContext before the microphone (opt-in, see fastPitchFlag.ts)
@@ -392,6 +393,7 @@ export const initMicInput = async ({ deviceId, onDeviceGone, afterLoss, channel,
     earlyAudioContext?.close();
     throw new Error('another microphone was chosen');
   }
+  if (channel === undefined && isSingstar(stream.getAudioTracks()[0]?.label ?? '')) channel = 0;
 
   // --- ONNX Worker setup ---
   onPhase?.('loading');

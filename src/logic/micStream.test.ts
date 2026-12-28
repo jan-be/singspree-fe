@@ -1,10 +1,10 @@
 import { describe, it, expect, vi } from 'vitest';
-import { isOneChannel, openMicStream } from './micStream';
+import { isOneChannel, isSingstar, openMicStream } from './micStream';
 
 const err = (name: string) => Object.assign(new Error(name), { name });
 const RAW = { echoCancellation: false, autoGainControl: false, noiseSuppression: false };
-const DEFAULT_MIC = { id: 'default microphone' } as unknown as MediaStream;
-const USB_MIC = { id: 'usb microphone' } as unknown as MediaStream;
+const DEFAULT_MIC = { id: 'default microphone', getAudioTracks: () => [] } as unknown as MediaStream;
+const USB_MIC = { id: 'usb microphone', getAudioTracks: () => [] } as unknown as MediaStream;
 
 /**
  * A browser's getUserMedia: `byId` is what asking for a device by id gives,
@@ -17,6 +17,11 @@ const browser = ({ byId, byDefault }: { byId?: MediaStream | Error, byDefault?: 
     if (!answer || answer instanceof Error) throw answer ?? err('TypeError');
     return answer;
   });
+
+it('a SingStar receiver is told by its name, any other microphone is none', () => {
+  for (const label of ['Wireless Mic #012000304 (1415:0020)', 'USBMIC Serial# 012345678 (1415:0000)', 'Default - USBMIC Serial# 012345678']) expect(isSingstar(label), label).toBe(true);
+  for (const label of ['Webcam C920 (046d:082d)', 'Microphone (Realtek High Definition Audio)', 'USB Microphone (1415:2000)', '']) expect(isSingstar(label), label).toBe(false);
+});
 
 describe('openMicStream', () => {
   it('no device chosen: the default microphone, raw, asked for once', async () => {
@@ -93,8 +98,8 @@ describe('openMicStream', () => {
 
 describe('a SingStar receiver: two microphones on one stereo input', () => {
   /** an input with this many channels (undefined: a browser that does not say) */
-  const input = (channelCount?: number) => {
-    const track = { getSettings: () => ({ channelCount }), stop: vi.fn() };
+  const input = (channelCount?: number, label = 'Microphone') => {
+    const track = { label, getSettings: () => ({ channelCount, deviceId: 'its id' }), stop: vi.fn() };
     return { track, stream: { getTracks: () => [track], getAudioTracks: () => [track] } as unknown as MediaStream };
   };
 
@@ -117,6 +122,22 @@ describe('a SingStar receiver: two microphones on one stereo input', () => {
   it('...but a blue one: the input as it is', async () => {
     const { stream, track } = input(1);
     expect(await openMicStream({ channel: 0, getUserMedia: browser({ byDefault: stream }) })).toBe(stream);
+    expect(track.stop).not.toHaveBeenCalled();
+  });
+
+  it('a receiver known by its name, opened as any microphone: opened again in stereo, the same device', async () => {
+    const first = input(1, 'Default - Wireless Mic (1415:0020)'), second = input(2, 'Wireless Mic (1415:0020)');
+    const getUserMedia = browser({ byDefault: first.stream, byId: second.stream });
+    expect(await openMicStream({ getUserMedia })).toBe(second.stream);
+    expect(first.track.stop).toHaveBeenCalledTimes(1);
+    expect(getUserMedia.mock.calls).toEqual([[{ audio: RAW }], [{ audio: { ...RAW, channelCount: { ideal: 2 }, deviceId: { exact: 'its id' } } }]]);
+  });
+
+  it('...and its red one opens though the browser calls it one channel (Chrome on a Mac)', async () => {
+    const { stream, track } = input(1, 'Wireless Mic (1415:0020)');
+    const getUserMedia = browser({ byId: stream });
+    expect(await openMicStream({ deviceId: 'receiver', channel: 1, getUserMedia })).toBe(stream);
+    expect(getUserMedia).toHaveBeenCalledTimes(1);
     expect(track.stop).not.toHaveBeenCalled();
   });
 });

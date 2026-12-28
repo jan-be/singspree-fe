@@ -34,7 +34,7 @@ describe('songListener', () => {
     vi.stubGlobal('navigator', { mediaDevices: { getUserMedia: () => new Promise(resolve => { open = resolve; }) } });
     const { done } = listen({ fetchImpl: vi.fn<typeof fetch>().mockRejectedValue(new TypeError('offline')) });
     expect((await done).status).toBe('error');
-    open({ getTracks: () => [{ stop }] });
+    open({ getTracks: () => [{ stop }], getAudioTracks: () => [] });
     await new Promise(resolve => setTimeout(resolve));
     expect(stop).toHaveBeenCalled();
     vi.unstubAllGlobals();
@@ -42,7 +42,7 @@ describe('songListener', () => {
 
   test('stopped while the microphone opens: the listen the server started is cancelled', async () => {
     vi.stubGlobal('document', { addEventListener: () => {}, removeEventListener: () => {} });
-    vi.stubGlobal('navigator', { mediaDevices: { getUserMedia: async () => ({ getTracks: () => [] }) } });
+    vi.stubGlobal('navigator', { mediaDevices: { getUserMedia: async () => ({ getTracks: () => [], getAudioTracks: () => [] }) } });
     const fetchImpl = vi.fn<typeof fetch>().mockImplementation(async () => Response.json({ id: 'abc' }));
     listen({ fetchImpl }).stop();
     await new Promise(resolve => setTimeout(resolve, 20));

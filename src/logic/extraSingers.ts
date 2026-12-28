@@ -14,7 +14,7 @@
  * then the blue one (the first channel), and a slot marked `red` the other.
  */
 import { initMicInput, micErrorKind } from './MicrophoneInput';
-import { createAttemptLimit } from './micStream';
+import { createAttemptLimit, isSingstar } from './micStream';
 import { createBleedController, FALLBACK_DELAY } from './bleedController';
 import { DEFAULT_DIFFICULTY, isDifficulty, loadDifficulty } from './difficulty';
 import { createSingingGate } from './singingGate';
@@ -174,12 +174,20 @@ export function deviceKey(deviceId: string | null, devices: readonly InputDevice
 export const slotInputs = (slots: readonly Pick<ExtraMicSlot, 'deviceId' | 'red'>[]): (string | null)[] =>
   slots.filter(s => !s.red).map(s => s.deviceId);
 
-// Sony's USB ids, which Chrome and Edge put behind the name (0000 wired, 0020 wireless), and the wired one's own name
-const SINGSTAR = /\(1415:00[02]0\)|USBMIC/i;
-
-/** The SingStar receiver among these inputs, as far as its name tells */
-export const singstarReceiver = <D extends InputDevice>(devices: readonly D[]): D | undefined =>
-  devices.find(d => !ALIASES.has(d.deviceId) && SINGSTAR.test(d.label));
+/**
+ * Whether the chosen input (null: the default) is two SingStar microphones:
+ * 'receiver' where its name says so, 'maybe' where it is only stereo (the panel
+ * asks), null for one microphone. A browser that does not tell an input's
+ * channels counts as stereo; before the microphone is allowed no input has an
+ * id, and it is null.
+ */
+export function singstarKind(deviceId: string | null, devices: readonly (InputDevice & Partial<Pick<InputDeviceInfo, 'getCapabilities'>>)[]): 'receiver' | 'maybe' | null {
+  const key = deviceKey(deviceId, devices);
+  const chosen = devices.find(d => d.deviceId && d.deviceId === key);
+  if (!chosen) return null;
+  if (isSingstar(chosen.label)) return 'receiver';
+  return (chosen.getCapabilities?.().channelCount?.max ?? 2) > 1 ? 'maybe' : null;
+}
 
 /**
  * What one microphone may still choose: the real devices nobody else on this

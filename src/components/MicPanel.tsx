@@ -8,7 +8,7 @@ import { PLAYER_COLOR_PALETTE, hueToCss } from '../logic/playerColor';
 import { DEFAULT_DIFFICULTY, DIFFICULTIES, TOLERANCE, type Difficulty } from '../logic/difficulty';
 import { useCloseOnPressOutside } from '../logic/useCloseOnPressOutside';
 import { useStoreValue } from '../logic/valueStore';
-import { NAME_MAX, deviceKey, freeDevices, nameProblem, newExtraMic, singstarReceiver, slotInputs, type ExtraMicSlot, type ExtraSingerState } from '../logic/extraSingers';
+import { NAME_MAX, deviceKey, freeDevices, nameProblem, newExtraMic, singstarKind, slotInputs, type ExtraMicSlot, type ExtraSingerState } from '../logic/extraSingers';
 import type { MicPhase, MicStats } from '../logic/MicrophoneInput';
 import { useAuth } from '../logic/AuthContext';
 import type { ValueStore } from '../logic/valueStore';
@@ -30,10 +30,12 @@ import { TOUR_CAP } from './PartyTour';
  * join button says what is happening and cannot be pressed twice. micError
  * says why the last attempt failed (and puts a red dot on the mic button).
  *
- * "SingStar microphones (stereo)", off unless ticked: the input is a receiver
- * with a microphone on each channel. This page sings into the blue one, the red
- * one comes as another microphone below. Ticking it picks the receiver where the
- * browser names it.
+ * SingStar microphones: a receiver is one input with a microphone on each
+ * channel. This page sings into the blue one, the red one comes as another
+ * microphone below. By itself for a receiver the browser names (PartyPage, as it
+ * opens); taken off, "Add microphone" brings it back. Any other stereo input has
+ * the box "SingStar microphones (stereo)", off unless ticked; one with a single
+ * channel has nothing (singstarKind).
  *
  * Difficulty (logic/difficulty.ts): how far off a note the singer may be, each
  * microphone its own. It takes effect at once, for the song so far too: the
@@ -305,7 +307,7 @@ const MicPanel = ({
   const listed = devices.some(d => d.deviceId);
   const [asking, setAsking] = useState(false);
   const [addError, setAddError] = useState<string | null>(null);
-  const ask = async (use: (list: MediaDeviceInfo[]) => void) => {
+  const askThenAdd = async () => {
     setAddError(null);
     setAsking(true);
     try {
@@ -313,31 +315,26 @@ const MicPanel = ({
       for (const track of stream.getTracks()) track.stop();
       const list = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput');
       setDevices(list);
-      use(list);
+      const device = nextDevice(list);
+      if (device !== undefined) addMic(device);
     } catch (e) {
       setAddError(t((e as Error | null)?.name === 'NotFoundError' ? 'mic.error.noDevice' : 'mic.error.denied'));
     } finally {
       setAsking(false);
     }
   };
-  const askThenAdd = () => ask(list => {
-    const device = nextDevice(list);
-    if (device !== undefined) addMic(device);
-  });
   // SingStar microphones: the red one is a slot of its own, there or not
   const singstar = slots.some(s => s.red);
-  const pickReceiver = (list: readonly MediaDeviceInfo[]) => {
+  const kind = multiMic ? singstarKind(deviceId, devices) : null;
+  const addRed = () => {
+    setMoreOpen(true); // (where the red one shows, or why it cannot)
     // (the device by its id, not as the default: that may be another one next time)
-    const receiver = singstarReceiver(list)?.deviceId ?? deviceKey(deviceId, list);
-    if (receiver !== deviceId && list.some(d => d.deviceId === receiver)) onDeviceChange(receiver);
+    const own = deviceKey(deviceId, devices);
+    if (own !== deviceId && devices.some(d => d.deviceId === own)) onDeviceChange(own);
     addMic(null, true);
   };
-  const setSingstar = (on: boolean) => {
-    if (!on) { multiMic?.onSlotsChange(slots.filter(s => !s.red)); return; }
-    setMoreOpen(true); // (where the red one shows, or why it cannot)
-    if (listed) pickReceiver(devices);
-    else ask(pickReceiver);
-  };
+  const setSingstar = (on: boolean) => { if (on) addRed(); else multiMic?.onSlotsChange(slots.filter(s => !s.red)); };
+  const redFree = kind === 'receiver' && !singstar;
   const phaseText = micPhase === 'loading' ? t('mic.loading') : t('mic.starting');
 
   return (
@@ -402,9 +399,9 @@ const MicPanel = ({
               matchWidth
               className="field mt-1.5 h-10 px-3 text-sm cursor-pointer flex items-center justify-between gap-2 text-start"
             />
-            {multiMic && !!navigator.mediaDevices?.getUserMedia && (
+            {kind !== 'receiver' && (singstar || kind === 'maybe') && (
               <label className="mt-2 flex items-center gap-2 text-xs text-white/70 cursor-pointer">
-                <input type="checkbox" checked={singstar} disabled={asking} onChange={e => setSingstar(e.target.checked)} data-singstar="" className="accent-hot" />
+                <input type="checkbox" checked={singstar} onChange={e => setSingstar(e.target.checked)} data-singstar="" className="accent-hot" />
                 {t('mic.singstar')}
               </label>
             )}
@@ -496,8 +493,8 @@ const MicPanel = ({
                     />
                     );
                   })}
-                  {nextFree !== undefined ? (
-                    <button type="button" data-add-mic="" onClick={() => addMic(nextFree)} className="btn btn-ghost btn-sm w-full">
+                  {redFree || nextFree !== undefined ? (
+                    <button type="button" data-add-mic="" onClick={() => { if (redFree) addRed(); else if (nextFree !== undefined) addMic(nextFree); }} className="btn btn-ghost btn-sm w-full">
                       <MicIcon size={15} />{t('mic.add')}
                     </button>
                   ) : listed ? (

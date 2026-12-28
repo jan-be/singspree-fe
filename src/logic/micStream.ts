@@ -18,6 +18,12 @@ export const isDeviceGone = (e: unknown): boolean => {
 /** The second microphone of an input that has only one (openMicStream's channel) */
 export const isOneChannel = (e: unknown): boolean => typeof e === 'object' && e !== null && 'name' in e && e.name === 'OneChannelError';
 
+// Sony's USB ids, which Chrome and Edge put behind the name (0000 wired, 0020 wireless), and the wired one's own name
+const SINGSTAR = /\(1415:00[02]0\)|USBMIC/i;
+
+/** Whether an input is a SingStar receiver, as far as its name (a device's or a track's label) tells: two microphones, one per channel */
+export const isSingstar = (label: string): boolean => SINGSTAR.test(label);
+
 /** Access refused, in every spelling browsers use */
 export const isDenied = (e: unknown): boolean => {
   const name = typeof e === 'object' && e !== null && 'name' in e ? e.name : undefined;
@@ -69,7 +75,10 @@ export function whenTrackEnds(track: Pick<MediaStreamTrack, 'readyState' | 'addE
  *     then, access withheld aside, counts as gone (the browser may still list it)
  *   channel: one microphone of a SingStar receiver, which is one stereo input:
  *     0 the blue one, 1 the red one. The stream is the whole input, asked for in
- *     stereo; the red one of an input that is not fails (isOneChannel).
+ *     stereo; the red one of an input that is not fails (isOneChannel). A
+ *     receiver known by its name is always asked for in stereo, and its name
+ *     counts for more than the channels the browser states (Chrome on a Mac does
+ *     not call it stereo).
  *   getUserMedia: for tests.
  */
 export async function openMicStream({ deviceId, onDeviceGone, afterLoss = false, channel, getUserMedia = constraints => navigator.mediaDevices.getUserMedia(constraints) }: {
@@ -79,11 +88,20 @@ export async function openMicStream({ deviceId, onDeviceGone, afterLoss = false,
   channel?: 0 | 1,
   getUserMedia?: (constraints: MediaStreamConstraints) => Promise<MediaStream>,
 } = {}): Promise<MediaStream> {
-  const raw = channel === undefined ? RAW_AUDIO : { ...RAW_AUDIO, channelCount: { ideal: 2 } };
+  const STEREO = { ...RAW_AUDIO, channelCount: { ideal: 2 } };
+  const raw = channel === undefined ? RAW_AUDIO : STEREO;
   const open = async (audio: MediaTrackConstraints) => {
     const stream = await getUserMedia({ audio });
-    if (channel !== 1 || stream.getAudioTracks()[0]?.getSettings().channelCount !== 1) return stream;
-    for (const track of stream.getTracks()) track.stop();
+    const track = stream.getAudioTracks()[0];
+    if (track && isSingstar(track.label)) {
+      if (channel !== undefined) return stream;
+      // (only now is it known: as one microphone the browser may have mixed the two)
+      const { deviceId: id } = track.getSettings();
+      for (const t of stream.getTracks()) t.stop();
+      return getUserMedia({ audio: { ...STEREO, ...(id && { deviceId: { exact: id } }) } });
+    }
+    if (channel !== 1 || track?.getSettings().channelCount !== 1) return stream;
+    for (const t of stream.getTracks()) t.stop();
     throw Object.assign(new Error('the input has one channel'), { name: 'OneChannelError' });
   };
   if (!deviceId) return open(raw);

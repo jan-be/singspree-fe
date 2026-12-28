@@ -37,7 +37,8 @@ import { createRecordingVoice, type RecordingVoice } from "../logic/recordingVoi
 import { fetchSongPitch, type SongPitch } from "../logic/songPitch";
 import { isEarlyContextEnabled, isFastPitchEnabled } from "../logic/fastPitchFlag";
 import { isPitchGpuEnabled } from "../logic/pitchGpuFlag";
-import { createExtraSinger, freeDevices, slotInputs, loadExtraMics, saveExtraMics } from "../logic/extraSingers";
+import { createExtraSinger, deviceKey, freeDevices, newExtraMic, slotInputs, loadExtraMics, saveExtraMics } from "../logic/extraSingers";
+import { isSingstar } from "../logic/micStream";
 import { usePartyVoices } from "../logic/usePartyVoices";
 import { getGapOverride, setGapOverride, clearGapOverride } from "../logic/gapOverrides";
 import { carryGap } from "../logic/gapFrame";
@@ -79,7 +80,7 @@ import { handlePartyMessage, usePartyChartJobs, firstPlayable, pickBesideQueue }
 import { NO_SETTINGS, readSettings, renameInSettings, cardPeople } from "../logic/partyRoles";
 import { canPopOut, usePopout } from "../logic/popoutWindow";
 import { useQrRoom } from "../logic/useQrRoom";
-import { defaultHue, playerHue } from "../logic/playerColor";
+import { PLAYER_COLOR_PALETTE, defaultHue, playerHue } from "../logic/playerColor";
 import Avatar from "../components/Avatar";
 import DifficultyTag from "../components/DifficultyTag";
 import { LevelGain } from "../components/LevelBadge";
@@ -273,6 +274,8 @@ const readStored = (key: string): string | null => { try { return localStorage.g
 const store = (key: string, value: string | null) => {
   try { if (value === null) localStorage.removeItem(key); else localStorage.setItem(key, value); } catch { /* */ }
 };
+/** The SingStar receiver (its device id) whose red microphone was taken off here: it does not come back by itself */
+const RED_OFF_KEY = 'singspree_red_mic_off';
 /** A stored volume (0 to 100), full where there is none */
 const levelOf = (stored: string | null) => (stored !== null ? Math.max(0, Math.min(100, Number(stored))) : 100);
 
@@ -2825,10 +2828,18 @@ const PartyPage = () => {
   const setExtraMics = useCallback((next: ExtraMicSlot[]) => { setExtraMicsState(next); saveExtraMics(next); }, []);
   const extraMicsRef = useRef(extraMics);
   extraMicsRef.current = extraMics;
-  // SingStar microphones (the mic panel's checkbox): this page's own is the receiver's blue one, a slot the red one
+  // SingStar microphones: this page's own is the receiver's blue one, a slot the red one. The slot comes by
+  // itself with a receiver known by its name (addRedMicRef), else with the mic panel's checkbox.
   const singstar = extraMics.some(m => m.red);
   const singstarRef = useRef(singstar);
   singstarRef.current = singstar;
+  const receiverRef = useRef(false); // the microphone open now is such a receiver
+  const addRedMicRef = useRef<() => Promise<void>>(async () => {});
+  const dropRedMic = useCallback(() => {
+    if (!singstarRef.current) return;
+    singstarRef.current = false;
+    setExtraMics(extraMicsRef.current.filter(m => !m.red));
+  }, [setExtraMics]);
   const [extraStates, setExtraStates] = useState<Record<string, ExtraMicState>>({});
   // Whether the song is running right now: the host asks its own player,
   // joiners follow the host's clock (their own player may be muted, hidden,
@@ -2880,7 +2891,7 @@ const PartyPage = () => {
           if (!stillWanted()) return; // (another was chosen meanwhile)
           setMicDeviceId(null);
           store('singspree_mic_device', null);
-          if (blue) setExtraMics(extraMicsRef.current.filter(m => !m.red)); // (a receiver takes both its microphones with it)
+          dropRedMic(); // (a receiver takes both its microphones with it)
         },
         channel: blue ? 0 : undefined,
         afterLoss: !!lostMicRef.current, stillWanted, onLost: why => micLostRef.current(why, track),
@@ -2889,6 +2900,8 @@ const PartyPage = () => {
       if (!stillWanted()) { result.stopMicInput(); return; } // the other one opens instead (below)
       if (goneRef.current) { result.stopMicInput(); return; } // the page was left meanwhile: nobody else would close it
       micOpenedAtRef.current = performance.now();
+      receiverRef.current = isSingstar(track.label);
+      if (receiverRef.current) addRedMicRef.current().catch(() => {});
       // (the same microphone again after an interruption is no news)
       if (lostMicRef.current && lostMicRef.current.label !== result.track.label) setMicNotice({ what: 'default' });
       lostMicRef.current = null;
@@ -2941,7 +2954,7 @@ const PartyPage = () => {
       setMicPhase(null);
       if (!stillWanted() && !goneRef.current) joinSingingWith(askedDeviceRef.current);
     }
-  }, [startRecordingIfActive, isSongPlaying, syncBleedSong, mayReopenMic, setExtraMics]);
+  }, [startRecordingIfActive, isSongPlaying, syncBleedSong, mayReopenMic, dropRedMic]);
   const handleJoinSinging = useCallback(() => joinSingingWith(micDeviceId), [joinSingingWith, micDeviceId]);
 
   // Lets go of the microphone and everything reading it (the recording so far
@@ -2991,6 +3004,7 @@ const PartyPage = () => {
   // Switching the input device while singing restarts the microphone on the new one; while one is
   // still opening, that one is let go of and the new one opens (joinSingingWith)
   const handleMicDeviceChange = useCallback((deviceId: string | null) => {
+    if (deviceId !== micDeviceIdRef.current) dropRedMic(); // (it was the other input's)
     setMicDeviceId(deviceId);
     store('singspree_mic_device', deviceId || null);
     lostMicRef.current = null;
@@ -2999,7 +3013,7 @@ const PartyPage = () => {
       handleLeaveSinging();
       joinSingingWith(deviceId);
     }
-  }, [handleLeaveSinging, joinSingingWith]);
+  }, [handleLeaveSinging, joinSingingWith, dropRedMic]);
 
   // Stop mic on unmount
   useEffect(() => {
@@ -3080,12 +3094,12 @@ const PartyPage = () => {
   }, [micActive, isSongPlaying, closeMic, joinSingingWith]);
 
   // The SingStar checkbox changed: the open microphone starts again, as one of two or as the whole
-  // input (one still opening sees it by itself, joinSingingWith)
+  // input (one still opening sees it by itself, joinSingingWith; a known receiver's is always one of two)
   const openedForRef = useRef(singstar);
   useEffect(() => {
     if (openedForRef.current === singstar) return;
     openedForRef.current = singstar;
-    if (joiningRef.current || !stopMicRef.current) return;
+    if (joiningRef.current || !stopMicRef.current || receiverRef.current) return;
     closeMic();
     checkMicRef.current?.();
   }, [singstar, closeMic]);
@@ -3275,10 +3289,30 @@ const PartyPage = () => {
   const multiMic = useMemo(() => {
     const own = new Set(extraMics.map(slot => slot.name.trim()));
     return {
-      slots: extraMics, onSlotsChange: setExtraMics, states: extraStates,
+      slots: extraMics, states: extraStates,
+      onSlotsChange: (next: ExtraMicSlot[]) => {
+        const red = next.some(m => m.red);
+        if (red !== extraMicsRef.current.some(m => m.red)) store(RED_OFF_KEY, red ? null : micDeviceIdRef.current);
+        setExtraMics(next);
+      },
       taken: members.filter(name => !own.has(name)),
     };
   }, [extraMics, setExtraMics, extraStates, members]);
+  // A SingStar receiver opened as this page's microphone: its red one sings too, unless it was taken off
+  // (the input is kept by its id, not as the default: that may be another one next time)
+  addRedMicRef.current = async () => {
+    if (singstarRef.current) return;
+    const chosen = micDeviceIdRef.current;
+    const inputs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput');
+    const id = deviceKey(chosen, inputs);
+    if (goneRef.current || singstarRef.current || micDeviceIdRef.current !== chosen) return;
+    if (!inputs.some(d => d.deviceId === id && isSingstar(d.label)) || readStored(RED_OFF_KEY) === id) return;
+    setMicDeviceId(id);
+    store('singspree_mic_device', id);
+    setExtraMics([...extraMicsRef.current, newExtraMic(extraMicsRef.current, {
+      label: n => t('mic.extraName', { n }), taken: multiMic.taken, palette: PLAYER_COLOR_PALETTE, usedColors: [ownColor], red: true,
+    })]);
+  };
 
   // Influencer mode's camera (logic/cameraClip.ts), an account's setting
   // (SettingsPage). The singer turns it on with its button, for this tab
