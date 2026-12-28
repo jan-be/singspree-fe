@@ -86,6 +86,40 @@ const MicSettings = ({ name, me, part, color, onColor, difficulty, onDifficulty,
         : state?.error ? t(`mic.error.${state.error}`) : null;
   const voiceState = voice && voiceLine(voice, micActive, t);
   const at = DIFFICULTIES.indexOf(difficulty);
+  // The colour it has, in the row of the duet's parts, without a duet beside the difficulty's slider; a press on it puts
+  // all of them in that row's place until one is chosen
+  const dot = (
+    <button
+      type="button"
+      aria-expanded={false}
+      aria-label={t('mic.color')}
+      title={t('mic.color')}
+      data-mic-color=""
+      onClick={() => setChoosing(true)}
+      className="size-6 shrink-0 rounded-full cursor-pointer transition-shadow ring-1 ring-white/30 hover:ring-2 hover:ring-white"
+      style={{ background: hueToCss(color) }}
+    />
+  );
+  const choices = (
+    <div ref={colors} role="group" aria-label={t('mic.color')} className="flex flex-1 min-w-0 -mx-0.5" data-mic-colors="">
+      {PLAYER_COLOR_PALETTE.map((h, i) => (
+        <button
+          key={h}
+          type="button"
+          autoFocus={color === h}
+          onClick={() => { onColor(h); setChoosing(false); }}
+          aria-pressed={color === h}
+          aria-label={`${t('mic.color')} ${i + 1}`}
+          className="group flex-1 min-w-0 h-7 px-0.5 flex items-center cursor-pointer"
+        >
+          <span
+            className={`w-full rounded-full transition-[height] ${color === h ? 'h-4 ring-2 ring-white' : 'h-2.5 group-hover:h-4'}`}
+            style={{ background: hueToCss(h) }}
+          />
+        </button>
+      ))}
+    </div>
+  );
   return (
     <div className="space-y-2" data-mic-settings="">
       {name && (
@@ -119,8 +153,10 @@ const MicSettings = ({ name, me, part, color, onColor, difficulty, onDifficulty,
       {error && <p role="alert" className="text-xs leading-snug text-red-400">{error}</p>}
       {state?.phase === 'starting' && <p className="text-xs text-neon-cyan">{t('mic.starting')}</p>}
 
-      {part && (
-        <div role="group" aria-label={t('party.whichPart')} className="grid grid-cols-2 gap-1.5" data-mic-part="">
+      {part && choosing && <div className="flex items-center h-7">{choices}</div>}
+      {part && !choosing && (
+        <div role="group" aria-label={t('party.whichPart')} className="flex items-center gap-1.5" data-mic-part="">
+          {dot}
           {([1, 2] as const).map(p => (
             <button
               key={p}
@@ -128,7 +164,7 @@ const MicSettings = ({ name, me, part, color, onColor, difficulty, onDifficulty,
               aria-pressed={part.value === p}
               title={t(p === 2 ? 'party.duetP2' : 'party.duetP1')}
               onClick={() => part.onChange(p)}
-              className={`h-7 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
+              className={`flex-1 min-w-0 h-7 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
                 part.value === p ? 'fill-hot' : 'bg-white/[0.08] text-white/80 hover:bg-white/[0.14]'
               }`}
             >
@@ -138,43 +174,6 @@ const MicSettings = ({ name, me, part, color, onColor, difficulty, onDifficulty,
         </div>
       )}
 
-      {/* The colour it has; a press on it puts all of them in the row's place until one is chosen */}
-      <div ref={colors} className="flex items-center h-6">
-        {choosing ? (
-          <div role="group" aria-label={t('mic.color')} className="flex flex-1 min-w-0 -mx-0.5" data-mic-colors="">
-            {PLAYER_COLOR_PALETTE.map((h, i) => (
-              <button
-                key={h}
-                type="button"
-                autoFocus={color === h}
-                onClick={() => { onColor(h); setChoosing(false); }}
-                aria-pressed={color === h}
-                aria-label={`${t('mic.color')} ${i + 1}`}
-                className="group flex-1 min-w-0 h-6 px-0.5 flex items-center cursor-pointer"
-              >
-                <span
-                  className={`w-full rounded-full transition-[height] ${color === h ? 'h-4 ring-2 ring-white' : 'h-2.5 group-hover:h-4'}`}
-                  style={{ background: hueToCss(h) }}
-                />
-              </button>
-            ))}
-          </div>
-        ) : (
-          <>
-            <span id={`${id}-color`} className="flex-1 min-w-0 text-xs text-white/70">{t('mic.color')}</span>
-            <button
-              type="button"
-              aria-expanded={false}
-              aria-labelledby={`${id}-color`}
-              data-mic-color=""
-              onClick={() => setChoosing(true)}
-              className="w-9 h-5 shrink-0 rounded-full cursor-pointer transition-shadow ring-1 ring-white/30 hover:ring-2 hover:ring-white"
-              style={{ background: hueToCss(color) }}
-            />
-          </>
-        )}
-      </div>
-
       {onDifficulty && (
         <div title={t('mic.difficultyHint', { n: TOLERANCE[difficulty].toLocaleString(i18n.language) })}>
           <div className="flex flex-wrap items-center justify-between gap-x-2 text-xs">
@@ -182,16 +181,23 @@ const MicSettings = ({ name, me, part, color, onColor, difficulty, onDifficulty,
             <span aria-hidden="true" data-difficulty-level="" className="text-white font-semibold">{t(`difficulty.${difficulty}`)}</span>
           </div>
           {/* (left to right in every language: easiest to hardest, the track's fill with it) */}
-          <input
-            type="range" min="0" max={DIFFICULTIES.length - 1} step="1" value={at}
-            onChange={e => onDifficulty(DIFFICULTIES[Number(e.target.value)] ?? DEFAULT_DIFFICULTY)}
-            dir="ltr"
-            aria-labelledby={`${id}-level`}
-            aria-valuetext={t(`difficulty.${difficulty}`)}
-            data-difficulty-slider=""
-            className="range block mt-0.5"
-            style={{ '--v': `${(at / (DIFFICULTIES.length - 1)) * 100}%`, '--accent': 'var(--color-neon-green)' }}
-          />
+          <div className="flex items-center gap-2.5 h-7">
+            {!part && choosing ? choices : (
+              <>
+              <input
+                type="range" min="0" max={DIFFICULTIES.length - 1} step="1" value={at}
+                onChange={e => onDifficulty(DIFFICULTIES[Number(e.target.value)] ?? DEFAULT_DIFFICULTY)}
+                dir="ltr"
+                aria-labelledby={`${id}-level`}
+                aria-valuetext={t(`difficulty.${difficulty}`)}
+                data-difficulty-slider=""
+                className="range block flex-1 min-w-0"
+                style={{ '--v': `${(at / (DIFFICULTIES.length - 1)) * 100}%`, '--accent': 'var(--color-neon-green)' }}
+              />
+                {!part && dot}
+              </>
+            )}
+          </div>
         </div>
       )}
 
