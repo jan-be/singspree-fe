@@ -1,5 +1,5 @@
 import { assert, describe, expect, test, vi } from 'vitest';
-import { createExtraSinger, deviceKey, freeDevices, loadExtraMics, nameProblem, singstarKind, slotInputs, newExtraMic, saveExtraMics } from './extraSingers';
+import { createExtraSinger, deviceKey, freeDevices, loadExtraMics, micName, nameProblem, realInputs, singstarKind, slotInputs, newExtraMic, saveExtraMics } from './extraSingers';
 import type { ExtraSingerState, SingerSocketOptions } from './extraSingers';
 import { readTextFile } from './LyricsParser';
 import { createMicStats } from './MicrophoneInput';
@@ -130,6 +130,18 @@ describe('extra microphone slots', () => {
     saveExtraMics([red, plain], s);
     expect(loadExtraMics(s)).toEqual([red, plain]);
     expect(slotInputs([red, plain])).toEqual(['cam']);
+  });
+
+  test('a name for the panel: no USB numbers, and a receiver says what it is', () => {
+    expect(micName('Webcam C920 (046d:082d)')).toBe('Webcam C920');
+    expect(micName('Mikrofon (High Definition Audio Device)')).toBe('Mikrofon (High Definition Audio Device)');
+    expect(micName('Wireless Mic #012000304 (1415:0020)')).toBe('SingStar (Wireless Mic #012000304)');
+    expect(micName('')).toBe('');
+  });
+
+  test('the real inputs: no aliases, none without an id', () => {
+    const input = (deviceId: string) => ({ deviceId, groupId: 'g', label: 'Mic' });
+    expect(realInputs([input('default'), input('communications'), input('a'), input('')]).map(d => d.deviceId)).toEqual(['a']);
   });
 
   test('the chosen input: a receiver by its name, perhaps one if it is stereo, else one microphone', () => {

@@ -170,6 +170,15 @@ export function deviceKey(deviceId: string | null, devices: readonly InputDevice
   return (meant ?? real[0])?.deviceId ?? id;
 }
 
+/** The real devices among these, without Chrome's aliases; none before the microphone is allowed (they have no id yet) */
+export const realInputs = <D extends InputDevice>(devices: readonly D[]): D[] => devices.filter(d => d.deviceId && !ALIASES.has(d.deviceId));
+
+/** A microphone's name for the panel: without the USB numbers Chrome and Edge add; a SingStar receiver, whose own name does not say so, by that */
+export const micName = (label: string): string => {
+  const name = label.replace(/\s*\([0-9a-f]{4}:[0-9a-f]{4}\)$/i, '');
+  return isSingstar(label) ? `SingStar (${name})` : name;
+};
+
 /** The inputs these slots use for themselves (ids, null for the default): a red microphone is on the page's own */
 export const slotInputs = (slots: readonly Pick<ExtraMicSlot, 'deviceId' | 'red'>[]): (string | null)[] =>
   slots.filter(s => !s.red).map(s => s.deviceId);
