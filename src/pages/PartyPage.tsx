@@ -37,8 +37,7 @@ import { createRecordingVoice, type RecordingVoice } from "../logic/recordingVoi
 import { fetchSongPitch, type SongPitch } from "../logic/songPitch";
 import { isEarlyContextEnabled, isFastPitchEnabled } from "../logic/fastPitchFlag";
 import { isPitchGpuEnabled } from "../logic/pitchGpuFlag";
-import { createExtraSinger, deviceKey, freeDevices, newExtraMic, slotInputs, loadExtraMics, saveExtraMics } from "../logic/extraSingers";
-import { isSingstar } from "../logic/micStream";
+import { createExtraSinger, freeDevices, slotInputs, loadExtraMics, saveExtraMics } from "../logic/extraSingers";
 import { usePartyVoices } from "../logic/usePartyVoices";
 import { getGapOverride, setGapOverride, clearGapOverride } from "../logic/gapOverrides";
 import { carryGap } from "../logic/gapFrame";
@@ -80,7 +79,7 @@ import { handlePartyMessage, usePartyChartJobs, firstPlayable, pickBesideQueue }
 import { NO_SETTINGS, readSettings, renameInSettings, cardPeople } from "../logic/partyRoles";
 import { canPopOut, usePopout } from "../logic/popoutWindow";
 import { useQrRoom } from "../logic/useQrRoom";
-import { PLAYER_COLOR_PALETTE, defaultHue, playerHue } from "../logic/playerColor";
+import { defaultHue, playerHue } from "../logic/playerColor";
 import Avatar from "../components/Avatar";
 import DifficultyTag from "../components/DifficultyTag";
 import { LevelGain } from "../components/LevelBadge";
@@ -161,7 +160,8 @@ import type { MicErrorKind, MicInput, MicLoss, MicPhase, MicStats } from "../log
 import type { DialogShare } from "../components/ShareDialog";
 import type { QueueEntry } from "../components/QueuePanel";
 import type { QueueSong } from "../components/QueueAddSong";
-import type { ExtraMicState, LatencyStore } from "../components/MicPanel";
+import type { LatencyStore } from "../components/MicPanel";
+import type { ExtraMicState } from "../components/MicSettings";
 import type { YouTubePlayer } from "../types/youtube";
 import type {
   EndScore, NextSong, PartyServerMessage, PartySong, SkipSegment, SongApiData,
@@ -274,8 +274,6 @@ const readStored = (key: string): string | null => { try { return localStorage.g
 const store = (key: string, value: string | null) => {
   try { if (value === null) localStorage.removeItem(key); else localStorage.setItem(key, value); } catch { /* */ }
 };
-/** The SingStar receiver (its device id) whose red microphone was taken off here: it does not come back by itself */
-const RED_OFF_KEY = 'singspree_red_mic_off';
 /** A stored volume (0 to 100), full where there is none */
 const levelOf = (stored: string | null) => (stored !== null ? Math.max(0, Math.min(100, Number(stored))) : 100);
 
@@ -628,7 +626,7 @@ const PartyPage = () => {
   // Pauses / resumes mic processing (pitch detection, recording) with the song
   const micSetActiveRef = useRef<MicInput['setActive'] | null>(null);
   // This device's other microphones, each a singer of its own (extraSingers.ts): slot id → { singer, key }
-  const extraSingersRef = useRef(new Map<string, { singer: ExtraSinger; key: string }>());
+  const extraSingersRef = useRef(new Map<string, { singer: ExtraSinger; key: string; name: string; auto: boolean }>());
   // The singers' voices on the host's speakers (usePartyVoices.ts), set further down
   const voicesRef = useRef<PartyVoices | null>(null);
   // Play / pause reach every microphone of this device (and what it sends to the speakers)
@@ -2589,6 +2587,9 @@ const PartyPage = () => {
     setPartPrompt(false);
     setPlayerParts(prev => ({ ...prev, [currentUserNameRef.current]: part }));
     if (wssRef.current) sendPlayerPart(wssRef.current, part);
+    // (a guest at this page's microphone sings the part chosen on it)
+    const guest = extraMicsRef.current.find(m => m.first);
+    if (guest) extraSingersRef.current.get(guest.id)?.singer.setPart(part);
   }, []);
 
   const partName = (part: number) => t(part === 2 ? 'party.duetP2' : 'party.duetP1');
@@ -2596,7 +2597,7 @@ const PartyPage = () => {
   /** "Player 2 · Kiki Dee · you": the part's label on the stage. */
   const partLabel = (part: number) => {
     const name = duetSinger(part);
-    return `${partName(part)}${name ? ` · ${name}` : ''}${duetMode && myPart === part ? ` · ${t('party.you')}` : ''}`;
+    return `${partName(part)}${name ? ` · ${name}` : ''}${duetMode && myPart === part ? ` · ${extraMics.find(m => m.first)?.name ?? t('party.you')}` : ''}`;
   };
 
   // The singer's take of each song ("Save recordings", logic/takes.ts): kept for
@@ -2831,20 +2832,18 @@ const PartyPage = () => {
   const [extraMics, setExtraMicsState] = useState(() => loadExtraMics());
   const extraMicsRef = useRef(extraMics);
   // (the refs at once: the panel changes the slots and the input in one go)
-  const setExtraMics = useCallback((next: ExtraMicSlot[]) => { extraMicsRef.current = next; setExtraMicsState(next); saveExtraMics(next); }, []);
+  // A guest sings into this page's own input (the panel's "You" off): this page opens no microphone itself then,
+  // only the slots' (stopMicRef has nothing to stop)
+  const guestFirst = extraMics.some(m => m.first);
+  const guestFirstRef = useRef(guestFirst);
+  const setExtraMics = useCallback((next: ExtraMicSlot[]) => {
+    extraMicsRef.current = next;
+    guestFirstRef.current = next.some(m => m.first);
+    setExtraMicsState(next);
+    saveExtraMics(next);
+  }, []);
   extraMicsRef.current = extraMics;
-  // SingStar microphones: this page's own is the receiver's blue one, a slot the red one. The slot comes by
-  // itself with a receiver known by its name (addRedMicRef), else with the mic panel's checkbox.
-  const singstar = extraMics.some(m => m.red);
-  const singstarRef = useRef(singstar);
-  singstarRef.current = singstar;
-  const receiverRef = useRef(false); // the microphone open now is such a receiver
-  const addRedMicRef = useRef<() => Promise<void>>(async () => {});
-  const dropRedMic = useCallback(() => {
-    if (!singstarRef.current) return;
-    singstarRef.current = false;
-    setExtraMics(extraMicsRef.current.filter(m => !m.red));
-  }, [setExtraMics]);
+  guestFirstRef.current = guestFirst;
   const [extraStates, setExtraStates] = useState<Record<string, ExtraMicState>>({});
   // Whether the song is running right now: the host asks its own player,
   // joiners follow the host's clock (their own player may be muted, hidden,
@@ -2880,10 +2879,20 @@ const PartyPage = () => {
     if (stopMicRef.current || joiningRef.current) return; // already singing, or on the way (a second click would open a second microphone)
     joiningRef.current = true;
     askedDeviceRef.current = deviceId;
-    const blue = singstarRef.current;
-    const stillWanted = () => askedDeviceRef.current === deviceId && singstarRef.current === blue;
+    const stillWanted = () => askedDeviceRef.current === deviceId && !guestFirstRef.current;
     setMicError(null);
     micErrorRef.current = null;
+    if (guestFirstRef.current) {
+      joiningRef.current = false;
+      lostMicRef.current = null;
+      stopMicRef.current = () => {};
+      micOpenedAtRef.current = performance.now();
+      store('singspree_mic_on', '1');
+      micActiveRef.current = true;
+      setMicActive(true);
+      for (const { singer } of extraSingersRef.current.values()) singer.openMic();
+      return;
+    }
     let track: MediaStreamTrack | undefined;
     let phase: MicPhase | null = null; // how far the start got, for the note of a failure
     try {
@@ -2896,17 +2905,13 @@ const PartyPage = () => {
           if (!stillWanted()) return; // (another was chosen meanwhile)
           setMicDeviceId(null);
           store('singspree_mic_device', null);
-          dropRedMic(); // (a receiver takes both its microphones with it)
         },
-        channel: blue ? 0 : undefined,
         afterLoss: !!lostMicRef.current, stillWanted, onLost: why => micLostRef.current(why, track),
       });
       track = result.track;
       if (!stillWanted()) { result.stopMicInput(); return; } // the other one opens instead (below)
       if (goneRef.current) { result.stopMicInput(); return; } // the page was left meanwhile: nobody else would close it
       micOpenedAtRef.current = performance.now();
-      receiverRef.current = isSingstar(track.label);
-      if (receiverRef.current) addRedMicRef.current().catch(() => {});
       // (the same microphone again after an interruption is no news)
       if (lostMicRef.current && lostMicRef.current.label !== result.track.label) setMicNotice({ what: 'default' });
       lostMicRef.current = null;
@@ -2959,7 +2964,7 @@ const PartyPage = () => {
       setMicPhase(null);
       if (!stillWanted() && !goneRef.current) joinSingingWith(askedDeviceRef.current);
     }
-  }, [startRecordingIfActive, isSongPlaying, syncBleedSong, mayReopenMic, dropRedMic]);
+  }, [startRecordingIfActive, isSongPlaying, syncBleedSong, mayReopenMic]);
   const handleJoinSinging = useCallback(() => joinSingingWith(micDeviceIdRef.current), [joinSingingWith]);
 
   // Lets go of the microphone and everything reading it (the recording so far
@@ -3009,7 +3014,6 @@ const PartyPage = () => {
   // Switching the input device while singing restarts the microphone on the new one; while one is
   // still opening, that one is let go of and the new one opens (joinSingingWith)
   const handleMicDeviceChange = useCallback((deviceId: string | null) => {
-    if (deviceId !== micDeviceIdRef.current) dropRedMic(); // (it was the other input's)
     micDeviceIdRef.current = deviceId;
     setMicDeviceId(deviceId);
     store('singspree_mic_device', deviceId || null);
@@ -3019,7 +3023,7 @@ const PartyPage = () => {
       handleLeaveSinging();
       joinSingingWith(deviceId);
     }
-  }, [handleLeaveSinging, joinSingingWith, dropRedMic]);
+  }, [handleLeaveSinging, joinSingingWith]);
 
   // Stop mic on unmount
   useEffect(() => {
@@ -3099,16 +3103,16 @@ const PartyPage = () => {
     };
   }, [micActive, isSongPlaying, closeMic, joinSingingWith]);
 
-  // The SingStar checkbox changed: the open microphone starts again, as one of two or as the whole
-  // input (one still opening sees it by itself, joinSingingWith; a known receiver's is always one of two)
-  const openedForRef = useRef(singstar);
+  // "You" turned on or off in the microphone panel: this page's microphone and the guest's take turns on its input
+  // (one still opening sees it by itself, joinSingingWith; the guest's comes and goes with its slot, below)
+  const sungByGuestRef = useRef(guestFirst);
   useEffect(() => {
-    if (openedForRef.current === singstar) return;
-    openedForRef.current = singstar;
-    if (joiningRef.current || !stopMicRef.current || receiverRef.current) return;
+    if (sungByGuestRef.current === guestFirst) return;
+    sungByGuestRef.current = guestFirst;
+    if (joiningRef.current || !stopMicRef.current) return;
     closeMic();
     checkMicRef.current?.();
-  }, [singstar, closeMic]);
+  }, [guestFirst, closeMic]);
 
   // Process mic input — uses refs to avoid re-registering the callback on every tick
   const lastDelayRef = useRef(FALLBACK_DELAY); // the delay the last note was taken back by (influencer mode's camera too)
@@ -3188,21 +3192,21 @@ const PartyPage = () => {
 
   // This device's other microphones (the mic panel's "more microphones"): a
   // singer each, connected once the page is in the party, their microphones
-  // opening and closing with this page's own. A slot whose name, input or
-  // colour changed is a new singer (the old seat goes). A microphone already
+  // opening and closing with this page's own. A slot whose name or input
+  // changed is a new singer (the old seat goes). A microphone already
   // used here (by this page's own or an earlier slot) does not run twice: the
   // same voice would only sing as two players.
   const [inParty, setInParty] = useState(false);
   useEffect(() => {
     if (!inParty || !partyId) return;
     const running = extraSingersRef.current;
-    const keyOf = (slot: ExtraMicSlot) => JSON.stringify([slot.name.trim(), slot.deviceId, !!slot.red, slot.color, slot.guestId]);
+    const keyOf = (slot: ExtraMicSlot) => JSON.stringify([slot.deviceId, slot.guestId]);
     const inUse = new Set([micDeviceId || 'default']);
     const wanted = new Map<string, ExtraMicSlot>();
     const doubled: string[] = [];
     for (const slot of extraMics) {
       if (!slot.name.trim()) continue;
-      if (slot.red) { wanted.set(slot.id, { ...slot, deviceId: micDeviceId }); continue; } // (the other channel of this page's own input)
+      if (slot.first) { wanted.set(slot.id, { ...slot, deviceId: micDeviceId }); continue; } // (on this page's own input, in its place)
       const device = slot.deviceId || 'default';
       if (inUse.has(device)) { doubled.push(slot.id); continue; }
       inUse.add(device);
@@ -3210,19 +3214,34 @@ const PartyPage = () => {
     }
     for (const [id, entry] of running) {
       const slot = wanted.get(id);
-      // (its level changes on the running singer: the seat and its score stay)
-      if (slot && keyOf(slot) === entry.key) { entry.singer.setDifficulty(slot.difficulty); continue; }
+      // (its level and colour change on the running singer: the seat and its score stay; so does a name in place of "Mic 2".
+      // Another name after that is somebody else, who starts from nothing: whoever sang before keeps their points)
+      const name = slot?.name.trim();
+      if (slot && name && keyOf(slot) === entry.key && (name === entry.name || entry.auto)) {
+        entry.singer.setDifficulty(slot.difficulty);
+        entry.singer.setColor(slot.color);
+        entry.singer.rename(name);
+        entry.name = name;
+        entry.auto = !!slot.auto;
+        continue;
+      }
       entry.singer.close();
       running.delete(id);
       setExtraStates(st => { const next = { ...st }; delete next[id]; return next; });
     }
     for (const [id, slot] of wanted) {
       if (running.has(id)) continue;
+      const isFirst = () => !!extraMicsRef.current.find(m => m.id === id)?.first; // (the next one takes the place of one turned off, its seat and score kept)
+      const nameNow = () => running.get(id)?.name ?? slot.name.trim();
       const singer = createExtraSinger({
         slot: { ...slot, name: slot.name.trim() },
         partyId,
         songTime,
-        chart: () => live.frame.tickData?.lyricData,
+        chart: () => (isFirst() && myPartRef.current === 2 && live.frame.p2TickData ? live.frame.p2TickData : live.frame.tickData)?.lyricData,
+        part: () => (isFirst() ? myPartRef.current : undefined),
+        // Drawn here at once, like this page's own; the server's copy is the same float (MicInputToTick.ts placeNote)
+        onNote: (freq, t) => applyDirectNote(live.notes, nameNow(), Math.fround(freq), Math.fround(t), performance.now()),
+        ...(slot.first && isFastPitchEnabled() && { onEarly: (freq: number, t: number) => applyEarlyPitch(live.notes, nameNow(), freq, t, performance.now()) }),
         isSongPlaying,
         held: songTimeHeld,
         songKey: () => micKeyRef.current(),
@@ -3231,12 +3250,12 @@ const PartyPage = () => {
         onState: st => setExtraStates(prev => ({ ...prev, [id]: st })),
         defaultFree: async () => {
           const inputs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput');
-          return freeDevices(inputs, [micDeviceIdRef.current, ...slotInputs(extraMicsRef.current.filter(m => m.id !== id))]).defaultFree;
+          return freeDevices(inputs, [...(isFirst() ? [] : [micDeviceIdRef.current]), ...slotInputs(extraMicsRef.current.filter(m => m.id !== id))]).defaultFree;
         },
-        onLoss: what => setMicNotice({ what, name: slot.name.trim() }),
+        onLoss: what => setMicNotice({ what, name: nameNow() }),
       });
-      singer.setVoice(!!voicesRef.current?.extraWanted);
-      running.set(id, { singer, key: keyOf(slot) });
+      singer.setVoice(!!voicesRef.current?.extraReady && voicesRef.current.extrasOut.includes(id));
+      running.set(id, { singer, key: keyOf(slot), name: slot.name.trim(), auto: !!slot.auto });
       if (stopMicRef.current) singer.openMic();
       singer.syncSong(activeSongIdRef.current, stemPlayerRef.current);
       const tracks = songPitchRef.current;
@@ -3254,10 +3273,15 @@ const PartyPage = () => {
     for (const { singer } of extraSingersRef.current.values()) singer.close();
     extraSingersRef.current.clear();
   }, []);
-  // ...and their voices on the speakers follow the switches
+  // ...and their voices on the speakers follow their switches
   useEffect(() => {
-    for (const { singer } of extraSingersRef.current.values()) singer.setVoice(voices.extraWanted);
-  }, [voices.extraWanted, extraStates]);
+    for (const [id, { singer }] of extraSingersRef.current) singer.setVoice(voices.extraReady && voices.extrasOut.includes(id));
+  }, [voices.extraReady, voices.extrasOut, extraStates]);
+  const extraVoicePhase = (st: ExtraMicState | undefined) => (st && 'voice' in st && st.voice) || 'off';
+  /** a microphone's voice on the speakers, by its slot's id ('' this page's own singer's) */
+  const micVoice = (id: string) => (id
+    ? { on: voices.extrasOut.includes(id), onChange: (on: boolean) => voices.setExtraOut(id, on), link: isHost ? null : { phase: extraVoicePhase(extraStates[id]) } }
+    : { on: voices.voiceOut, onChange: voices.setVoiceOut, link: voices.linkState });
   // The tour (PartyTour.tsx): the volume, the microphones, and for the host and co-hosts the party's
   // settings behind the QR code. It comes once the page has been free for a moment of everything
   // that asks for attention (a prompt to tap, the duet part, the score screen, the queue, a card)
@@ -3296,30 +3320,11 @@ const PartyPage = () => {
     const own = new Set(extraMics.map(slot => slot.name.trim()));
     return {
       slots: extraMics, states: extraStates,
-      onSlotsChange: (next: ExtraMicSlot[]) => {
-        const red = next.some(m => m.red);
-        if (red !== extraMicsRef.current.some(m => m.red)) store(RED_OFF_KEY, red ? null : micDeviceIdRef.current);
-        setExtraMics(next);
-      },
+      onSlotsChange: setExtraMics,
       taken: members.filter(name => !own.has(name)),
+      me: currentUserName,
     };
-  }, [extraMics, setExtraMics, extraStates, members]);
-  // A SingStar receiver opened as this page's microphone: its red one sings too, unless it was taken off
-  // (the input is kept by its id, not as the default: that may be another one next time)
-  addRedMicRef.current = async () => {
-    if (singstarRef.current) return;
-    const chosen = micDeviceIdRef.current;
-    const inputs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput');
-    const id = deviceKey(chosen, inputs);
-    if (goneRef.current || singstarRef.current || micDeviceIdRef.current !== chosen) return;
-    if (!inputs.some(d => d.deviceId === id && isSingstar(d.label)) || readStored(RED_OFF_KEY) === id) return;
-    setMicDeviceId(id);
-    store('singspree_mic_device', id);
-    setExtraMics([...extraMicsRef.current, newExtraMic(extraMicsRef.current, {
-      label: n => t('mic.extraName', { n }), taken: multiMic.taken, palette: PLAYER_COLOR_PALETTE, usedColors: [ownColor], red: true,
-    })]);
-  };
-
+  }, [extraMics, setExtraMics, extraStates, members, currentUserName]);
   // Influencer mode's camera (logic/cameraClip.ts), an account's setting
   // (SettingsPage). The singer turns it on with its button, for this tab
   // only (a new tab starts with it off). It is open only while a song plays,
@@ -3385,7 +3390,7 @@ const PartyPage = () => {
     const check = () => {
       const now = performance.now();
       const hidden = document.visibilityState === 'hidden';
-      const needed = cameraOnRef.current && micActiveRef.current && !!stopMicRef.current && saveRecordingsRef.current && isSongPlaying();
+      const needed = cameraOnRef.current && micActiveRef.current && !!stopMicRef.current && !guestFirstRef.current && saveRecordingsRef.current && isSongPlaying();
       if (needed) lastNeeded = now;
       const open = !!filmRef.current?.isOpen;
       const idleMs = now - Math.max(lastNeeded, cameraOpenedAtRef.current);
@@ -3408,7 +3413,7 @@ const PartyPage = () => {
   }, [influencer, cameraOn, cameraSupport, isSongPlaying, openCamera]);
   const cameraProps = influencer ? {
     on: cameraOn, live: cameraLive, opening: cameraOpening, error: cameraError, supported: cameraSupport,
-    blocked: !micActive ? 'mic' as const : !saveRecordings ? 'recordings' as const : null,
+    blocked: !micActive || guestFirst ? 'mic' as const : !saveRecordings ? 'recordings' as const : null,
     onChange: handleCameraChange,
   } : undefined;
 
@@ -4162,10 +4167,13 @@ const PartyPage = () => {
         say('hotkeys.autoSkip', was === null ? notNow : onOff(!was));
         break;
       }
-      case 'myVoice':
-        if (voices.available) voices.setVoiceOut(!voices.voiceOut);
-        say('voices.mine', voices.available ? onOff(!voices.voiceOut) : notNow);
+      case 'myVoice': {
+        // (whoever sings into this page's own microphone)
+        const mine = micVoice(extraMics.find(m => m.first)?.id ?? '');
+        if (voices.available) mine.onChange(!mine.on);
+        say('voices.mine', voices.available ? onOff(!mine.on) : notNow);
         break;
+      }
       case 'voices':
         if (partySettings.known) handleSetVoices(!partySettings.voices);
         say('voices.partySwitch', partySettings.known ? onOff(!partySettings.voices) : notNow);
@@ -4331,10 +4339,9 @@ const PartyPage = () => {
         voices: singerVoices ? { ...singerVoices, read: voices.readSingers, bus: voices.singersOut } : null,
         onAllowVoices: partySettings.known ? () => handleSetVoices(true) : undefined,
         ownMics: [
-          ...(micActive ? [{ name: currentUserName, level: () => micLevel(micStatsRef.current) }] : []),
-          ...extraMics.filter(m => extraStates[m.id]?.phase === 'on').map(m => ({ name: m.name.trim(), level: () => micLevel(extraStates[m.id]?.stats) })),
+          ...(micActive && !guestFirst ? [{ name: currentUserName, level: () => micLevel(micStatsRef.current), out: voices.available ? micVoice('') : undefined }] : []),
+          ...extraMics.filter(m => extraStates[m.id]?.phase === 'on').map(m => ({ name: m.name.trim(), level: () => micLevel(extraStates[m.id]?.stats), out: voices.available ? micVoice(m.id) : undefined })),
         ],
-        ownOut: voices.available ? { on: voices.voiceOut, onChange: voices.setVoiceOut } : undefined,
         singers: singing, store: live, playerColors, playerAvatars,
       } : undefined}
       sounds={isHost ? { onPlay: name => soundBoard.play(name, volume / 100), silent: volume === 0 } : undefined}
@@ -4560,7 +4567,7 @@ const PartyPage = () => {
         onSetJoiningOpen={handleSetJoiningOpen}
         voices={partySettings.voices}
         onSetVoices={partySettings.known ? handleSetVoices : undefined}
-        voice={voices.available ? { on: voices.voiceOut, onChange: voices.setVoiceOut, state: voices.linkState } : undefined}
+        voice={voices.available ? micVoice : undefined}
         singerVoices={singerVoices}
         tourStep={tourStep}
       />

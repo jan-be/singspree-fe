@@ -1,67 +1,58 @@
-import React, { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { TFunction } from 'i18next';
 import { MicIcon, MicOffIcon, Spinner } from './Icons';
 import PingIndicator from './PingIndicator';
-import Dropdown from './Dropdown';
-import MicPicker, { type MicSinger } from './MicPicker';
-import { PLAYER_COLOR_PALETTE, hueToCss } from '../logic/playerColor';
-import { DEFAULT_DIFFICULTY, DIFFICULTIES, TOLERANCE, type Difficulty } from '../logic/difficulty';
+import MicPicker, { threeColumns, type MicTile } from './MicPicker';
+import MicSettings, { type ExtraMicState, type MicVoice } from './MicSettings';
+import { PLAYER_COLOR_PALETTE } from '../logic/playerColor';
+import { DEFAULT_DIFFICULTY, type Difficulty } from '../logic/difficulty';
 import { canScout } from '../logic/micScout';
-import { isSingstar } from '../logic/micStream';
+import { inputOf } from '../logic/micStream';
 import { useCloseOnPressOutside } from '../logic/useCloseOnPressOutside';
 import { useStoreValue } from '../logic/valueStore';
-import { NAME_MAX, deviceKey, nameProblem, newExtraMic, realInputs, singstarKind, type ExtraMicSlot, type ExtraSingerState } from '../logic/extraSingers';
+import { connectedMics, deviceKey, micName, nameProblem, namedMic, newExtraMic, type ExtraMicSlot } from '../logic/extraSingers';
 import type { MicPhase, MicStats } from '../logic/MicrophoneInput';
 import { useAuth } from '../logic/AuthContext';
 import type { ValueStore } from '../logic/valueStore';
-import type { VoiceLinkState } from '../logic/voiceLink';
 import { TOUR_CAP } from './PartyTour';
 
 /**
- * Microphone panel (top right): join / leave singing, every microphone as a
- * tile (MicPicker.tsx), your colour and your latency.
+ * Microphone panel (top right): join / leave singing, your latency, and every
+ * microphone as a tile (MicPicker.tsx) that has all there is to set for it
+ * (MicSettings.tsx): who sings into it, their colour and difficulty, and
+ * whether their voice comes out of the speakers.
  *
  * A press on a tile and that microphone sings, another press and it is off. The
- * first is this page's own ("You"), each further one an added singer with a name
- * and level of its own below. With this page's own turned off, the next one
- * takes its place. On phones and in Safari, which open one microphone at a time,
- * a press changes to it instead.
+ * first is this page's own input, each further one an added singer. Into the
+ * first one you sing, until "You" is turned off there or another name typed:
+ * then it is a guest like the others (a slot marked `first`), and nothing sung
+ * here is yours. While you sing into none, every tile has "You", and your own
+ * name typed does the same. With the first one turned off, the next takes its
+ * place, its singer the same. Pressed again, a microphone is whose it was. On
+ * phones and in Safari, which open one microphone at a time, a press changes to
+ * it instead.
+ *
+ * A SingStar receiver, told by its name, is two tiles: one input with a
+ * microphone on each channel (micStream.ts).
  *
  * Device names are only known once microphone access was granted; the list
  * is refreshed when the panel opens and when devices change. Before that the
- * browser lists none: a button asks for access (and lets go of the microphone
- * again at once).
+ * browser lists none: one tile stands for the microphone it will be, and a
+ * button asks for access (and lets go of the microphone again at once).
  *
  * Joining takes a moment (the first time several seconds, see initMicInput):
  * while micPhase is set the mic button spins, closed panel or not, and the
  * join button says what is happening and cannot be pressed twice. micError
  * says why the last attempt failed (and puts a red dot on the mic button).
  *
- * SingStar microphones: a receiver is one input with a microphone on each
- * channel. This page sings into the blue one, the red one comes as another
- * singer below, by itself for a receiver the browser names (PartyPage, as it
- * opens): so one that is added becomes this page's own, and what was that an
- * added one. Any other stereo input has the box "Two microphones on this input
- * (stereo)", off unless ticked; so has a receiver whose red one was taken off.
- * One with a single channel has nothing (singstarKind).
- *
- * Difficulty (logic/difficulty.ts): how far off a note the singer may be, each
- * microphone its own. It takes effect at once, for the song so far too: the
- * server counts every level.
+ * Difficulty (logic/difficulty.ts): how far off a note the singer may be. It
+ * takes effect at once, for the song so far too: the server counts every level.
  *
  * "Save recordings" (saveRecordings, on unless turned off; logic/takes.ts):
  * on, each song sung here is kept to listen to on the singer's profile;
  * off, nothing is recorded at all. Only guests have the switch here: whoever is
  * signed in has it in the settings, which guests cannot open.
- *
- * "My voice on the speakers" (voice, while the party has voices on;
- * usePartyVoices.ts): this microphone also plays through the host's speakers,
- * with how the connection to the host's page is doing.
  */
-
-/** An extra microphone's state: its singer's (extraSingers.ts), or the page's 'sameDevice' (two on one input) */
-export type ExtraMicState = ExtraSingerState | { phase: 'off'; error: 'sameDevice'; stats: null };
 
 /** The page's extra microphones and their states (PartyPage multiMic) */
 export interface MultiMic {
@@ -69,6 +60,8 @@ export interface MultiMic {
   states: Record<string, ExtraMicState | undefined>;
   /** the names others in the party sing under */
   taken: string[];
+  /** this page's own singer */
+  me: string;
   onSlotsChange: (slots: ExtraMicSlot[]) => void;
 }
 
@@ -96,8 +89,8 @@ export interface MicPanelProps {
   onDifficultyChange?: (level: Difficulty) => void;
   saveRecordings?: boolean;
   onSaveRecordingsChange?: (on: boolean) => void;
-  /** the singer's switch for their voice on the host's speakers; state: the connection (null on the host's page) */
-  voice?: { on: boolean; onChange: (on: boolean) => void; state: VoiceLinkState | null };
+  /** the voices on the host's speakers, each microphone's by its slot's id ('' this page's own singer); left out: the party has none */
+  voice?: (id: string) => MicVoice;
   /** the party page's tour (PartyTour.tsx) holds it open for its step */
   tourOpen?: boolean;
 }
@@ -110,108 +103,10 @@ const Latency = ({ store }: { store: LatencyStore }) => {
   if (latencyMs == null) return null;
   return <span dir="ltr" className="flex items-center gap-1"><PingIndicator latencyMs={latencyMs} size={10} />{Math.round(latencyMs)} ms</span>;
 };
-/** How the singer's voice on the speakers is doing, under its switch */
-const VoiceStatus = ({ voice, micActive, t }: { voice: NonNullable<MicPanelProps['voice']>; micActive: boolean; t: TFunction }) => {
-  const st = voice.state;
-  const [text, tone] = !voice.on ? [t('voices.mineHint'), 'text-white/45']
-    : !st ? [t('voices.mineLocal'), 'text-white/45']           // the host's page: straight in
-      : st.phase === 'on' ? [st.route === 'relay' ? t('voices.onSpeakersRelayed') : t('voices.onSpeakers'), 'text-neon-green']
-        : st.phase === 'failed' ? [st.reason === 'no_answer' ? t('voices.noAnswer') : t('voices.noPath'), 'text-red-400']
-          : st.phase === 'connecting' ? [t('voices.connecting'), 'text-neon-cyan']
-            : [micActive ? t('voices.withSong') : t('voices.withMic'), 'text-white/45'];
-  return <p id="mic-voice-out-state" role={st?.phase === 'failed' ? 'alert' : undefined} data-voice-state={st?.phase ?? 'local'} className={`mt-1 text-xs leading-snug ${tone}`}>{text}</p>;
-};
+/** px: the panel's distance from the window's sides, at least */
+const POP_MARGIN = 12;
 
-/** A microphone's difficulty */
-const DifficultySlider = ({ level, onChange }: { level: Difficulty; onChange: (level: Difficulty) => void }) => {
-  const { t, i18n } = useTranslation();
-  const id = useId(); // one per microphone
-  return (
-    <div>
-      <div className="flex items-center justify-between gap-3 text-xs">
-        <span id={`${id}-label`} className="text-white/70">{t('mic.difficulty')}</span>
-        <span aria-hidden="true" data-difficulty-level="" className="text-white font-semibold">{t(`difficulty.${level}`)}</span>
-      </div>
-      {/* (left to right in every language: easiest to hardest, the track's fill with it) */}
-      <input
-        type="range" min="0" max={DIFFICULTIES.length - 1} step="1" value={DIFFICULTIES.indexOf(level)}
-        onChange={e => onChange(DIFFICULTIES[Number(e.target.value)] ?? DEFAULT_DIFFICULTY)}
-        dir="ltr"
-        aria-labelledby={`${id}-label`}
-        aria-valuetext={t(`difficulty.${level}`)}
-        aria-describedby={`${id}-hint`}
-        data-difficulty-slider=""
-        className="range mt-1"
-        style={{ '--v': `${(DIFFICULTIES.indexOf(level) / (DIFFICULTIES.length - 1)) * 100}%`, '--accent': 'var(--color-neon-green)' }}
-      />
-      {/* A mark per level, under where the thumb stops (its centre stays 8 px from the ends) */}
-      <div dir="ltr" aria-hidden="true" className="flex justify-between px-1.5 -mt-0.5">
-        {DIFFICULTIES.map(d => <span key={d} className={`w-1 h-1 rounded-full ${d === level ? 'bg-white' : 'bg-white/30'}`} />)}
-      </div>
-      <p id={`${id}-hint`} className="mt-1.5 text-xs text-white/45 leading-snug">
-        {t('mic.difficultyHint', { n: TOLERANCE[level].toLocaleString(i18n.language) })}
-      </p>
-    </div>
-  );
-};
-
-interface ExtraMicRowProps {
-  slot: ExtraMicSlot;
-  state: ExtraMicState | undefined;
-  /** the red microphone, which has no tile of its own: what it is */
-  what: string | null;
-  slots: ExtraMicSlot[];
-  taken: string[];
-  onChange: (slot: ExtraMicSlot) => void;
-  onRemove: () => void;
-  t: TFunction;
-}
-
-/** An added microphone under the tiles, on one line: its name in the party and its difficulty */
-const ExtraMicRow = ({ slot, state, what, slots, taken, onChange, onRemove, t }: ExtraMicRowProps) => {
-  const [name, setName] = useState(slot.name);
-  useEffect(() => { setName(slot.name); }, [slot.name]);
-  const problem = nameProblem(name, slot.id, slots, taken);
-  const commit = () => { if (!problem && name.trim() !== slot.name) onChange({ ...slot, name: name.trim() }); };
-  const error = state?.error === 'taken' ? t('mic.nameTaken')
-    : state?.error === 'sameDevice' ? t('mic.sameDevice')
-      : state?.error ? t(`mic.error.${state.error}`) : null;
-  return (
-    <div className="space-y-1" data-extra-mic="">
-      <div className="flex items-center gap-2">
-        <span aria-hidden="true" className="w-3 h-3 rounded-full shrink-0" style={{ background: slot.color != null ? hueToCss(slot.color) : 'rgba(255,255,255,0.3)' }} />
-        <input
-          value={name}
-          maxLength={NAME_MAX}
-          onChange={e => setName(e.target.value)}
-          onBlur={commit}
-          onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }}
-          aria-label={t('mic.name')}
-          aria-invalid={!!problem}
-          title={what ?? undefined}
-          className="field h-9 px-2.5 text-sm flex-1 min-w-0"
-        />
-        <Dropdown
-          value={slot.difficulty}
-          options={DIFFICULTIES.map(d => ({ value: d, label: t(`difficulty.${d}`) }))}
-          onChange={difficulty => onChange({ ...slot, difficulty })}
-          label={t('mic.difficulty')}
-          title={t('mic.difficulty')}
-          className="field h-9 px-2.5 text-xs w-[6.5rem] shrink-0"
-        />
-        <button type="button" onClick={onRemove} title={t('mic.remove')} aria-label={t('mic.remove')} className="btn-icon w-8 h-8 shrink-0">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
-        </button>
-      </div>
-      {problem && <p role="alert" className="text-xs text-red-400">{problem === 'taken' ? t('mic.nameTaken') : t('mic.nameEmpty')}</p>}
-      {what && <p className="ps-5 text-xs text-white/55">{what}</p>}
-      {state?.phase === 'starting' && <p className="text-xs text-neon-cyan">{t('mic.starting')}</p>}
-      {state?.phase === 'on' && state.voice === 'on' && <p className="text-xs text-neon-green">{t('voices.onSpeakers')}</p>}
-      {state?.phase === 'on' && state.voice === 'failed' && <p className="text-xs text-red-400">{t('voices.failed')}</p>}
-      {error && <p role="alert" className="text-xs text-red-400">{error}</p>}
-    </div>
-  );
-};
+const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
 const MicPanel = ({
   micActive, micPhase = null, micError = null, onJoin, onLeave, statsRef,
@@ -225,7 +120,7 @@ const MicPanel = ({
   const [open, setOpen] = useState(false);
   // The page keeps the microphone open while the panel shows its level (micStandby.ts)
   useEffect(() => { onOpenChange?.(open); }, [open, onOpenChange]);
-  const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
+  const [devices, setDevices] = useState<MediaDeviceInfo[] | null>(null); // null: not listed yet
   const [level, setLevel] = useState(0);
   const [extraLevels, setExtraLevels] = useState<Record<string, number>>({});
   const ref = useRef<HTMLDivElement>(null);
@@ -241,10 +136,11 @@ const MicPanel = ({
 
   useCloseOnPressOutside(open, setOpen, ref);
   useEffect(() => {
-    if (!open || !navigator.mediaDevices?.enumerateDevices) return;
+    if (!open) return;
+    if (!navigator.mediaDevices?.enumerateDevices) { setDevices([]); return; }
     const refresh = () => navigator.mediaDevices.enumerateDevices()
       .then(list => setDevices(list.filter(d => d.kind === 'audioinput')))
-      .catch(() => {});
+      .catch(() => setDevices(known => known ?? []));
     refresh();
     navigator.mediaDevices.addEventListener?.('devicechange', refresh);
     return () => navigator.mediaDevices.removeEventListener?.('devicechange', refresh);
@@ -264,42 +160,107 @@ const MicPanel = ({
   }, [open, micActive, statsRef]);
   const starting = micPhase != null;
   const slots = multiMic?.slots ?? [];
-  const inputs = realInputs(devices);
-  const own = deviceKey(deviceId, devices);
-  const at = (slot: ExtraMicSlot) => deviceKey(slot.deviceId, devices);
-  const red = slots.find(s => s.red);
-  const kind = multiMic ? singstarKind(deviceId, devices) : null;
-  // Who sings into which microphone
-  const singers = new Map<string, MicSinger>();
-  for (const s of slots) if (!s.red) singers.set(at(s), { name: s.name, color: hueToCss(s.color ?? ownColor), level: micActive ? extraLevels[s.id] ?? 0 : undefined });
-  singers.set(own, { name: red ? `${t('mic.you')} + ${red.name}` : t('mic.you'), color: hueToCss(ownColor), level: micActive ? level : undefined });
-  const addMic = (device: string | null, isRed = false) => newExtraMic(slots, {
-    label: n => t('mic.extraName', { n }), taken: multiMic?.taken, palette: PLAYER_COLOR_PALETTE, usedColors: [ownColor], device, red: isRed,
-  });
+  const mics = connectedMics(devices ?? []);
+  const chosen = deviceKey(deviceId, devices ?? []);
+  // (the one chosen is not plugged in: the default one opens in its place)
+  const own = !mics.length || mics.some(m => m.id === chosen) ? chosen : deviceKey(null, devices ?? []);
+  const at = (slot: ExtraMicSlot) => deviceKey(slot.deviceId, devices ?? []);
+  const first = slots.find(s => s.first); // who sings into this page's own input, if not you
+  const further = slots.filter(s => !s.first); // (each on an input of its own)
+  const off = useRef(new Map<string, ExtraMicSlot | 'you'>()); // whose a microphone was that is turned off
   const setSlots = (next: ExtraMicSlot[]) => multiMic?.onSlotsChange(next);
+  const change = (slot: ExtraMicSlot, to: Partial<ExtraMicSlot>) => setSlots(slots.map(s => (s === slot ? { ...s, ...to } : s)));
+  const addMic = (device: string | null, isFirst = false) => newExtraMic(slots, {
+    label: n => t('mic.extraName', { n }), taken: multiMic?.taken, palette: PLAYER_COLOR_PALETTE, usedColors: [ownColor], device, first: isFirst,
+  });
+  // You sing into this microphone from now on, in place of `slot`; the guest at this page's own input stays on theirs, as one of the others
+  const beYou = (id: string | null, slot?: ExtraMicSlot) => {
+    setSlots(slots.filter(s => s !== slot).map(s => {
+      if (!s.first) return s;
+      const { first: _, ...guest } = s;
+      return { ...guest, deviceId };
+    }));
+    onDeviceChange(id);
+  };
+  const setName = (slot: ExtraMicSlot | undefined, name: string) => {
+    const you = !!multiMic && sameName(name, multiMic.me);
+    if (!slot) { if (!you) setSlots([namedMic(addMic(null, true), name), ...slots]); }
+    else if (!you) setSlots(slots.map(s => (s === slot ? namedMic(s, name) : s)));
+    else if (slot.first) setSlots(further);
+    else beYou(slot.deviceId, slot);
+  };
   const press = (id: string) => {
-    const slot = slots.find(s => !s.red && at(s) === id);
+    if (!mics.length) { if (micActive) onLeave(); else onJoin(); return; }
+    const slot = further.find(s => tileOf(s) === id);
     const several = !!multiMic && canScout();
     if (!micActive || (!several && id !== own && !slot)) {
-      // Nobody sings yet, or only one can: this page sings into it (by its id: the default may be another one next time)
-      if (slot) setSlots(slots.filter(s => s !== slot));
-      if (id !== deviceId) onDeviceChange(id);
+      // Nobody sings yet, or only one can: this page sings into it (by its id: the default may be another one next
+      // time). One that has its singer already starts with the others
+      if (!slot || !several) {
+        if (slot) setSlots(slots.filter(s => s !== slot));
+        if (id !== deviceId) onDeviceChange(id);
+      }
       if (!micActive) onJoin();
     } else if (id === own) {
-      const next = slots.find(s => !s.red && inputs.some(d => d.deviceId === at(s)));
+      const next = further.find(s => tileOf(s) === at(s));
       if (!next) { onLeave(); return; }
-      setSlots(slots.filter(s => s !== next));
-      onDeviceChange(at(next));
+      // (the others sing on as who they are: you are not put on somebody else's microphone)
+      off.current.set(id, first ?? 'you');
+      setSlots([{ ...next, first: true, deviceId: null }, ...further.filter(s => s !== next)]);
+      onDeviceChange(next.deviceId);
     } else if (slot) {
+      off.current.set(id, slot);
       setSlots(slots.filter(s => s !== slot));
-    } else if (isSingstar(inputs.find(d => d.deviceId === id)?.label ?? '') && kind !== 'receiver') {
-      const kept = slots.filter(s => !s.red);
-      setSlots([...kept, addMic(own)]);
-      onDeviceChange(id);
     } else {
-      setSlots([...slots, addMic(id)]);
+      const was = off.current.get(id);
+      if (was === 'you' && first) { beYou(id); return; }
+      if (was && was !== 'you' && !nameProblem(was.name, was.id, slots, multiMic?.taken)) {
+        const { first: _, ...again } = was;
+        setSlots([...slots, { ...again, deviceId: id }]);
+      } else setSlots([...slots, addMic(id)]);
     }
   };
+  // The tiles: the microphones there are, then the singers whose own is not there (unplugged, or taken by another one here)
+  const tileOf = (slot: ExtraMicSlot) => {
+    const id = at(slot);
+    const there = id !== own && mics.some(m => m.id === id) && further.find(s => at(s) === id) === slot;
+    return there ? id : `slot ${slot.id}`;
+  };
+  const settings = (slot: ExtraMicSlot | undefined) => (
+    <MicSettings
+      name={multiMic && {
+        value: slot?.name ?? multiMic.me, id: slot?.id ?? '', slots,
+        taken: slot && !first ? multiMic.taken : multiMic.taken.filter(name => !sameName(name, multiMic.me)),
+        onChange: name => setName(slot, name),
+      }}
+      me={!multiMic || (slot && !first) ? undefined : {
+        on: !slot,
+        onChange: on => { if (!on) setSlots([addMic(null, true), ...slots]); else if (slot?.first) setSlots(further); else if (slot) beYou(slot.deviceId, slot); },
+      }}
+      color={slot ? slot.color ?? ownColor : ownColor}
+      onColor={hue => { if (slot) change(slot, { color: hue }); else onColorChange(hue); }}
+      difficulty={slot?.difficulty ?? difficulty}
+      onDifficulty={slot ? level => change(slot, { difficulty: level }) : onDifficultyChange}
+      voice={voice?.(slot?.id ?? '')}
+      micActive={micActive}
+      state={slot && multiMic?.states[slot.id]}
+    />
+  );
+  const singerAt = (id: string): MicTile['singer'] => {
+    const slot = id === own ? first : further.find(s => tileOf(s) === id);
+    if (id !== own && !slot) return undefined;
+    return { level: micActive ? (slot ? extraLevels[slot.id] ?? 0 : level) : undefined, settings: settings(slot) };
+  };
+  const tiles: MicTile[] = [
+    ...(mics.length ? mics : [{ id: own, label: '', singstar: undefined }]).map(({ id, label, singstar }) => ({
+      id, singstar, connected: mics.length > 0, title: micName(label) || undefined, singer: singerAt(id),
+      name: singstar ? t(singstar === 'red' ? 'mic.singstarRed' : 'mic.singstarBlue') : micName(label) || t('mic.unnamedDevice'),
+    })),
+    ...further.filter(s => tileOf(s) !== at(s)).map(s => ({
+      id: tileOf(s), connected: false, singer: singerAt(tileOf(s)),
+      name: micName(devices?.find(d => d.deviceId === inputOf(at(s)).deviceId)?.label ?? '') || t('mic.unnamedDevice'),
+    })),
+  ];
   // No microphone listed yet (no access): it is asked for first
   const [asking, setAsking] = useState(false);
   const [askError, setAskError] = useState<string | null>(null);
@@ -316,12 +277,20 @@ const MicPanel = ({
       setAsking(false);
     }
   };
-  const setTwo = (on: boolean) => {
-    if (!on) { setSlots(slots.filter(s => !s.red)); return; }
-    // (the device by its id, not as the default: that may be another one next time)
-    if (own !== deviceId && inputs.some(d => d.deviceId === own)) onDeviceChange(own);
-    setSlots([...slots, addMic(null, true)]);
+  // The panel hangs off its button, which may be anywhere in the bar: moved sideways where the window would cut it off
+  // (looked at with every render: the bar moves with the page around it)
+  const popRef = useRef<HTMLDivElement>(null);
+  const [shift, setShift] = useState(0);
+  const fit = () => {
+    const pop = popRef.current;
+    const button = ref.current?.getBoundingClientRect();
+    if (!pop || !button) return;
+    const { position, direction } = getComputedStyle(pop);
+    const left = direction === 'rtl' ? button.left : button.right - pop.offsetWidth;
+    const furthest = document.documentElement.clientWidth - pop.offsetWidth - POP_MARGIN;
+    setShift(position === 'fixed' ? 0 : Math.round(Math.max(POP_MARGIN, Math.min(left, furthest)) - left));
   };
+  useLayoutEffect(fit);
   const phaseText = micPhase === 'loading' ? t('mic.loading') : t('mic.starting');
 
   return (
@@ -348,8 +317,9 @@ const MicPanel = ({
         // On phones the button sits near the middle of a narrow screen, so the
         // panel spans the width under the capsule instead of hanging off its edge
         <div
-          className="pop fixed inset-x-3 top-[4.25rem] sm:absolute sm:inset-x-auto sm:top-full sm:right-0 sm:rtl:right-auto sm:rtl:left-0 sm:mt-2.5 sm:w-[23rem] max-h-[calc(100dvh-5.5rem)] overflow-y-auto p-4 z-50 space-y-4 text-sm"
-          style={tourOpen ? TOUR_CAP(5.5) : undefined}
+          className={`pop fixed inset-x-3 top-[4.25rem] sm:absolute sm:inset-x-auto sm:top-full sm:right-0 sm:rtl:right-auto sm:rtl:left-0 sm:mt-2.5 ${tiles.length < 2 ? 'sm:w-[23rem]' : threeColumns(tiles.length) ? 'sm:w-[26rem] lg:w-[37rem]' : 'sm:w-[26rem]'} max-h-[calc(100dvh-5.5rem)] overflow-y-auto p-4 z-50 space-y-4 text-sm`}
+          ref={popRef}
+          style={{ ...(tourOpen && TOUR_CAP(5.5)), ...(shift && { translate: `${shift}px` }) }}
           data-tour-pop=""
         >
           <div className="flex items-center justify-between">
@@ -380,37 +350,14 @@ const MicPanel = ({
           {micPhase === 'loading' && <p className="text-xs text-white/50 -mt-2">{t('mic.firstTime')}</p>}
           {micError && !starting && <p role="alert" className="text-xs text-red-400 -mt-2">{t(`mic.error.${micError}`)}</p>}
 
-          {inputs.length > 0 ? (
-            <MicPicker devices={inputs} singers={singers} singing={micActive} disabled={starting} quiet={tourOpen} onPress={press} t={t} />
-          ) : canScout() && !!navigator.mediaDevices?.getUserMedia && !starting && (
+          {devices && <MicPicker tiles={tiles} singing={micActive} disabled={starting} quiet={tourOpen} onPress={press} t={t} />}
+          {devices && !mics.length && canScout() && !!navigator.mediaDevices?.getUserMedia && !starting && (
             <button type="button" data-mic-ask="" onClick={ask} disabled={asking} aria-busy={asking} className="btn btn-ghost btn-sm w-full">
               {asking ? <Spinner className="w-4 h-4" /> : <MicIcon size={15} />}{t('mic.choose')}
             </button>
           )}
-          {askError && inputs.length === 0 && <p role="alert" className="text-xs text-red-400">{askError}</p>}
-          {(kind === 'maybe' || (kind === 'receiver' && !red)) && (
-            <label className="flex items-center gap-2 text-xs text-white/70 cursor-pointer">
-              <input type="checkbox" checked={!!red} onChange={e => setTwo(e.target.checked)} data-singstar="" className="accent-hot" />
-              {t('mic.stereo')}
-            </label>
-          )}
+          {askError && !mics.length && <p role="alert" className="text-xs text-red-400">{askError}</p>}
           </div>
-
-          {onDifficultyChange && <DifficultySlider level={difficulty} onChange={onDifficultyChange} />}
-
-          {slots.map(slot => (
-            <ExtraMicRow
-              key={slot.id}
-              slot={slot}
-              state={multiMic?.states[slot.id]}
-              what={slot.red ? t(kind === 'receiver' ? 'mic.singstarRed' : 'mic.stereoRight') : null}
-              slots={slots}
-              taken={multiMic?.taken ?? []}
-              onChange={next => setSlots(slots.map(s => (s.id === slot.id ? next : s)))}
-              onRemove={() => setSlots(slots.filter(s => s.id !== slot.id))}
-              t={t}
-            />
-          ))}
 
           {/* (signed in, it is in the settings: SettingsPage) */}
           {onSaveRecordingsChange && !user && (
@@ -433,45 +380,6 @@ const MicPanel = ({
               </p>
             </div>
           )}
-
-          {voice && (
-            <div>
-              <div className="flex items-center justify-between gap-3">
-                <span id="mic-voice-out" className="text-xs text-white/70">{t('voices.mine')}</span>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={voice.on}
-                  aria-labelledby="mic-voice-out"
-                  aria-describedby={voice.state ? 'mic-voice-out-state mic-voice-out-delay' : 'mic-voice-out-state'}
-                  data-voice-out=""
-                  onClick={() => voice.onChange(!voice.on)}
-                  className="switch"
-                />
-              </div>
-              <VoiceStatus voice={voice} micActive={micActive} t={t} />
-              {voice.state && <p id="mic-voice-out-delay" data-voice-delay="" className="mt-1 text-xs text-white/45 leading-snug">{t('voices.delayNote')}</p>}
-            </div>
-          )}
-
-          <div>
-            <div className="text-xs text-white/55 mb-2.5">{t('party.yourColor')}</div>
-            <div className="flex flex-wrap gap-2.5">
-              {PLAYER_COLOR_PALETTE.map(h => (
-                <button
-                  key={h}
-                  type="button"
-                  onClick={() => onColorChange(h)}
-                  aria-pressed={ownColor === h}
-                  className={`w-6 h-6 rounded-full transition-transform cursor-pointer ${
-                    ownColor === h ? 'ring-2 ring-white ring-offset-2 ring-offset-[#251e48]' : 'hover:scale-110'
-                  }`}
-                  style={{ background: hueToCss(h) }}
-                  title={t('party.yourColor')}
-                />
-              ))}
-            </div>
-          </div>
         </div>
       )}
     </div>

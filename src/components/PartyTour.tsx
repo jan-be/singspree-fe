@@ -12,7 +12,7 @@ import { partiedBefore } from '../logic/partyHistory';
  * menu are lit apart, so its neighbours in the bar stay out of it.
  *
  *   volume  the volume, and on songs with stems the original singer's level
- *   mic     the microphone panel, "More microphones" unfolded: more singers on one device
+ *   mic     the microphone panel: every microphone as a tile, more singers on one device
  *   party   the party's settings behind the QR code (a phone's share button):
  *           joining, co-hosts, voices on the speakers; the host's and co-hosts' only
  *

@@ -22,8 +22,12 @@ export function loadPartySession(): PartySession | null {
   } catch { return null; }
 }
 
+/** Who sings into the page's own microphone in its place (extraSingers.ts): for this party in this tab */
+export const MIC_GUEST_KEY = 'singspree_mic_guest';
+
 export function clearPartySession() {
   sessionStorage.removeItem(SESSION_KEY);
+  sessionStorage.removeItem(MIC_GUEST_KEY);
 }
 
 /**

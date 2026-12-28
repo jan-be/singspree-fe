@@ -10,7 +10,7 @@ import { createInferenceScheduler } from "./inferenceScheduler";
 import { createLevelCalibration } from "./levelCalibration";
 import { channelOf, createFrameAgeMeter, createLagWatch, createMicCapture } from "./micChunker";
 import { PROVISIONAL, createProvisionalTracker } from "./provisionalPitch";
-import { SPLIT_DELAY, isDenied, isDeviceGone, isOneChannel, isSingstar, openMicStream, splitChannel, whenTrackEnds } from "./micStream";
+import { SPLIT_DELAY, isDenied, isDeviceGone, openMicStream, splitChannel, whenTrackEnds } from "./micStream";
 import { createPitchWorkerKeeper } from "./pitchWorkerKeeper";
 import type { CaptureOutput, DisplayChunk, FrameAge, MicCapture, MicCaptureMessage, MicCaptureRequest, MicCaptureWorkerOptions, MicChunk, MicLevel, PitchWorkletOptions, PitchWorkletRequest } from "./micChunker";
 import type { PitchDetectRequest, PitchWorkerRequest, PitchWorkerResponse } from "./pitchModel";
@@ -49,7 +49,7 @@ export type ProvisionalCallback = (freq: number) => void;
 export type MicAudioCallback = (samples: Float32Array<ArrayBuffer>, pos: number) => void;
 
 /** Why joining failed, for the mic panel (micErrorKind) */
-export type MicErrorKind = 'denied' | 'noDevice' | 'oneChannel' | 'failed';
+export type MicErrorKind = 'denied' | 'noDevice' | 'failed';
 
 /** Why a running microphone cannot go on (initMicInput onLost): its device is gone, or its pitch detector */
 export type MicLoss = 'device' | 'pitch';
@@ -351,18 +351,17 @@ const startPitchWorker = (WorkerCtor: new () => Worker, modelPath: string) => ne
 /**
  * Why joining failed, for the mic panel: 'denied' (the browser or the user
  * refused access), 'noDevice' (none; or the one asked for is gone, where the
- * default was not tried in its place: micStream.ts), 'oneChannel' (the second
- * microphone of an input that is not stereo) or 'failed'.
+ * default was not tried in its place: micStream.ts) or 'failed'.
  */
 export const micErrorKind = (e: unknown): MicErrorKind => {
   if (isDenied(e)) return 'denied';
-  if (isOneChannel(e)) return 'oneChannel';
   return isDeviceGone(e) ? 'noDevice' : 'failed';
 };
 
 /**
  * @param [options]
- *   deviceId: a specific input device (from enumerateDevices), default otherwise
+ *   deviceId: a specific input device (from enumerateDevices) or a SingStar receiver's red
+ *     microphone (micStream.ts redMicOf), default otherwise
  *   onDeviceGone: that device is gone and the default microphone opened in its
  *     place (micStream.ts); without it a device that is gone is a failure
  *   afterLoss: the microphone just went away by itself (micStream.ts)
@@ -371,9 +370,6 @@ export const micErrorKind = (e: unknown): MicErrorKind => {
  *   onLost: the running microphone cannot go on: its track ended by itself, or
  *     its pitch worker crashed and could not be started again. Once at most,
  *     never after stopMicInput(); the caller still has to call that.
- *   channel: one microphone of a SingStar receiver (micStream.ts): 0 the blue
- *     one, 1 the red one; without it the input is one microphone, or the blue
- *     one where its name says it is a receiver
  *   gpu: try the WebGPU pitch worker first (opt-in, see pitchGpuFlag.ts); WASM if it cannot start
  *   provisional: the highway's earlier pitch too (provisionalPitch.ts)
  *   earlyContext: start the AudioWorklet path's AudioContext before the microphone (opt-in, see fastPitchFlag.ts)
@@ -381,10 +377,10 @@ export const micErrorKind = (e: unknown): MicErrorKind => {
  *     for permission), 'loading' while the pitch detector loads, which the
  *     first time means downloading ~1 MB (runtime and model, compressed)
  */
-export const initMicInput = async ({ deviceId, onDeviceGone, afterLoss, channel, stillWanted = () => true, onLost, gpu = false, provisional = false, earlyContext = false, onPhase }: { deviceId?: string, onDeviceGone?: () => void, afterLoss?: boolean, channel?: 0 | 1, stillWanted?: () => boolean, onLost?: (why: MicLoss) => void, gpu?: boolean, provisional?: boolean, earlyContext?: boolean, onPhase?: (phase: MicPhase) => void } = {}): Promise<MicInput> => {
+export const initMicInput = async ({ deviceId, onDeviceGone, afterLoss, stillWanted = () => true, onLost, gpu = false, provisional = false, earlyContext = false, onPhase }: { deviceId?: string, onDeviceGone?: () => void, afterLoss?: boolean, stillWanted?: () => boolean, onLost?: (why: MicLoss) => void, gpu?: boolean, provisional?: boolean, earlyContext?: boolean, onPhase?: (phase: MicPhase) => void } = {}): Promise<MicInput> => {
   onPhase?.('starting');
   const earlyAudioContext = earlyContext && !hasTrackProcessor ? await startContextEarly() : null;
-  const stream = await openMicStream({ deviceId, onDeviceGone, afterLoss, channel }).catch((e: unknown) => {
+  const { stream, channel } = await openMicStream({ deviceId, onDeviceGone, afterLoss }).catch((e: unknown) => {
     earlyAudioContext?.close();
     throw e;
   });
@@ -393,7 +389,6 @@ export const initMicInput = async ({ deviceId, onDeviceGone, afterLoss, channel,
     earlyAudioContext?.close();
     throw new Error('another microphone was chosen');
   }
-  if (channel === undefined && isSingstar(stream.getAudioTracks()[0]?.label ?? '')) channel = 0;
 
   // --- ONNX Worker setup ---
   onPhase?.('loading');

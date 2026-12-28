@@ -7,7 +7,7 @@
  *     co-host's switch on the QR card): allowed from the start (POST /parties).
  *     The host's page leaves the page's audio alone until a voice comes (most
  *     parties have none, and a TV or an old tablet should not pay for them).
- *   - Each singer has a switch of their own ("My voice on the speakers", the
+ *   - Each singer has a switch of their own for each microphone ("On speakers", the
  *     mic panel), off until they turn it on. A singer's holds for one party (a
  *     party link can come from a stranger); the host's is remembered
  *     (singspree_voice_out).
@@ -42,7 +42,7 @@ import type { VoiceMixer, VoiceSingerView } from './voiceMixer';
 import type { NoteReport } from './noteLink';
 import type { HitNote } from './MicInputToTick';
 import type { ValueStore } from './valueStore';
-import type { ExtraVoice } from './extraSingers';
+import { loadExtraMics, type ExtraVoice } from './extraSingers';
 import type { PartySocket } from './WebsocketHandling';
 import type { PartyServerMessage } from '../types/party-messages';
 
@@ -51,6 +51,8 @@ const DEFAULT_ICE: RTCIceServer[] = [{ urls: ['stun:stun.cloudflare.com:3478'] }
 const OUT_KEY = 'singspree_voice_out';
 /** A singer's switch in one party (session storage: this tab, while it stays open) */
 const partyOutKey = (partyId: string | undefined) => `singspree_voice_out_${partyId ?? ''}`;
+/** ...and this device's other microphones that are on the speakers (their slots' ids), kept like the page's own switch */
+const OUT_MICS_KEY = 'singspree_voice_out_mics';
 const LEVEL_KEY = 'singspree_voices_level';
 const ECHO_KEY = 'singspree_voices_echo';
 const VIEW_MS = 400;
@@ -60,6 +62,15 @@ const hasRelay = (servers: RTCIceServer[]) => servers.some(s => [s.urls].flat().
 
 const read = (key: string) => { try { return localStorage.getItem(key); } catch { return null; } };
 const readPartyOut = (partyId: string | undefined) => { try { return sessionStorage.getItem(partyOutKey(partyId)) === '1'; } catch { return false; } };
+const idsOf = (stored: string | null): string[] => {
+  try {
+    const list: unknown = JSON.parse(stored || '[]');
+    return Array.isArray(list) ? list.filter(id => typeof id === 'string') : [];
+  } catch { return []; }
+};
+// (from before each had its own switch: they all followed the page's)
+const readHostMics = () => { const kept = read(OUT_MICS_KEY); return kept === null && read(OUT_KEY) === '1' ? loadExtraMics().map(m => m.id) : idsOf(kept); };
+const readPartyMics = (partyId: string | undefined) => { try { return idsOf(sessionStorage.getItem(`${partyOutKey(partyId)}_mics`)); } catch { return []; } };
 const write = (key: string, value: string) => { try { localStorage.setItem(key, value); } catch { /* private mode: this page only */ } };
 
 /**
@@ -120,8 +131,11 @@ export interface PartyVoices {
   onMessage(msg: PartyServerMessage): void;
   /** what an extra microphone of this page needs for its voice (createExtraSinger's `voice`) */
   extraVoice(name: string): ExtraVoice;
-  /** an extra microphone's voice is wanted now */
-  extraWanted: boolean;
+  /** the extra microphones wanted on the speakers, by their slots' ids: each has a switch of its own */
+  extrasOut: readonly string[];
+  setExtraOut(id: string, on: boolean): void;
+  /** the way there is open to them now */
+  extraReady: boolean;
   /** this page's note, for the short way to the host's page, if there is one (noteLink.ts) */
   noteOut(freq: number, videoTime: number): void;
   /** ...and a pitch ahead of its note, which goes no other way (provisionalPitch.ts) */
@@ -141,6 +155,10 @@ export function usePartyVoices({ isHost, partyId, partyVoices, socket, myName, p
   const [partyOut, setPartyOut] = useState(() => readPartyOut(partyId));
   useEffect(() => setPartyOut(readPartyOut(partyId)), [partyId]);
   const voiceOut = isHost ? hostOut : partyOut;
+  const [hostMics, setHostMics] = useState(readHostMics);
+  const [partyMics, setPartyMics] = useState(() => readPartyMics(partyId));
+  useEffect(() => setPartyMics(readPartyMics(partyId)), [partyId]);
+  const extrasOut = isHost ? hostMics : partyMics;
   const [singersLevel, setSingersLevelState] = useState(() => {
     const v = Number(read(LEVEL_KEY));
     return read(LEVEL_KEY) !== null && Number.isFinite(v) ? Math.max(0, Math.min(100, v)) : 80;
@@ -305,7 +323,7 @@ export function usePartyVoices({ isHost, partyId, partyVoices, socket, myName, p
   }, [link, mixer, noteReceiver, noteSender, attachMixer]);
 
   const extraVoice = useCallback((name: string): ExtraVoice => (isHost
-    ? { onTrack: track => { if (!localDirect) return; if (track) attachMixer(); mixer?.setLocal(name, track); } }
+    ? { onTrack: (track, now) => { if (!localDirect) return; if (track) attachMixer(); mixer?.setLocal(now, track); } }
     : { link: (sendSignal, onState) => createVoiceLink({ send: sendSignal, iceServers: () => iceRef.current, relayOnly, onState, log: line => log(`${name}: ${line}`), report: r => report({ ...r, mic: name }) }) }
   ), [isHost, mixer, localDirect, log, report, relayOnly, attachMixer]);
 
@@ -331,7 +349,15 @@ export function usePartyVoices({ isHost, partyId, partyVoices, socket, myName, p
     onSocketOpen: useCallback((ws: Pick<PartySocket, 'sendObj'>) => sendRtcIce(ws), []),
     onMessage,
     extraVoice,
-    extraWanted: wanted && (isHost ? localDirect : iceReady),
+    extrasOut,
+    setExtraOut: useCallback((id: string, on: boolean) => {
+      // (slots come and go: only the latest are kept)
+      const next = [...extrasOut.filter(other => other !== id), ...(on ? [id] : [])].slice(-20);
+      if (isHost) { setHostMics(next); write(OUT_MICS_KEY, JSON.stringify(next)); return; }
+      setPartyMics(next);
+      try { sessionStorage.setItem(`${partyOutKey(partyId)}_mics`, JSON.stringify(next)); } catch { /* private mode: this page only */ }
+    }, [isHost, partyId, extrasOut]),
+    extraReady: partyVoices && (isHost ? localDirect : iceReady),
     noteOut: useCallback((freq: number, videoTime: number) => noteSender?.note(freq, videoTime), [noteSender]),
     earlyOut: useCallback((freq: number, videoTime: number) => noteSender?.early(freq, videoTime), [noteSender]),
     setKeepsUp,

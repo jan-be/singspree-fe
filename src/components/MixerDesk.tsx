@@ -14,6 +14,8 @@ import type { VoiceSingerView } from '../logic/voiceMixer';
 export interface DeskMic {
   name: string;
   level: () => number | null;
+  /** its switch for the speakers, where they can take it */
+  out?: { on: boolean; onChange: (on: boolean) => void };
 }
 
 export interface MixerDeskProps {
@@ -30,7 +32,6 @@ export interface MixerDeskProps {
   onAllowVoices?: () => void;
   /** this device's own microphones, and whether they go to the speakers (none: this device cannot) */
   ownMics: DeskMic[];
-  ownOut?: { on: boolean; onChange: (on: boolean) => void };
   /** who sings this song */
   singers: string[];
   store: LiveStore;
@@ -235,7 +236,7 @@ const NO_VOICES = createValueStore<VoiceSingerView[]>([]);
  * The frames are the desk's own window's: the party page may lie hidden
  * behind it, or on a screen where the browser draws it less often.
  */
-const MixerDesk = ({ volume, onVolumeChange, stems, nodes, voices, onAllowVoices, ownMics, ownOut, singers, store, playerColors, playerAvatars }: MixerDeskProps) => {
+const MixerDesk = ({ volume, onVolumeChange, stems, nodes, voices, onAllowVoices, ownMics, singers, store, playerColors, playerAvatars }: MixerDeskProps) => {
   const { t } = useTranslation();
   const rootRef = useRef<HTMLElement>(null);
   const [movers] = useState<Movers>(() => new Set());
@@ -324,7 +325,7 @@ const MixerDesk = ({ volume, onVolumeChange, stems, nodes, voices, onAllowVoices
 
       <div className="mt-2.5 flex flex-wrap gap-x-6 gap-y-2">
         {voices && <DeskSwitch label={t('voices.echo')} on={voices.echo} onChange={voices.onEchoChange} />}
-        {voices && ownOut && ownMics.length > 0 && <DeskSwitch label={t('voices.mine')} on={ownOut.on} onChange={ownOut.onChange} hook="own-out" />}
+        {voices && ownMics.map(m => m.out && <DeskSwitch key={m.name} label={`${m.name}: ${t('mic.speakers')}`} on={m.out.on} onChange={m.out.onChange} hook="own-out" />)}
         {!voices && onAllowVoices && <DeskSwitch label={t('voices.partySwitch')} on={false} onChange={onAllowVoices} hook="voices" />}
       </div>
 
@@ -348,7 +349,7 @@ const MixerDesk = ({ volume, onVolumeChange, stems, nodes, voices, onAllowVoices
             ))}
             {off.length > MAX_OFF && <li className="h-9 flex items-center px-1 text-xs text-white/50">{t('queue.moreSingers', { count: off.length - MAX_OFF })}</li>}
           </ul>
-          {voices && off.length > 0 && <p className="mt-2 text-xs text-white/45 leading-snug text-pretty">{t('desk.theirSwitch', { switch: t('voices.mine') })}</p>}
+          {voices && off.length > 0 && <p className="mt-2 text-xs text-white/45 leading-snug text-pretty">{t('desk.theirSwitch', { switch: t('mic.speakers') })}</p>}
         </div>
       )}
     </section>

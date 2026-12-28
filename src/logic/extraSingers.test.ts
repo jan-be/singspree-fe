@@ -1,8 +1,9 @@
 import { assert, describe, expect, test, vi } from 'vitest';
-import { createExtraSinger, deviceKey, freeDevices, loadExtraMics, micName, nameProblem, realInputs, singstarKind, slotInputs, newExtraMic, saveExtraMics } from './extraSingers';
+import { connectedMics, createExtraSinger, deviceKey, freeDevices, loadExtraMics, micName, nameProblem, namedMic, realInputs, slotInputs, newExtraMic, saveExtraMics } from './extraSingers';
 import type { ExtraSingerState, SingerSocketOptions } from './extraSingers';
 import { readTextFile } from './LyricsParser';
 import { createMicStats } from './MicrophoneInput';
+import { redMicOf } from './micStream';
 import type { MicLoss, PitchCallback, ProcessedPitch } from './MicrophoneInput';
 import type { ClientMessage } from './WebsocketHandling';
 
@@ -121,21 +122,35 @@ describe('extra microphone slots', () => {
     expect(newExtraMic([], { device: 'b' }).deviceId).toBe('b');
   });
 
-  test("a receiver's red microphone: kept as stored, and on the page's own input, so it takes none from the others", () => {
+  test("a receiver's red microphone is one like any other: stored, and in nobody's way but its own", () => {
     const s = memory();
-    const red = newExtraMic([], { red: true });
-    expect(red).toMatchObject({ red: true, deviceId: null, name: 'Mic 2' });
-    const plain = newExtraMic([red], { device: 'cam' });
-    expect(plain).not.toHaveProperty('red');
-    saveExtraMics([red, plain], s);
-    expect(loadExtraMics(s)).toEqual([red, plain]);
-    expect(slotInputs([red, plain])).toEqual(['cam']);
+    const red = newExtraMic([], { device: redMicOf('usb') });
+    saveExtraMics([red], s);
+    expect(loadExtraMics(s)).toEqual([red]);
+    const devices = [{ deviceId: 'usb', groupId: 'g', label: 'Wireless Mic (1415:0020)' }, { deviceId: 'cam', groupId: 'h', label: 'Webcam' }];
+    expect(deviceKey(red.deviceId, devices)).toBe(red.deviceId);
+    expect(freeDevices(devices, slotInputs([red])).defaultFree).toBe(true); // (the default is the blue one)
   });
 
-  test('a name for the panel: no USB numbers, and a receiver says what it is', () => {
+  test("a guest in the page's own singer's place: on its input, named from 1, kept in this tab only", () => {
+    const s = memory(), tab = memory();
+    const guest = newExtraMic([], { first: true });
+    expect(guest).toMatchObject({ first: true, deviceId: null, name: 'Mic 1' });
+    const ben = newExtraMic([guest], { device: 'cam' });
+    expect(ben).not.toHaveProperty('first');
+    expect(ben.name).toBe('Mic 2');
+    expect(slotInputs([guest, ben])).toEqual(['cam']);
+    saveExtraMics([ben, guest], s, tab);
+    expect(loadExtraMics(s, tab)).toEqual([guest, ben]);
+    expect(loadExtraMics(s, memory())).toEqual([ben]); // another evening: the first microphone is the account's again
+    saveExtraMics([ben], s, tab);
+    expect(loadExtraMics(s, tab)).toEqual([ben]);
+  });
+
+  test('a name for the panel: no USB numbers', () => {
     expect(micName('Webcam C920 (046d:082d)')).toBe('Webcam C920');
     expect(micName('Mikrofon (High Definition Audio Device)')).toBe('Mikrofon (High Definition Audio Device)');
-    expect(micName('Wireless Mic #012000304 (1415:0020)')).toBe('SingStar (Wireless Mic #012000304)');
+    expect(micName('Wireless Mic #012000304 (1415:0020)')).toBe('Wireless Mic #012000304');
     expect(micName('')).toBe('');
   });
 
@@ -144,20 +159,13 @@ describe('extra microphone slots', () => {
     expect(realInputs([input('default'), input('communications'), input('a'), input('')]).map(d => d.deviceId)).toEqual(['a']);
   });
 
-  test('the chosen input: a receiver by its name, perhaps one if it is stereo, else one microphone', () => {
-    const input = (deviceId: string, label: string, max?: number) => ({ deviceId, groupId: deviceId, label, getCapabilities: () => (max ? { channelCount: { min: 1, max } } : {}) });
-    const mono = input('mono', 'Headset', 1), stereo = input('stereo', 'Microphone', 2), receiver = input('usb', 'Wireless Mic (1415:0020)', 2);
-    expect(singstarKind('usb', [mono, receiver])).toBe('receiver');
-    expect(singstarKind(null, [{ deviceId: 'default', groupId: 'usb', label: 'Default - Wireless Mic (1415:0020)' }, mono, receiver])).toBe('receiver');
-    expect(singstarKind('mono', [mono, receiver])).toBeNull(); // plugged in, not chosen
-    expect(singstarKind('mono', [mono, stereo])).toBeNull();
-    expect(singstarKind('stereo', [mono, stereo])).toBe('maybe');
-    expect(singstarKind(null, [mono, stereo])).toBeNull(); // (the default: the first)
-    expect(singstarKind(null, [stereo, mono])).toBe('maybe');
-    expect(singstarKind('a', [input('a', 'Mic')])).toBe('maybe'); // the browser does not say
-    expect(singstarKind('b', [{ deviceId: 'b', groupId: 'b', label: 'Mic' }])).toBe('maybe');
-    expect(singstarKind('gone', [stereo])).toBeNull();
-    expect(singstarKind(null, [input('', '')])).toBeNull(); // the microphone is not allowed yet
+  test('the microphones there are: a receiver, told by its name, is two', () => {
+    const input = (deviceId: string, label: string) => ({ deviceId, groupId: deviceId, label });
+    const usb = 'Wireless Mic #012000304 (1415:0020)';
+    expect(connectedMics([input('default', `Default - ${usb}`), input('usb', usb), input('cam', 'Webcam')])).toEqual([
+      { id: 'usb', label: usb, singstar: 'blue' }, { id: redMicOf('usb'), label: usb, singstar: 'red' }, { id: 'cam', label: 'Webcam' },
+    ]);
+    expect(connectedMics([input('', '')])).toEqual([]); // the microphone is not allowed yet
   });
 
   test('names: empty, or taken by someone in the party or another slot', () => {
@@ -199,6 +207,72 @@ describe('an extra microphone as a singer', () => {
     singer.close();
     expect(mic.stopMicInput).toHaveBeenCalled();
     expect(sock.sent.at(-1)).toEqual({ type: 'party:leave', data: {} });
+  });
+
+  test("in the page's own singer's place: the part chosen on the page, drawn there at once", async () => {
+    const sock = fakeSocket(), mic = fakeMic(), drawn: number[][] = [], early: number[][] = [];
+    let provisional: ((hz: number) => void) | null = null, part = 2, playing = true;
+    const initMic = vi.fn(async () => ({ ...mic, setOnProvisional(fn: ((hz: number) => void) | null) { provisional = fn; } }));
+    const singer = createExtraSinger({
+      slot: { name: 'Anna', deviceId: 'dev1', first: true, color: 200, guestId: 'mic-a', difficulty: 'easy' }, partyId: 'ABCD', part: () => part,
+      songTime: () => 12.5, isSongPlaying: () => playing, initMic, keep: ({ onOpen }) => { onOpen(sock, { reconnect: false }); return { close: vi.fn() }; },
+      onNote: (freq, t) => drawn.push([freq, t]), onEarly: (freq, t) => early.push([freq, t]),
+    });
+    expect(sock.sent[0]).toEqual({ type: 'party:join', data: expect.objectContaining({ username: 'Anna', part: 2, extra: true }) });
+    await singer.openMic();
+    expect(initMic).toHaveBeenCalledWith(expect.objectContaining({ deviceId: 'dev1', provisional: true }));
+    mic.feed({ volume: 0, freq: 220, fric: 0, pos: 3 });
+    const sent = new DataView(lastNote(sock));
+    // (what is drawn at once must be the very number the server sends back, or the note would be there twice)
+    expect(drawn.map(([freq, t]) => [Math.fround(freq), Math.fround(t)])).toEqual([[sent.getFloat32(1, true), sent.getFloat32(5, true)]]);
+    assert(provisional, 'nothing listens to the early pitches');
+    const ahead: (hz: number) => void = provisional;
+    ahead(221);
+    expect(early).toEqual([[221, 12.4]]); // taken back by the last note's delay
+    playing = false;
+    ahead(222);
+    expect(early).toHaveLength(1);
+    singer.setPart(part = 1);
+    expect(sock.sent.at(-1)).toEqual({ type: 'player:part', data: { part: 1 } });
+    singer.close();
+  });
+
+  test('gets its singer\'s name: the seat stays, a rejoin comes under it, its voice on the speakers moves along', async () => {
+    const sock = fakeSocket(), track = {} as MediaStreamTrack, voices: [boolean, string][] = [];
+    let rejoin = () => {};
+    const singer = createExtraSinger({
+      slot: { name: 'Mic 2', deviceId: 'dev2', color: 200, guestId: 'mic-x', difficulty: 'easy' }, partyId: 'ABCD', songTime: () => 1, isSongPlaying: () => true,
+      initMic: async () => ({ ...fakeMic(), track }), voice: { onTrack: (tr, name) => voices.push([!!tr, name]) },
+      keep: ({ onOpen }) => { rejoin = () => onOpen(sock, { reconnect: true }); onOpen(sock, { reconnect: false }); return { close: vi.fn() }; },
+    });
+    await singer.openMic();
+    singer.setVoice(true);
+    voices.length = 0;
+    singer.rename('Bea');
+    expect(sock.sent.at(-1)).toEqual({ type: 'player:name', data: { name: 'Bea' } });
+    expect(voices).toEqual([[false, 'Mic 2'], [true, 'Bea']]);
+    rejoin();
+    expect(sock.sent.at(-1)).toMatchObject({ type: 'party:join', data: { username: 'Bea' } });
+    const before = sock.sent.length;
+    singer.rename('Bea');
+    expect(sock.sent).toHaveLength(before);
+    singer.close();
+  });
+
+  test('a new slot still has the name it was given, until one is typed', () => {
+    const slot = newExtraMic([]);
+    expect(slot.auto).toBe(true);
+    const bea = namedMic(slot, 'Bea');
+    expect(bea).not.toHaveProperty('auto');
+    expect(bea).toMatchObject({ id: slot.id, guestId: slot.guestId, name: 'Bea' });
+  });
+
+  test('any other microphone has no early pitches and says no part', async () => {
+    const { singer, sock, initMic } = setup();
+    await singer.openMic();
+    expect(initMic).toHaveBeenCalledWith(expect.not.objectContaining({ provisional: true }));
+    expect(JSON.parse(JSON.stringify(sock.sent[0]))).not.toHaveProperty('data.part');
+    singer.close();
   });
 
   test("a song played in another key: the sung pitch goes out in the chart's", async () => {
@@ -256,43 +330,19 @@ describe('an extra microphone as a singer', () => {
     expect(broken.states.at(-1)).toMatchObject({ phase: 'off', error: 'denied' });
   });
 
-  test("a receiver's red microphone opens the second channel, any other the whole input", async () => {
-    for (const red of [true, undefined] as const) {
-      const initMic = vi.fn(async (_: { deviceId?: string, channel?: 0 | 1 }) => fakeMic());
-      const singer = createExtraSinger({
-        slot: { name: 'Mic 2', deviceId: 'receiver', red, color: 1, guestId: 'g', difficulty: 'easy' }, partyId: 'ABCD', songTime: () => 1,
-        isSongPlaying: () => true, initMic, keep: ({ onOpen }) => { onOpen(fakeSocket(), { reconnect: false }); return { close() {} }; },
-      });
-      await singer.openMic();
-      expect(initMic.mock.calls[0][0]).toMatchObject({ deviceId: 'receiver' });
-      expect(initMic.mock.calls[0][0].channel).toBe(red && 1);
-      singer.close();
-    }
-  });
-
-  test('its receiver goes away: never another input in its place', async () => {
-    let label = 'receiver', lose = (_: MicLoss) => {};
-    const opened: ReturnType<typeof fakeMic>[] = [];
-    const initMic = vi.fn(async ({ onLost }: { onLost?: (why: MicLoss) => void }) => {
-      const mic = { ...fakeMic(), track: { label } as MediaStreamTrack };
-      if (onLost) lose = onLost;
-      opened.push(mic);
-      return mic;
-    });
-    const onLoss = vi.fn();
+  test('another colour: told to the party at once, and again as it rejoins', () => {
+    const sock = fakeSocket();
+    let rejoin = () => {};
     const singer = createExtraSinger({
-      slot: { name: 'Mic 2', deviceId: null, red: true, color: 1, guestId: 'g', difficulty: 'easy' }, partyId: 'ABCD', songTime: () => 1,
-      isSongPlaying: () => true, defaultFree: async () => true, onLoss, initMic, keep: ({ onOpen }) => { onOpen(fakeSocket(), { reconnect: false }); return { close() {} }; },
+      slot: { name: 'Mic 2', deviceId: 'dev2', color: 200, guestId: 'mic-x', difficulty: 'easy' }, partyId: 'ABCD', songTime: () => 1, isSongPlaying: () => true,
+      initMic: async () => fakeMic(), keep: ({ onOpen }) => { rejoin = () => onOpen(sock, { reconnect: true }); onOpen(sock, { reconnect: false }); return { close() {} }; },
     });
-    await singer.openMic();
-    lose('device');
-    await vi.waitFor(() => expect(singer.state.phase).toBe('on')); // (only interrupted: the same one again)
-    label = 'built-in';
-    lose('device');
-    await vi.waitFor(() => expect(singer.state).toMatchObject({ phase: 'off', error: 'noDevice' }));
-    expect(opened).toHaveLength(3);
-    expect(opened[2].stopMicInput).toHaveBeenCalledTimes(1);
-    expect(onLoss).toHaveBeenCalledWith('off');
+    singer.setColor(45);
+    singer.setColor(45);
+    expect(sock.sent.slice(1)).toEqual([{ type: 'player:color', data: { color: 45 } }]);
+    rejoin();
+    expect(sock.sent.at(-1)).toMatchObject({ type: 'party:join', data: { color: 45 } });
+    singer.close();
   });
 
   describe('its microphone goes away mid-song', () => {
@@ -328,10 +378,10 @@ describe('an extra microphone as a singer', () => {
       await s.singer.openMic();
       s.lose();
       expect(s.opened[0].mic.stopMicInput).toHaveBeenCalledTimes(1);
-      expect(s.onTrack).toHaveBeenLastCalledWith(null);
+      expect(s.onTrack).toHaveBeenLastCalledWith(null, 'Mic 2');
       await settle();
       expect(s.singer.state).toMatchObject({ phase: 'on', error: null });
-      expect(s.onTrack).toHaveBeenLastCalledWith(s.opened[1].mic.track);
+      expect(s.onTrack).toHaveBeenLastCalledWith(s.opened[1].mic.track, 'Mic 2');
       expect(s.onLoss).not.toHaveBeenCalled();
     });
 
@@ -468,15 +518,15 @@ describe("an extra microphone's voice on the host's speakers", () => {
   test("on the host's page: its track straight to the mixer while wanted and open", async () => {
     const { singer, onTrack, track } = voiceSetup('local');
     await singer.openMic();
-    expect(onTrack).toHaveBeenLastCalledWith(null);
+    expect(onTrack).toHaveBeenLastCalledWith(null, 'Mic 2');
     singer.setVoice(true);
-    expect(onTrack).toHaveBeenLastCalledWith(track);
+    expect(onTrack).toHaveBeenLastCalledWith(track, 'Mic 2');
     singer.closeMic();
-    expect(onTrack).toHaveBeenLastCalledWith(null);
+    expect(onTrack).toHaveBeenLastCalledWith(null, 'Mic 2');
     await singer.openMic();
-    expect(onTrack).toHaveBeenLastCalledWith(track);
+    expect(onTrack).toHaveBeenLastCalledWith(track, 'Mic 2');
     singer.setVoice(false);
-    expect(onTrack).toHaveBeenLastCalledWith(null);
+    expect(onTrack).toHaveBeenLastCalledWith(null, 'Mic 2');
     singer.close();
   });
 });

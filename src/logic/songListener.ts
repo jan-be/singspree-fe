@@ -158,7 +158,7 @@ export function listen({ onOpen, onLevel, onHeard, fetchImpl = fetch }: ListenOp
     try {
       // (kept as it opens: a listen that has ended by then, on stop() or a failed request, closes it at once)
       const [mic, start] = await Promise.all([
-        openMicStream().then(s => { stream = s; if (stopped) closeMic(); return s; }),
+        openMicStream().then(({ stream: s }) => { stream = s; if (stopped) closeMic(); return s; }),
         fetchImpl(`${apiUrl}/recognize`, { method: 'POST' }).then(async (r): Promise<{ ok: boolean; id?: string; code?: string }> => ({ ok: r.ok, ...(await r.json().catch(() => ({}))) })),
       ]);
       id = start.id ?? null;

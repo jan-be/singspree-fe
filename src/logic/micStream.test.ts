@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { isOneChannel, isSingstar, openMicStream } from './micStream';
+import { inputOf, isSingstar, openMicStream, redMicOf } from './micStream';
 
 const err = (name: string) => Object.assign(new Error(name), { name });
 const RAW = { echoCancellation: false, autoGainControl: false, noiseSuppression: false };
@@ -19,15 +19,15 @@ const browser = ({ byId, byDefault }: { byId?: MediaStream | Error, byDefault?: 
   });
 
 it('a SingStar receiver is told by its name, any other microphone is none', () => {
-  for (const label of ['Wireless Mic #012000304 (1415:0020)', 'USBMIC Serial# 012345678 (1415:0000)', 'Default - USBMIC Serial# 012345678']) expect(isSingstar(label), label).toBe(true);
-  for (const label of ['Webcam C920 (046d:082d)', 'Microphone (Realtek High Definition Audio)', 'USB Microphone (1415:2000)', '']) expect(isSingstar(label), label).toBe(false);
+  for (const label of ['Wireless Mic #012000304 (1415:0020)', 'USBMIC Serial# 012345678 (1415:0000)', 'Default - USBMIC Serial# 012345678', 'Wireless Mic #012000304']) expect(isSingstar(label), label).toBe(true);
+  for (const label of ['Webcam C920 (046d:082d)', 'Microphone (Realtek High Definition Audio)', 'USB Microphone (1415:2000)', 'Wireless Mic', '']) expect(isSingstar(label), label).toBe(false);
 });
 
 describe('openMicStream', () => {
   it('no device chosen: the default microphone, raw, asked for once', async () => {
     const getUserMedia = browser({ byDefault: DEFAULT_MIC });
     const onDeviceGone = vi.fn();
-    expect(await openMicStream({ onDeviceGone, getUserMedia })).toBe(DEFAULT_MIC);
+    expect(await openMicStream({ onDeviceGone, getUserMedia })).toEqual({ stream: DEFAULT_MIC });
     expect(getUserMedia.mock.calls).toEqual([[{ audio: RAW }]]);
     expect(onDeviceGone).not.toHaveBeenCalled();
   });
@@ -35,7 +35,7 @@ describe('openMicStream', () => {
   it('a chosen device that is there: that one exactly, nothing forgotten', async () => {
     const getUserMedia = browser({ byId: USB_MIC, byDefault: DEFAULT_MIC });
     const onDeviceGone = vi.fn();
-    expect(await openMicStream({ deviceId: 'usb', onDeviceGone, getUserMedia })).toBe(USB_MIC);
+    expect(await openMicStream({ deviceId: 'usb', onDeviceGone, getUserMedia })).toEqual({ stream: USB_MIC });
     expect(getUserMedia.mock.calls).toEqual([[{ audio: { ...RAW, deviceId: { exact: 'usb' } } }]]);
     expect(onDeviceGone).not.toHaveBeenCalled();
   });
@@ -44,7 +44,7 @@ describe('openMicStream', () => {
     for (const name of ['OverconstrainedError', 'NotFoundError', 'DevicesNotFoundError']) {
       const getUserMedia = browser({ byId: err(name), byDefault: DEFAULT_MIC });
       const onDeviceGone = vi.fn();
-      expect(await openMicStream({ deviceId: 'unplugged', onDeviceGone, getUserMedia })).toBe(DEFAULT_MIC);
+      expect(await openMicStream({ deviceId: 'unplugged', onDeviceGone, getUserMedia })).toEqual({ stream: DEFAULT_MIC });
       expect(getUserMedia.mock.calls).toEqual([
         [{ audio: { ...RAW, deviceId: { exact: 'unplugged' } } }],
         [{ audio: RAW }],
@@ -76,7 +76,7 @@ describe('openMicStream', () => {
   it('just after a loss any failure but a refusal falls back: the browser may still list the device', async () => {
     const getUserMedia = browser({ byId: err('NotReadableError'), byDefault: DEFAULT_MIC });
     const onDeviceGone = vi.fn();
-    expect(await openMicStream({ deviceId: 'usb', onDeviceGone, afterLoss: true, getUserMedia })).toBe(DEFAULT_MIC);
+    expect(await openMicStream({ deviceId: 'usb', onDeviceGone, afterLoss: true, getUserMedia })).toEqual({ stream: DEFAULT_MIC });
     expect(onDeviceGone).toHaveBeenCalledTimes(1);
     const refused = browser({ byId: err('NotAllowedError'), byDefault: DEFAULT_MIC });
     await expect(openMicStream({ deviceId: 'usb', onDeviceGone, afterLoss: true, getUserMedia: refused })).rejects.toMatchObject({ name: 'NotAllowedError' });
@@ -97,47 +97,37 @@ describe('openMicStream', () => {
 });
 
 describe('a SingStar receiver: two microphones on one stereo input', () => {
-  /** an input with this many channels (undefined: a browser that does not say) */
-  const input = (channelCount?: number, label = 'Microphone') => {
-    const track = { label, getSettings: () => ({ channelCount, deviceId: 'its id' }), stop: vi.fn() };
+  const STEREO = { ...RAW, channelCount: { ideal: 2 } };
+  const input = (label: string) => {
+    const track = { label, getSettings: () => ({ channelCount: 1, deviceId: 'its id' }), stop: vi.fn() }; // (Chrome on a Mac does not call it stereo)
     return { track, stream: { getTracks: () => [track], getAudioTracks: () => [track] } as unknown as MediaStream };
   };
 
-  it('either one opens the whole input, asked for in stereo', async () => {
-    for (const channel of [0, 1] as const) {
-      const { stream } = input(2);
-      const getUserMedia = browser({ byId: stream });
-      expect(await openMicStream({ deviceId: 'receiver', channel, getUserMedia })).toBe(stream);
-      expect(getUserMedia.mock.calls).toEqual([[{ audio: { ...RAW, channelCount: { ideal: 2 }, deviceId: { exact: 'receiver' } } }]]);
-    }
+  it('its red microphone has an id of its own, on the same input', () => {
+    expect(inputOf(redMicOf('receiver'))).toEqual({ deviceId: 'receiver', red: true });
+    expect(inputOf('receiver')).toEqual({ deviceId: 'receiver', red: false });
   });
 
-  it('an input with one channel has no red microphone: it fails and is let go of', async () => {
-    const { stream, track } = input(1);
-    const failed = await openMicStream({ deviceId: 'webcam', channel: 1, getUserMedia: browser({ byId: stream }) }).catch((e: unknown) => e);
-    expect(isOneChannel(failed)).toBe(true);
-    expect(track.stop).toHaveBeenCalledTimes(1);
-  });
-
-  it('...but a blue one: the input as it is', async () => {
-    const { stream, track } = input(1);
-    expect(await openMicStream({ channel: 0, getUserMedia: browser({ byDefault: stream }) })).toBe(stream);
-    expect(track.stop).not.toHaveBeenCalled();
-  });
-
-  it('a receiver known by its name, opened as any microphone: opened again in stereo, the same device', async () => {
-    const first = input(1, 'Default - Wireless Mic (1415:0020)'), second = input(2, 'Wireless Mic (1415:0020)');
-    const getUserMedia = browser({ byDefault: first.stream, byId: second.stream });
-    expect(await openMicStream({ getUserMedia })).toBe(second.stream);
-    expect(first.track.stop).toHaveBeenCalledTimes(1);
-    expect(getUserMedia.mock.calls).toEqual([[{ audio: RAW }], [{ audio: { ...RAW, channelCount: { ideal: 2 }, deviceId: { exact: 'its id' } } }]]);
-  });
-
-  it('...and its red one opens though the browser calls it one channel (Chrome on a Mac)', async () => {
-    const { stream, track } = input(1, 'Wireless Mic (1415:0020)');
+  it('the red one: the whole input in stereo, its second channel', async () => {
+    const { stream, track } = input('Wireless Mic (1415:0020)');
     const getUserMedia = browser({ byId: stream });
-    expect(await openMicStream({ deviceId: 'receiver', channel: 1, getUserMedia })).toBe(stream);
-    expect(getUserMedia).toHaveBeenCalledTimes(1);
+    expect(await openMicStream({ deviceId: redMicOf('receiver'), getUserMedia })).toEqual({ stream, channel: 1 });
+    expect(getUserMedia.mock.calls).toEqual([[{ audio: { ...STEREO, deviceId: { exact: 'receiver' } } }]]);
     expect(track.stop).not.toHaveBeenCalled();
+  });
+
+  it('chosen as any microphone, it is the blue one: opened again in stereo, the same device, its first channel', async () => {
+    const first = input('Default - Wireless Mic (1415:0020)'), second = input('Wireless Mic (1415:0020)');
+    const getUserMedia = browser({ byDefault: first.stream, byId: second.stream });
+    expect(await openMicStream({ getUserMedia })).toEqual({ stream: second.stream, channel: 0 });
+    expect(first.track.stop).toHaveBeenCalledTimes(1);
+    expect(getUserMedia.mock.calls).toEqual([[{ audio: RAW }], [{ audio: { ...STEREO, deviceId: { exact: 'its id' } } }]]);
+  });
+
+  it('gone: the default microphone in its place is one whole microphone', async () => {
+    const onDeviceGone = vi.fn();
+    const getUserMedia = browser({ byId: err('OverconstrainedError'), byDefault: DEFAULT_MIC });
+    expect(await openMicStream({ deviceId: redMicOf('receiver'), onDeviceGone, getUserMedia })).toEqual({ stream: DEFAULT_MIC });
+    expect(onDeviceGone).toHaveBeenCalledTimes(1);
   });
 });

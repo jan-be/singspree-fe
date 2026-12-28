@@ -1,13 +1,13 @@
 /**
  * Which microphone is which, for the microphone panel's picker: while it is
- * open every microphone is listened to at once, each row shows its level, and
+ * open every microphone is listened to at once, each tile shows its level, and
  * the one somebody taps or talks into lights up (createTapFinder). Nothing is
  * chosen by that: a webcam's microphone is out of reach and picked by its name.
  *
  * Only while the picker is open, and only what can be opened beside the others
  * without harm (canScout, isBluetooth).
  */
-import { openMicStream } from './micStream';
+import { inputOf, openMicStream, type OpenedMic } from './micStream';
 
 /** ms: one tap reaches every microphone within this (each has a delay of its own), so it is judged only then */
 const SETTLE_MS = 200;
@@ -77,29 +77,42 @@ export function canScout(nav: Pick<Navigator, 'userAgent' | 'maxTouchPoints'> = 
 const READ_MS = 40;
 
 /**
- * Listens to these microphones until the returned function is called. One that
- * does not open is left out: its row stays without a level.
+ * Listens to these microphones (their ids, a receiver's red one among them:
+ * micStream.ts) until the returned function is called. One that does not open
+ * is left out: its tile stays without a level.
  *   onLevels: the peak of each open one, 0 to 1
  *   onTap: one of them was tapped or talked into
  */
-export function scoutMicrophones(deviceIds: readonly string[], { onLevels, onTap, open = deviceId => openMicStream({ deviceId }) }: {
+export function scoutMicrophones(micIds: readonly string[], { onLevels, onTap, open = deviceId => openMicStream({ deviceId }) }: {
   onLevels: (peaks: Record<string, number>) => void;
-  onTap: (deviceId: string) => void;
+  onTap: (micId: string) => void;
   /** for tests */
-  open?: (deviceId: string) => Promise<MediaStream>;
+  open?: (deviceId: string) => Promise<OpenedMic>;
 }): () => void {
   let stopped = false;
   const context = new AudioContext();
   context.resume().catch(() => { /* the next tap on the page starts it */ });
   const heard = new Map<string, AnalyserNode>();
   const streams: MediaStream[] = [];
-  for (const id of deviceIds) {
-    open(id).then(stream => {
+  // (a receiver's two are one input: opened once, each on its channel)
+  const byInput = new Map<string, string[]>();
+  for (const id of micIds) {
+    const { deviceId } = inputOf(id);
+    byInput.set(deviceId, [...(byInput.get(deviceId) ?? []), id]);
+  }
+  for (const [deviceId, ids] of byInput) {
+    open(deviceId).then(({ stream, channel }) => {
       if (stopped) { for (const track of stream.getTracks()) track.stop(); return; }
       streams.push(stream);
-      const analyser = new AnalyserNode(context, { fftSize: 2048 });
-      context.createMediaStreamSource(stream).connect(analyser);
-      heard.set(id, analyser);
+      const source = context.createMediaStreamSource(stream);
+      const splitter = channel === undefined ? null : context.createChannelSplitter(2);
+      if (splitter) source.connect(splitter);
+      for (const id of ids) {
+        const analyser = new AnalyserNode(context, { fftSize: 2048 });
+        if (splitter) splitter.connect(analyser, inputOf(id).red ? 1 : 0);
+        else source.connect(analyser);
+        heard.set(id, analyser);
+      }
     }).catch(() => { /* in use by another program, or just unplugged */ });
   }
   const finder = createTapFinder();

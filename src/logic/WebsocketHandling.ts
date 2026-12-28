@@ -534,6 +534,11 @@ export const sendPlayerPart = (ws: ObjSocket, part: number) => {
 };
 
 /** The level I sing at: which of my scores counts (the server counts them all). */
+/** Another microphone of this page under the name it was given gets its singer's: the seat and its points stay */
+export const sendPlayerName = (ws: ObjSocket, name: string) => {
+  ws.sendObj({ type: "player:name", data: { name } });
+};
+
 export const sendPlayerDifficulty = (ws: ObjSocket, difficulty: Difficulty) => {
   ws.sendObj({ type: "player:difficulty", data: { difficulty } });
 };
