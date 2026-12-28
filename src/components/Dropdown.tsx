@@ -6,7 +6,7 @@ import { markPopoverClosed } from '../logic/popoverGuard';
  * A choice of one in the site's own style, in place of a native <select>,
  * whose picker is the system's (a full-screen sheet on phones): a button that
  * opens a small list (.pop + .menu-item) anchored to it. The filters'
- * language, the microphone's device and the vocals' output use it.
+ * language, an added microphone's level and the vocals' output use it.
  *
  * Keyboard as a select's: Enter or Space opens it on the current choice; the
  * arrows, Home, End and typing a name move, Enter or Space picks, Escape and

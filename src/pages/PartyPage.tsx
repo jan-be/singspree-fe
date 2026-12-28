@@ -2825,8 +2825,9 @@ const PartyPage = () => {
   // More microphones on this device, each a singer of its own (extraSingers.ts):
   // the slots (remembered), and the running singer of each by slot id
   const [extraMics, setExtraMicsState] = useState(() => loadExtraMics());
-  const setExtraMics = useCallback((next: ExtraMicSlot[]) => { setExtraMicsState(next); saveExtraMics(next); }, []);
   const extraMicsRef = useRef(extraMics);
+  // (the refs at once: the panel changes the slots and the input in one go)
+  const setExtraMics = useCallback((next: ExtraMicSlot[]) => { extraMicsRef.current = next; setExtraMicsState(next); saveExtraMics(next); }, []);
   extraMicsRef.current = extraMics;
   // SingStar microphones: this page's own is the receiver's blue one, a slot the red one. The slot comes by
   // itself with a receiver known by its name (addRedMicRef), else with the mic panel's checkbox.
@@ -2955,7 +2956,7 @@ const PartyPage = () => {
       if (!stillWanted() && !goneRef.current) joinSingingWith(askedDeviceRef.current);
     }
   }, [startRecordingIfActive, isSongPlaying, syncBleedSong, mayReopenMic, dropRedMic]);
-  const handleJoinSinging = useCallback(() => joinSingingWith(micDeviceId), [joinSingingWith, micDeviceId]);
+  const handleJoinSinging = useCallback(() => joinSingingWith(micDeviceIdRef.current), [joinSingingWith]);
 
   // Lets go of the microphone and everything reading it (the recording so far
   // is uploaded); the browser stops showing it as in use. Joining opens it anew.
@@ -3005,6 +3006,7 @@ const PartyPage = () => {
   // still opening, that one is let go of and the new one opens (joinSingingWith)
   const handleMicDeviceChange = useCallback((deviceId: string | null) => {
     if (deviceId !== micDeviceIdRef.current) dropRedMic(); // (it was the other input's)
+    micDeviceIdRef.current = deviceId;
     setMicDeviceId(deviceId);
     store('singspree_mic_device', deviceId || null);
     lostMicRef.current = null;

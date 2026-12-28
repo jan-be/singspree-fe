@@ -3,13 +3,15 @@ import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { MicIcon, MicOffIcon, Spinner } from './Icons';
 import PingIndicator from './PingIndicator';
-import { DropdownChevron } from './Dropdown';
-import MicPicker, { Meter } from './MicPicker';
+import Dropdown from './Dropdown';
+import MicPicker, { type MicSinger } from './MicPicker';
 import { PLAYER_COLOR_PALETTE, hueToCss } from '../logic/playerColor';
 import { DEFAULT_DIFFICULTY, DIFFICULTIES, TOLERANCE, type Difficulty } from '../logic/difficulty';
+import { canScout } from '../logic/micScout';
+import { isSingstar } from '../logic/micStream';
 import { useCloseOnPressOutside } from '../logic/useCloseOnPressOutside';
 import { useStoreValue } from '../logic/valueStore';
-import { NAME_MAX, deviceKey, micName, nameProblem, newExtraMic, realInputs, singstarKind, slotInputs, type ExtraMicSlot, type ExtraSingerState } from '../logic/extraSingers';
+import { NAME_MAX, deviceKey, nameProblem, newExtraMic, realInputs, singstarKind, type ExtraMicSlot, type ExtraSingerState } from '../logic/extraSingers';
 import type { MicPhase, MicStats } from '../logic/MicrophoneInput';
 import { useAuth } from '../logic/AuthContext';
 import type { ValueStore } from '../logic/valueStore';
@@ -17,18 +19,19 @@ import type { VoiceLinkState } from '../logic/voiceLink';
 import { TOUR_CAP } from './PartyTour';
 
 /**
- * Microphone panel (top right): join / leave singing, input device, a live
- * input level, your colour and your latency. Replaces the old "join singing"
- * button and the colour dot in the scoreboard.
+ * Microphone panel (top right): join / leave singing, every microphone as a
+ * tile (MicPicker.tsx), your colour and your latency.
  *
- * Which microphone: one picker (MicPicker.tsx) for this page's own, for "Add
- * microphone" and for changing an added one, unfolded where it was asked for.
- * It listens to all of them while it shows and lights up the one tapped.
+ * A press on a tile and that microphone sings, another press and it is off. The
+ * first is this page's own ("You"), each further one an added singer with a name
+ * and level of its own below. With this page's own turned off, the next one
+ * takes its place. On phones and in Safari, which open one microphone at a time,
+ * a press changes to it instead.
  *
  * Device names are only known once microphone access was granted; the list
  * is refreshed when the panel opens and when devices change. Before that the
- * browser lists none: the picker asks for access first (and lets go of the
- * microphone again at once).
+ * browser lists none: a button asks for access (and lets go of the microphone
+ * again at once).
  *
  * Joining takes a moment (the first time several seconds, see initMicInput):
  * while micPhase is set the mic button spins, closed panel or not, and the
@@ -37,10 +40,11 @@ import { TOUR_CAP } from './PartyTour';
  *
  * SingStar microphones: a receiver is one input with a microphone on each
  * channel. This page sings into the blue one, the red one comes as another
- * microphone below. By itself for a receiver the browser names (PartyPage, as it
- * opens); taken off, "Add microphone" brings it back. Any other stereo input has
- * the box "Two microphones on this input (stereo)", off unless ticked; one with a
- * single channel has nothing (singstarKind).
+ * singer below, by itself for a receiver the browser names (PartyPage, as it
+ * opens): so one that is added becomes this page's own, and what was that an
+ * added one. Any other stereo input has the box "Two microphones on this input
+ * (stereo)", off unless ticked; so has a receiver whose red one was taken off.
+ * One with a single channel has nothing (singstarKind).
  *
  * Difficulty (logic/difficulty.ts): how far off a note the singer may be, each
  * microphone its own. It takes effect at once, for the song so far too: the
@@ -93,7 +97,7 @@ export interface MicPanelProps {
   onSaveRecordingsChange?: (on: boolean) => void;
   /** the singer's switch for their voice on the host's speakers; state: the connection (null on the host's page) */
   voice?: { on: boolean; onChange: (on: boolean) => void; state: VoiceLinkState | null };
-  /** the party page's tour (PartyTour.tsx) holds it open for its step, "More microphones" unfolded */
+  /** the party page's tour (PartyTour.tsx) holds it open for its step */
   tourOpen?: boolean;
 }
 
@@ -150,40 +154,20 @@ const DifficultySlider = ({ level, onChange }: { level: Difficulty; onChange: (l
   );
 };
 
-/** One extra microphone: its name (kept when the field is left), input, level, difficulty and state */
 interface ExtraMicRowProps {
   slot: ExtraMicSlot;
   state: ExtraMicState | undefined;
-  level: number | undefined;
-  /** its microphone's name */
-  input: string;
-  /** the picker for another one, while it shows here */
-  picker: ReactNode;
-  onChoose: () => void;
+  /** the red microphone, which has no tile of its own: what it is */
+  what: string | null;
   slots: ExtraMicSlot[];
   taken: string[];
   onChange: (slot: ExtraMicSlot) => void;
   onRemove: () => void;
   t: TFunction;
 }
-/** What a microphone is chosen with: the name of the one in use, the picker unfolding under it */
-const MicChoice = ({ name, open, busy = false, onClick, className, t }: { name: string; open: boolean; busy?: boolean; onClick: () => void; className: string; t: TFunction }) => (
-  <button
-    type="button"
-    onClick={onClick}
-    disabled={busy}
-    aria-busy={busy}
-    aria-expanded={open}
-    aria-label={`${t('mic.device')}: ${name}`}
-    data-mic-choice=""
-    className={`field w-full text-sm cursor-pointer flex items-center justify-between gap-2 text-start ${className}`}
-  >
-    <span className="truncate">{name}</span>
-    {busy ? <Spinner className="w-4 h-4 shrink-0" /> : <DropdownChevron open={open} />}
-  </button>
-);
 
-const ExtraMicRow = ({ slot, state, level, input, picker, onChoose, slots, taken, onChange, onRemove, t }: ExtraMicRowProps) => {
+/** An added microphone under the tiles, on one line: its name in the party and its difficulty */
+const ExtraMicRow = ({ slot, state, what, slots, taken, onChange, onRemove, t }: ExtraMicRowProps) => {
   const [name, setName] = useState(slot.name);
   useEffect(() => { setName(slot.name); }, [slot.name]);
   const problem = nameProblem(name, slot.id, slots, taken);
@@ -192,7 +176,7 @@ const ExtraMicRow = ({ slot, state, level, input, picker, onChoose, slots, taken
     : state?.error === 'sameDevice' ? t('mic.sameDevice')
       : state?.error ? t(`mic.error.${state.error}`) : null;
   return (
-    <div className="rounded-xl bg-white/[0.04] ring-1 ring-white/10 p-2.5 space-y-2">
+    <div className="space-y-1" data-extra-mic="">
       <div className="flex items-center gap-2">
         <span aria-hidden="true" className="w-3 h-3 rounded-full shrink-0" style={{ background: slot.color != null ? hueToCss(slot.color) : 'rgba(255,255,255,0.3)' }} />
         <input
@@ -203,21 +187,23 @@ const ExtraMicRow = ({ slot, state, level, input, picker, onChoose, slots, taken
           onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }}
           aria-label={t('mic.name')}
           aria-invalid={!!problem}
+          title={what ?? undefined}
           className="field h-9 px-2.5 text-sm flex-1 min-w-0"
+        />
+        <Dropdown
+          value={slot.difficulty}
+          options={DIFFICULTIES.map(d => ({ value: d, label: t(`difficulty.${d}`) }))}
+          onChange={difficulty => onChange({ ...slot, difficulty })}
+          label={t('mic.difficulty')}
+          title={t('mic.difficulty')}
+          className="field h-9 px-2.5 text-xs w-[6.5rem] shrink-0"
         />
         <button type="button" onClick={onRemove} title={t('mic.remove')} aria-label={t('mic.remove')} className="btn-icon w-8 h-8 shrink-0">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
         </button>
       </div>
       {problem && <p role="alert" className="text-xs text-red-400">{problem === 'taken' ? t('mic.nameTaken') : t('mic.nameEmpty')}</p>}
-      {slot.red ? <p className="text-xs text-white/70">{input}</p> : (
-        <div>
-          <MicChoice name={input} open={!!picker} onClick={onChoose} className="h-9 px-2.5" t={t} />
-          {picker}
-        </div>
-      )}
-      <Meter level={state?.phase === 'on' ? level : 0} />
-      <DifficultySlider level={slot.difficulty} onChange={difficulty => onChange({ ...slot, difficulty })} />
+      {what && <p className="ps-5 text-xs text-white/55">{what}</p>}
       {state?.phase === 'starting' && <p className="text-xs text-neon-cyan">{t('mic.starting')}</p>}
       {state?.phase === 'on' && state.voice === 'on' && <p className="text-xs text-neon-green">{t('voices.onSpeakers')}</p>}
       {state?.phase === 'on' && state.voice === 'failed' && <p className="text-xs text-red-400">{t('voices.failed')}</p>}
@@ -241,42 +227,18 @@ const MicPanel = ({
   const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
   const [level, setLevel] = useState(0);
   const [extraLevels, setExtraLevels] = useState<Record<string, number>>({});
-  const [moreOpen, setMoreOpen] = useState(() => (multiMic?.slots?.length ?? 0) > 0);
-  // The picker: for this page's own microphone, for a new one, or for a slot's (its id)
-  const [picking, setPicking] = useState<string | null>(null);
   const ref = useRef<HTMLDivElement>(null);
   const extraStatesRef = useRef(multiMic?.states);
   extraStatesRef.current = multiMic?.states;
 
-  // The tour opens the panel with "More microphones" unfolded and in sight, and
-  // afterwards leaves the panel closed and that part as it found it
-  const moreRef = useRef<HTMLDivElement>(null);
-  const toured = useRef<{ more: boolean } | null>(null);
+  // The tour opens the panel, and afterwards leaves it closed
+  const toured = useRef(false);
   useEffect(() => {
-    if (tourOpen) {
-      if (!toured.current) toured.current = { more: moreOpen };
-      setOpen(true);
-      setMoreOpen(true);
-    } else if (toured.current) {
-      setMoreOpen(toured.current.more);
-      toured.current = null;
-      setOpen(false);
-    }
-  }, [tourOpen]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    const el = moreRef.current;
-    if (!tourOpen || !open || !moreOpen || !el) return undefined;
-    // (and again as it grows: the microphones are listed a moment later, and "Add microphone" with them)
-    const show = () => el.scrollIntoView({ block: 'nearest' });
-    const ro = new ResizeObserver(show);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [tourOpen, open, moreOpen]);
+    if (tourOpen !== toured.current) setOpen(tourOpen);
+    toured.current = tourOpen;
+  }, [tourOpen]);
 
   useCloseOnPressOutside(open, setOpen, ref);
-  // (the picker listens to every microphone: never left open behind a closed panel)
-  useEffect(() => { if (!open) setPicking(null); }, [open]);
-
   useEffect(() => {
     if (!open || !navigator.mediaDevices?.enumerateDevices) return;
     const refresh = () => navigator.mediaDevices.enumerateDevices()
@@ -300,60 +262,65 @@ const MicPanel = ({
     return () => clearInterval(id);
   }, [open, micActive, statsRef]);
   const starting = micPhase != null;
-  // Every microphone once: what this page's microphones use is not offered to the others
   const slots = multiMic?.slots ?? [];
   const inputs = realInputs(devices);
-  const listed = inputs.length > 0;
-  const nameOf = (id: string | null) => {
-    const label = inputs.find(d => d.deviceId === deviceKey(id, devices))?.label;
-    return label === undefined ? t('mic.defaultDevice') : micName(label) || t('mic.unnamedDevice');
+  const own = deviceKey(deviceId, devices);
+  const at = (slot: ExtraMicSlot) => deviceKey(slot.deviceId, devices);
+  const red = slots.find(s => s.red);
+  const kind = multiMic ? singstarKind(deviceId, devices) : null;
+  // Who sings into which microphone
+  const singers = new Map<string, MicSinger>();
+  for (const s of slots) if (!s.red) singers.set(at(s), { name: s.name, color: hueToCss(s.color ?? ownColor), level: micActive ? extraLevels[s.id] ?? 0 : undefined });
+  singers.set(own, { name: red ? `${t('mic.you')} + ${red.name}` : t('mic.you'), color: hueToCss(ownColor), level: micActive ? level : undefined });
+  const addMic = (device: string | null, isRed = false) => newExtraMic(slots, {
+    label: n => t('mic.extraName', { n }), taken: multiMic?.taken, palette: PLAYER_COLOR_PALETTE, usedColors: [ownColor], device, red: isRed,
+  });
+  const setSlots = (next: ExtraMicSlot[]) => multiMic?.onSlotsChange(next);
+  const press = (id: string) => {
+    const slot = slots.find(s => !s.red && at(s) === id);
+    const several = !!multiMic && canScout();
+    if (!micActive || (!several && id !== own && !slot)) {
+      // Nobody sings yet, or only one can: this page sings into it (by its id: the default may be another one next time)
+      if (slot) setSlots(slots.filter(s => s !== slot));
+      if (id !== deviceId) onDeviceChange(id);
+      if (!micActive) onJoin();
+    } else if (id === own) {
+      const next = slots.find(s => !s.red && inputs.some(d => d.deviceId === at(s)));
+      if (!next) { onLeave(); return; }
+      setSlots(slots.filter(s => s !== next));
+      onDeviceChange(at(next));
+    } else if (slot) {
+      setSlots(slots.filter(s => s !== slot));
+    } else if (isSingstar(inputs.find(d => d.deviceId === id)?.label ?? '') && kind !== 'receiver') {
+      const kept = slots.filter(s => !s.red);
+      setSlots([...kept, addMic(own)]);
+      onDeviceChange(id);
+    } else {
+      setSlots([...slots, addMic(id)]);
+    }
   };
-  const addMic = (device: string | null, red = false) => multiMic?.onSlotsChange([...multiMic.slots, newExtraMic(multiMic.slots, {
-    label: n => t('mic.extraName', { n }), taken: multiMic.taken, palette: PLAYER_COLOR_PALETTE, usedColors: [ownColor], device, red,
-  })]);
   // No microphone listed yet (no access): it is asked for first
-  const [asking, setAsking] = useState<string | null>(null);
+  const [asking, setAsking] = useState(false);
   const [askError, setAskError] = useState<string | null>(null);
-  const choose = async (what: string) => {
+  const ask = async () => {
     setAskError(null);
-    if (picking === what) { setPicking(null); return; }
-    if (listed) { setPicking(what); return; }
-    setAsking(what);
+    setAsking(true);
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       for (const track of stream.getTracks()) track.stop();
       setDevices((await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput'));
-      setPicking(what);
     } catch (e) {
       setAskError(t((e as Error | null)?.name === 'NotFoundError' ? 'mic.error.noDevice' : 'mic.error.denied'));
     } finally {
-      setAsking(null);
+      setAsking(false);
     }
   };
-  /** the picker where it was asked for: `own` is the microphone chosen there now (undefined: a new one) */
-  const pickerFor = (what: string, own: string | null | undefined, onPick: (deviceId: string) => void) => {
-    if (picking !== what || !listed) return null;
-    const inUse = new Map(slots.filter(s => !s.red && s.id !== what).map(s => [deviceKey(s.deviceId, devices), s.name]));
-    if (what !== 'own') inUse.set(deviceKey(deviceId, devices), t('mic.you'));
-    return (
-      <MicPicker devices={inputs} chosen={own === undefined ? null : deviceKey(own, devices)} inUse={inUse} t={t} onPick={id => { setPicking(null); onPick(id); }} />
-    );
-  };
-  const used = new Set([deviceId, ...slotInputs(slots)].map(id => deviceKey(id, devices)));
-  const anyFree = inputs.some(d => !used.has(d.deviceId));
-  // SingStar microphones: the red one is a slot of its own, there or not
-  const singstar = slots.some(s => s.red);
-  const kind = multiMic ? singstarKind(deviceId, devices) : null;
-  const addRed = () => {
-    setMoreOpen(true); // (where the red one shows, or why it cannot)
+  const setTwo = (on: boolean) => {
+    if (!on) { setSlots(slots.filter(s => !s.red)); return; }
     // (the device by its id, not as the default: that may be another one next time)
-    const own = deviceKey(deviceId, devices);
-    if (own !== deviceId && devices.some(d => d.deviceId === own)) onDeviceChange(own);
-    addMic(null, true);
+    if (own !== deviceId && inputs.some(d => d.deviceId === own)) onDeviceChange(own);
+    setSlots([...slots, addMic(null, true)]);
   };
-  const setSingstar = (on: boolean) => { if (on) addRed(); else multiMic?.onSlotsChange(slots.filter(s => !s.red)); };
-  const redFree = kind === 'receiver' && !singstar;
-  const redName = t(kind === 'receiver' ? 'mic.singstarRed' : 'mic.stereoRight');
   const phaseText = micPhase === 'loading' ? t('mic.loading') : t('mic.starting');
 
   return (
@@ -380,12 +347,16 @@ const MicPanel = ({
         // On phones the button sits near the middle of a narrow screen, so the
         // panel spans the width under the capsule instead of hanging off its edge
         <div
-          className="pop fixed inset-x-3 top-[4.25rem] sm:absolute sm:inset-x-auto sm:top-full sm:right-0 sm:rtl:right-auto sm:rtl:left-0 sm:mt-2.5 sm:w-[19rem] max-h-[calc(100dvh-5.5rem)] overflow-y-auto p-4 z-50 space-y-4 text-sm"
+          className="pop fixed inset-x-3 top-[4.25rem] sm:absolute sm:inset-x-auto sm:top-full sm:right-0 sm:rtl:right-auto sm:rtl:left-0 sm:mt-2.5 sm:w-[23rem] max-h-[calc(100dvh-5.5rem)] overflow-y-auto p-4 z-50 space-y-4 text-sm"
           style={tourOpen ? TOUR_CAP(5.5) : undefined}
           data-tour-pop=""
         >
-          <div className="pop-label">{t('mic.title')}</div>
+          <div className="flex items-center justify-between">
+            <span className="pop-label">{t('mic.title')}</span>
+            {latency && <span className="text-xs text-white/55"><Latency store={latency} /></span>}
+          </div>
 
+          <div className={`space-y-4 ${tourOpen ? 'tour-focus' : ''}`}>
           <button
             type="button"
             onClick={micActive ? onLeave : onJoin}
@@ -408,29 +379,37 @@ const MicPanel = ({
           {micPhase === 'loading' && <p className="text-xs text-white/50 -mt-2">{t('mic.firstTime')}</p>}
           {micError && !starting && <p role="alert" className="text-xs text-red-400 -mt-2">{t(`mic.error.${micError}`)}</p>}
 
-          <div>
-            <span className="block mb-1.5 text-xs text-white/55" aria-hidden="true">{t('mic.device')}</span>
-            <MicChoice name={nameOf(deviceId)} open={picking === 'own'} busy={asking === 'own'} onClick={() => choose('own')} className="h-10 px-3" t={t} />
-            {pickerFor('own', deviceId, id => { if (id !== deviceId) onDeviceChange(id); })}
-            {askError && !listed && <p role="alert" className="mt-1.5 text-xs text-red-400">{askError}</p>}
-            {picking !== 'own' && kind !== 'receiver' && (singstar || kind === 'maybe') && (
-              <label className="mt-2 flex items-center gap-2 text-xs text-white/70 cursor-pointer">
-                <input type="checkbox" checked={singstar} onChange={e => setSingstar(e.target.checked)} data-singstar="" className="accent-hot" />
-                {t('mic.stereo')}
-              </label>
-            )}
-            {picking !== 'own' && singstar && <p className="mt-1 text-xs text-white/45 leading-snug">{t(kind === 'receiver' ? 'mic.singstarHint' : 'mic.stereoHint')}</p>}
-          </div>
-
-          <div>
-            <div className="flex items-center justify-between text-xs text-white/55">
-              <span>{t('mic.level')}</span>
-              {latency && <Latency store={latency} />}
-            </div>
-            <div className="mt-2"><Meter level={micActive ? level : 0} /></div>
+          {inputs.length > 0 ? (
+            <MicPicker devices={inputs} singers={singers} singing={micActive} disabled={starting} quiet={tourOpen} onPress={press} t={t} />
+          ) : canScout() && !!navigator.mediaDevices?.getUserMedia && !starting && (
+            <button type="button" data-mic-ask="" onClick={ask} disabled={asking} aria-busy={asking} className="btn btn-ghost btn-sm w-full">
+              {asking ? <Spinner className="w-4 h-4" /> : <MicIcon size={15} />}{t('mic.choose')}
+            </button>
+          )}
+          {askError && inputs.length === 0 && <p role="alert" className="text-xs text-red-400">{askError}</p>}
+          {(kind === 'maybe' || (kind === 'receiver' && !red)) && (
+            <label className="flex items-center gap-2 text-xs text-white/70 cursor-pointer">
+              <input type="checkbox" checked={!!red} onChange={e => setTwo(e.target.checked)} data-singstar="" className="accent-hot" />
+              {t('mic.stereo')}
+            </label>
+          )}
           </div>
 
           {onDifficultyChange && <DifficultySlider level={difficulty} onChange={onDifficultyChange} />}
+
+          {slots.map(slot => (
+            <ExtraMicRow
+              key={slot.id}
+              slot={slot}
+              state={multiMic?.states[slot.id]}
+              what={slot.red ? t(kind === 'receiver' ? 'mic.singstarRed' : 'mic.stereoRight') : null}
+              slots={slots}
+              taken={multiMic?.taken ?? []}
+              onChange={next => setSlots(slots.map(s => (s.id === slot.id ? next : s)))}
+              onRemove={() => setSlots(slots.filter(s => s.id !== slot.id))}
+              t={t}
+            />
+          ))}
 
           {onSaveRecordingsChange && (
             <div>
@@ -470,57 +449,6 @@ const MicPanel = ({
               </div>
               <VoiceStatus voice={voice} micActive={micActive} t={t} />
               {voice.state && <p id="mic-voice-out-delay" data-voice-delay="" className="mt-1 text-xs text-white/45 leading-snug">{t('voices.delayNote')}</p>}
-            </div>
-          )}
-
-          {multiMic && (
-            // Advanced: more microphones on this device, each its own singer (the tour's step rings it)
-            <div ref={moreRef} className={`border-t border-white/10 pt-3 ${tourOpen ? 'tour-focus' : ''}`}>
-              <button
-                type="button"
-                onClick={() => setMoreOpen(o => !o)}
-                aria-expanded={moreOpen}
-                className="w-full flex items-center justify-between text-sm font-medium text-white cursor-pointer"
-              >
-                <span>{t('mic.more')}{multiMic.slots.length > 0 && <span className="ms-1.5 text-white/45">({multiMic.slots.length})</span>}</span>
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"
-                  className={`transition-transform ${moreOpen ? 'rotate-180' : ''}`}><path d="m6 9 6 6 6-6" /></svg>
-              </button>
-              {moreOpen && (
-                <div className="mt-3 space-y-3">
-                  <p className="text-xs text-white/50 leading-relaxed">{t('mic.moreHint')}</p>
-                  {multiMic.slots.map(slot => {
-                    const change = (next: ExtraMicSlot) => multiMic.onSlotsChange(multiMic.slots.map(s => (s.id === slot.id ? next : s)));
-                    return (
-                      <ExtraMicRow
-                        key={slot.id}
-                        slot={slot}
-                        state={multiMic.states[slot.id]}
-                        level={extraLevels[slot.id]}
-                        input={slot.red ? redName : nameOf(slot.deviceId)}
-                        picker={pickerFor(slot.id, slot.deviceId, id => change({ ...slot, deviceId: id }))}
-                        onChoose={() => choose(slot.id)}
-                        slots={multiMic.slots}
-                        taken={multiMic.taken}
-                        onChange={change}
-                        onRemove={() => multiMic.onSlotsChange(multiMic.slots.filter(s => s.id !== slot.id))}
-                        t={t}
-                      />
-                    );
-                  })}
-                  {listed && !redFree && !anyFree ? (
-                    <p className="text-xs text-white/45">{t('mic.noFreeDevice')}</p>
-                  ) : !!navigator.mediaDevices?.getUserMedia && (
-                    <div>
-                      <button type="button" data-add-mic="" onClick={() => { if (redFree) addRed(); else choose('add'); }} disabled={asking === 'add'} aria-busy={asking === 'add'} aria-expanded={picking === 'add'} className="btn btn-ghost btn-sm w-full">
-                        {asking === 'add' ? <Spinner className="w-4 h-4" /> : <MicIcon size={15} />}{t('mic.add')}
-                      </button>
-                      {pickerFor('add', undefined, id => addMic(id))}
-                    </div>
-                  )}
-                  {multiMic.slots.length > 0 && !micActive && <p className="text-xs text-white/45">{t('mic.followsYours')}</p>}
-                </div>
-              )}
             </div>
           )}
 
