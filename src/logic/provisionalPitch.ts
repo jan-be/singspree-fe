@@ -1,51 +1,40 @@
 // provisionalPitch.ts — an earlier pitch for the highway alone.
 //
-// The scored stream (MicrophoneInput.ts: a 60 ms window every 30 ms through the
-// voicing tracker) shows a sung note about 45 ms after its sound starts. Next
-// to it this path looks at the newest samples between two scored windows, so
-// the line's head can show up to 30 ms sooner. What it finds is only drawn: it
-// is never judged, sent or recorded, and the first note of the scored stream
-// takes its place. It has a worker of its own, so the scored windows run on
-// the same clock as without it.
+// The scored stream (MicrophoneInput.ts) has a pitch every 30 ms, and on a phone
+// whose sound comes in blocks of 40 ms its newest window ends up to 20 ms before
+// the newest sample there is. Next to it this path looks at the newest samples
+// between two scored windows, so the line reaches the newest sound a device has.
+// What it finds is only drawn: on this page, and on the big screen where the
+// short way is open (noteLink.ts). It is never judged or recorded, and the
+// first note of the scored stream takes its place. It has a worker of its own,
+// so the scored windows run on the same clock as without it.
 //
 // Instruments in the mic reach the confidence a voice has at its start, so a
 // window only counts at `entry` while the scored stream shows someone singing.
-// With nobody singing it takes `entryAlone`, which an instrument seldom reaches:
-// measured on instrumentals, 4-7 pitches a minute that no note confirms instead
-// of 38-54, for 1 ms of the 16 gained on real singing.
+// With nobody singing it takes `entryAlone`, which an instrument seldom reaches.
 //
-// A device runs these windows only while the line waits for a note, about one
-// extra inference for every two scored ones. A fast one runs them all the time:
-// the head then moves every 10 ms and shows a change of pitch sooner. Measured
-// on real singing the head agrees with the next scored window 99.3 % of the
-// time, and is more than a semitone off it 0.1 %.
+// How many of these windows a device runs goes by what one costs it: `share` of
+// a core at most, whatever its speed, and none where the scored windows need it.
 //
-// Off unless asked for (fastPitchFlag.ts).
+// ?fastpitch=0 turns it off (fastPitchFlag.ts).
 
-import { CONFIDENCE_THRESHOLD, HOP_SAMPLES, MIN_PITCH_HZ, MAX_PITCH_HZ } from './pitchModel';
+import { CONFIDENCE_THRESHOLD, HOP_SAMPLES, MIN_PITCH_HZ, MAX_PITCH_HZ, MODEL_SAMPLES } from './pitchModel';
 
 export const PROVISIONAL = {
-  // 768 samples. Measured with the first swift-f0 network, whose newest frame
-  // sat 8 ms behind the newest sample here against 20 ms in a scored window:
-  // the same confidence 12 ms sooner on real note starts. The second network
-  // (pitchModel.ts) reads its frame 16 ms behind the newest sample whatever the
-  // length, and wants 1280 samples where this has 768: not measured with it,
-  // and off unless ?fastpitch=1.
-  samples: 768,
+  // What the network reads for a scored window too (createModelWindows): its newest
+  // frame sits 16 ms behind the newest sample whatever the length, and wants the past
+  samples: MODEL_SAMPLES,
   hopSamples: 160,  // a window every 10 ms, the mic's frames on most devices
   entry: CONFIDENCE_THRESHOLD,
   entryAlone: 0.95,  // ...with less than sungS of accepted windows in the last sungWindowS
   sungS: 1,
   sungWindowS: 3,
-  // A note was accepted this recently (s): the scored stream carries the line,
-  // so a slower device saves the windows between
-  recentS: 0.06,
   // Unconfirmed for this long (ms) a provisional pitch goes: it was not a note
   expireMs: 90,
   // Scored inferences this slow (ms): the device needs its time for those
   maxInferMs: 20,
-  // Scored inferences this fast (ms): every window between them is affordable
-  carryMaxInferMs: 4,
+  // Of one core's time, at most
+  share: 0.2,
 };
 
 const WINDOW_S = HOP_SAMPLES / 16000; // what one accepted window counts for
@@ -56,8 +45,10 @@ export interface ProvisionalTracker {
   scored(hz: number, t: number): void;
   /**
    * Is a window worth its inference, at this device's scored inference time
-   * (ms, 0: not known yet)? `between`: it ends between two scored windows. One
-   * that ends with a scored window only helps while the line waits for a note.
+   * (ms, 0: not known yet)? `between`: it ends between two scored windows; one
+   * that ends with a scored window says nothing that one does not. A yes counts
+   * as run, out of a budget of `share` of the time gone by, two windows' worth
+   * at most: of a phone's blocks of 40 ms, two in three end between.
    */
   wanted(t: number, inferMs: number, between: boolean): boolean;
   /** A window's newest frame → the pitch to draw (Hz), or 0. */
@@ -68,7 +59,7 @@ export interface ProvisionalTracker {
 
 export function createProvisionalTracker(): ProvisionalTracker {
   const P = PROVISIONAL;
-  let lastScored = -Infinity;
+  let budget = 0, budgetAt = -Infinity; // ms of inference to spend, as of (s)
   const accepted: number[] = []; // when the scored stream took a window, oldest first, within sungWindowS
   const enough = Math.ceil(P.sungS / WINDOW_S);
   const singing = (t: number) => {
@@ -78,19 +69,23 @@ export function createProvisionalTracker(): ProvisionalTracker {
   return {
     scored(hz, t) {
       if (!(hz > 0)) return;
-      lastScored = t;
       accepted.push(t);
       singing(t); // (keeps the list short)
     },
     wanted(t, inferMs, between) {
-      if (inferMs > P.maxInferMs) return false;
-      return (between && inferMs > 0 && inferMs <= P.carryMaxInferMs) || t - lastScored > P.recentS;
+      if (!between || !(inferMs > 0 && inferMs <= P.maxInferMs)) return false;
+      const gone = t - budgetAt;
+      budget = gone >= 0 && gone < 1 ? Math.min(budget + gone * 1000 * P.share, 2 * inferMs) : 2 * inferMs;
+      budgetAt = t;
+      if (budget < inferMs - 1e-6) return false;
+      budget -= inferMs;
+      return true;
     },
     pick(hz, confidence, t) {
       return confidence >= (singing(t) ? P.entry : P.entryAlone) && hz >= MIN_PITCH_HZ && hz <= MAX_PITCH_HZ ? hz : 0;
     },
     reset() {
-      lastScored = -Infinity;
+      budgetAt = -Infinity;
       accepted.length = 0;
     },
   };
@@ -104,25 +99,28 @@ export interface ProvisionalNote {
   at: number;
 }
 
-/** The local singer's provisional pitches, oldest first */
-export interface ProvisionalLine {
-  username: string;
-  notes: ProvisionalNote[];
-}
-
-/** A note of the scored stream with a pitch came: what it covers is no longer provisional. */
-export function confirmProvisional(line: ProvisionalLine | null, videoTime: number): void {
-  if (!line) return;
-  const { notes } = line;
+/** A note of the scored stream with a pitch came: what it covers of a singer's early pitches (oldest first) is no longer provisional. */
+export function confirmProvisional(early: ProvisionalNote[], videoTime: number): void {
   let n = 0;
-  while (n < notes.length && notes[n].videoTime <= videoTime) n++;
-  if (n) notes.splice(0, n);
+  while (n < early.length && early[n].videoTime <= videoTime) n++;
+  if (n) early.splice(0, n);
 }
 
 /** Take out what waited too long for a note (see expireMs). */
-export function expireProvisional(line: ProvisionalLine, now: number, expireMs = PROVISIONAL.expireMs): void {
-  const { notes } = line;
+export function expireProvisional(early: ProvisionalNote[], now: number, expireMs = PROVISIONAL.expireMs): void {
   let n = 0;
-  while (n < notes.length && now - notes[n].at > expireMs) n++;
-  if (n) notes.splice(0, n);
+  while (n < early.length && now - early[n].at > expireMs) n++;
+  if (n) early.splice(0, n);
+}
+
+const MAX_WAITING = 32; // nobody draws them while the page is hidden
+
+/** One more early pitch. Late on the way here, behind one there is already, it says nothing any more. */
+export function addProvisional(early: ProvisionalNote[], note: ProvisionalNote): void {
+  if (early.length && early[early.length - 1].videoTime >= note.videoTime) {
+    if (early[early.length - 1].videoTime - note.videoTime < 1) return;
+    early.length = 0; // (a rewind)
+  }
+  if (early.length >= MAX_WAITING) early.shift();
+  early.push(note);
 }

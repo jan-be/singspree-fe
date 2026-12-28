@@ -6,7 +6,8 @@
  * the screen stand in one room. So the host's page opens a WebRTC data channel
  * to each singer it shows, unordered and without retransmits, and the phone
  * sends every note a second time down it. The page draws whichever comes first
- * and drops the other (placeNote, MicInputToTick.ts).
+ * and drops the other (placeNote, MicInputToTick.ts). Pitches ahead of their
+ * notes (provisionalPitch.ts) go this way too, and only this way.
  *
  * For the drawing only. The socket keeps carrying every note: the server scores
  * those, everyone else's screen shows those, and a note lost on the short way
@@ -35,12 +36,13 @@
  * cross (privateCandidate). A singer's page does not ask for this, so it must
  * not tell the host's page where it is.
  *
- * Each link reports (rtc:report, the `voice_link` events, link ids beginning
- * with NOTE_LINK) when it opens: how, and how long that took; and when it ends:
- * how many notes came down it first, how many were lost on it, and by how much
- * it beat the socket. That is what tells whether this earns its keep.
+ * Each link reports once, from the host's page as it ends (rtc:report, the
+ * `voice_link` events, link ids beginning with NOTE_LINK): the way it took, how
+ * many notes came down it first, how many were lost on it, and by how much it
+ * beat the socket; or that it never came up. The singer's page reports only that.
  *
- * Off unless the host's page asks: ?directnotes in its address (noteLinkWanted).
+ * On for every host's page that keeps up with its frames (usePartyVoices.ts);
+ * ?directnotes=0 in its address turns it off (noteLinkWanted).
  */
 import { countKind, newNotes, noteState, notePeak, pairSummary, peerConfig, routeOf, tryReport, watchPairs } from './voiceLink';
 import { randomId } from './sessionId';
@@ -57,15 +59,15 @@ export const MAX_LINKS = 8;
 const KEY = 'singspree_direct_notes';
 
 /**
- * Whether this tab tries the short way: ?directnotes turns it on for the tab
- * (it survives moving on to the next song), ?directnotes=0 off again.
+ * Whether this tab tries the short way: ?directnotes=0 turns it off for the tab
+ * (it survives moving on to the next song), ?directnotes on again.
  */
 export function noteLinkWanted(search: string = globalThis.location?.search ?? ''): boolean {
   try {
     const asked = new URLSearchParams(search).get('directnotes');
     if (asked !== null) sessionStorage.setItem(KEY, asked === '0' ? '0' : '1');
-    return sessionStorage.getItem(KEY) === '1';
-  } catch { return false; }
+    return sessionStorage.getItem(KEY) !== '0';
+  } catch { return true; }
 }
 
 /**
@@ -84,8 +86,18 @@ export function privateCandidate(candidate: string | undefined): boolean {
     || /^(f[cd]|fe[89ab])[0-9a-f]{0,2}:/.test(address);
 }
 
+/**
+ * A candidate as it crosses: a relay's names the public address it was asked
+ * from (raddr), which says where someone is just as well, and ICE has no use for it.
+ */
+export const crossing = <T extends { candidate?: string }>(candidate: T): T => ({
+  ...candidate, candidate: candidate.candidate?.replace(/ raddr \S+ rport \d+/, ' raddr 0.0.0.0 rport 0'),
+});
+
 /** A note on the channel: [freq f32 LE][videoTime f32 LE], the same floats the socket carries, so the two can be matched */
 export const NOTE_BYTES = 8;
+/** A pitch ahead of its note: the same and one byte more, so a page from before this drops it by its length */
+export const EARLY_BYTES = 9;
 
 /** The parts of an RTCPeerConnection these use (a fake one in tests) */
 export type NotePeer = Pick<RTCPeerConnection,
@@ -106,7 +118,7 @@ export interface NoteCounts {
   socketOnly: number;
   /** how long before the socket the link brought a note: how many in each of LEAD_MS's bins */
   lead: number[];
-  /** the singer's page: notes sent, and turned away because the channel was backing up */
+  /** the singer's page: messages sent, and turned away because the channel was backing up */
   sent?: number;
   dropped?: number;
 }
@@ -139,7 +151,7 @@ const SWEEP_MS = 5_000;
 const OFFER_GAP_MS = 300;          // one at a time: rtc:signal allows a burst of 60, and a link's setup takes about ten
 const FAILS_ALLOWED = 3;           // a singer's links that failed before this page stops trying them
 const RETRY_AFTER_MS = 60_000;     // ...and the wait after each
-const MAX_NOTES_PER_S = 200;       // a phone sends 33; more than this is no phone, and it goes straight to the host's main thread
+const MAX_NOTES_PER_S = 200;       // a phone sends 33, and up to twice that in early pitches; more than this is no phone, and it goes straight to the host's main thread
 const MAX_BUFFERED = 2_048;        // the singer's page: a channel that backs up has nothing left to win
 
 /** A route read late is better than one read at the start, unless it is gone by then */
@@ -186,11 +198,13 @@ interface Link {
   burstAt: number;
 }
 
-export function createNoteReceiver({ send, onNote, iceServers, relayOnly = false, log = () => {}, report = () => {}, peer = makePeer }: LinkOptions & {
+export function createNoteReceiver({ send, onNote, onEarly = () => {}, iceServers, relayOnly = false, log = () => {}, report = () => {}, peer = makePeer }: LinkOptions & {
   /** sends a signal to a singer's page (rtc:signal); false while the party socket is down */
   send: (to: string, signal: VoiceSignal) => boolean;
   /** a note came down a link: into the live store. Returns whether it was there already (the socket was first) */
   onNote: (name: string, freq: number, videoTime: number) => boolean;
+  /** a pitch ahead of its note came down a link */
+  onEarly?: (name: string, freq: number, videoTime: number) => void;
 }): NoteReceiver {
   const links = new Map<string, Link>();
   /** singers whose links failed: how often, and not again before when */
@@ -256,12 +270,11 @@ export function createNoteReceiver({ send, onNote, iceServers, relayOnly = false
       pc.getStats().then(stats => {
         Object.assign(link, routeOf(stats));
         notePeak(notes, pairSummary(stats));
-        report({ ...reportOf(link, 'connected'), pairs: pairSummary(stats) });
       }, () => {});
     };
     channel.onclose = () => { if (!gone()) finish(link, link.open ? 'connected' : 'no_path', false); };
     channel.onmessage = ({ data }: MessageEvent) => {
-      if (!(data instanceof ArrayBuffer) || data.byteLength !== NOTE_BYTES) return;
+      if (!(data instanceof ArrayBuffer) || (data.byteLength !== NOTE_BYTES && data.byteLength !== EARLY_BYTES)) return;
       const now = performance.now();
       if (now - link.burstAt > 1000) { link.burstAt = now; link.burst = 0; }
       if (++link.burst > MAX_NOTES_PER_S) {
@@ -272,6 +285,7 @@ export function createNoteReceiver({ send, onNote, iceServers, relayOnly = false
       const v = new DataView(data);
       const freq = v.getFloat32(0, true), videoTime = v.getFloat32(4, true);
       if (!(freq >= 0 && freq < 20_000) || !Number.isFinite(videoTime)) return;
+      if (data.byteLength === EARLY_BYTES) { onEarly(link.name, freq, videoTime); return; }
       if (onNote(link.name, freq, videoTime)) link.counts.socketFirst++;
       else link.counts.first++;
     };
@@ -279,7 +293,7 @@ export function createNoteReceiver({ send, onNote, iceServers, relayOnly = false
       if (gone()) return;
       if (candidate && !privateCandidate(candidate.candidate)) return;
       if (candidate) countKind(notes.local, candidate.candidate);
-      send(link.name, { link: id, candidate: candidate ? candidate.toJSON() : null });
+      send(link.name, { link: id, candidate: candidate ? crossing(candidate.toJSON()) : null });
     };
     pc.onconnectionstatechange = () => {
       if (gone()) return;
@@ -396,6 +410,8 @@ export function createNoteReceiver({ send, onNote, iceServers, relayOnly = false
 export interface NoteSender {
   /** a note, when there is a way: nothing at all happens when there is none */
   note(freq: number, videoTime: number): void;
+  /** a pitch ahead of its note, the same way */
+  early(freq: number, videoTime: number): void;
   handleSignal(signal: VoiceSignal): void;
   /** the host's page is gone (a reload, a lost connection): what it had went with it */
   hostGone(): void;
@@ -413,9 +429,19 @@ export function createNoteSender({ send, iceServers, relayOnly = false, log = ()
   let pending: RTCIceCandidateInit[] = [];
   let watch: ReturnType<typeof setTimeout> | null = null;
   let sent = 0, dropped = 0;
-  // the one buffer every note goes out of: 33 a second, on the main thread, while the singer sings
-  const buffer = new ArrayBuffer(NOTE_BYTES);
-  const view = new DataView(buffer);
+  // the buffers everything goes out of: up to 100 messages a second, on the main thread, while the singer sings
+  const noteBuffer = new ArrayBuffer(NOTE_BYTES), earlyBuffer = new ArrayBuffer(EARLY_BYTES);
+  const put = (buffer: ArrayBuffer, freq: number, videoTime: number) => {
+    if (channel?.readyState !== 'open') return;
+    if (channel.bufferedAmount > MAX_BUFFERED) { dropped++; return; }
+    const view = new DataView(buffer);
+    view.setFloat32(0, freq, true);
+    view.setFloat32(4, videoTime, true);
+    try {
+      channel.send(buffer);
+      sent++;
+    } catch { /* closing: the socket has every note */ }
+  };
 
   const stop = (bye: boolean, why: 'no_path' | null) => {
     if (watch) clearTimeout(watch);
@@ -429,6 +455,7 @@ export function createNoteSender({ send, iceServers, relayOnly = false, log = ()
     pending = [];
     const close = () => { try { conn.close(); } catch { /* already */ } };
     const base = { link, side: 'singer' as const, result: why ?? 'connected' as const, ...tryReport(tried), answered: true, notes: { ...emptyCounts(), sent, dropped } };
+    if (!why) { close(); return; } // (the host's page tells how it went)
     conn.getStats().then(stats => report({ ...base, pairs: pairSummary(stats), ...routeOf(stats) }), () => report({ ...base, pairs: null })).finally(close);
   };
 
@@ -461,7 +488,7 @@ export function createNoteSender({ send, iceServers, relayOnly = false, log = ()
       if (pc !== conn) return;
       if (candidate && !privateCandidate(candidate.candidate)) return;
       if (candidate) countKind(tried.local, candidate.candidate);
-      send({ link, candidate: candidate ? candidate.toJSON() : null });
+      send({ link, candidate: candidate ? crossing(candidate.toJSON()) : null });
     };
     conn.onconnectionstatechange = () => {
       if (pc !== conn) return;
@@ -495,16 +522,8 @@ export function createNoteSender({ send, iceServers, relayOnly = false, log = ()
   };
 
   return {
-    note(freq, videoTime) {
-      if (channel?.readyState !== 'open') return;
-      if (channel.bufferedAmount > MAX_BUFFERED) { dropped++; return; }
-      view.setFloat32(0, freq, true);
-      view.setFloat32(4, videoTime, true);
-      try {
-        channel.send(buffer);
-        sent++;
-      } catch { /* closing: the socket has this note */ }
-    },
+    note: (freq, videoTime) => put(noteBuffer, freq, videoTime),
+    early: (freq, videoTime) => put(earlyBuffer, freq, videoTime),
     handleSignal(signal) {
       if (signal.description?.type === 'offer') { start(signal); return; }
       if (signal.link !== id || !pc) return; // an older link's

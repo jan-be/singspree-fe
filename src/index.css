@@ -644,6 +644,10 @@ html[data-keynav] label:has(> input:focus-visible) {
    queue drawer opens beside the card, so it reads this too. */
 :root {
   --party-qr: 6rem;
+  --stage-45: 45vh; /* the note highway's height at most (MusicBars): 45 % of the screen */
+}
+@supports (height: 1dvh) {
+  :root { --stage-45: 45dvh; }
 }
 @media (max-height: 500px) {
   :root { --party-qr: 4rem; }

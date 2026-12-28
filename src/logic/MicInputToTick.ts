@@ -18,7 +18,9 @@
 
 import { DEFAULT_DIFFICULTY, TOLERANCE } from './difficulty';
 import { hzToSemitone } from './MicSharedFuns';
+import { addProvisional, confirmProvisional } from './provisionalPitch';
 import type { LyricLine, LyricRef } from './LyricsParser';
+import type { ProvisionalNote } from './provisionalPitch';
 
 /** One sung pitch of a player: raw Hz (0 = silence) at a video time (s) */
 export interface HitNote {
@@ -66,6 +68,8 @@ class PlayerNotes {
   scored = 0;
   /** a link brings this singer's notes too (noteLink.ts), so they can come twice and out of order */
   direct = false;
+  /** pitches still waiting for their note, oldest first: drawn, never scored (provisionalPitch.ts) */
+  early: ProvisionalNote[] = [];
 
   /** The notes now are the ones the newest local note was judged with. */
   judge({ bpm, gap, lyricRefs, lyricLines }: ScoringChart, tolerance: number) {
@@ -118,6 +122,7 @@ export const getAndSetHitNotesByPlayer = (tickData: { lyricData: ScoringChart },
   // Store raw frequency — no conversion or octave adjustment.
   // MusicBars and scoreNotes do Hz → semitone conversion when needed.
   pData.notes.push({ videoTime, freq });
+  if (freq > 0) confirmProvisional(pData.early, videoTime);
 
   // Time-proportional score over these notes, worked out when read
   pData.judge(tickData.lyricData, tolerance);
@@ -204,7 +209,16 @@ export const applyDirectNote = (hitNotesByPlayer: HitNotesByPlayer, username: st
   const pData = hitNotesByPlayer[username] ??= new PlayerNotes();
   pData.direct = true;
   pData.pruneForRemote(videoTime);
+  if (freq > 0) confirmProvisional(pData.early, videoTime);
   return placeNote(pData, { videoTime, freq, at }) !== null;
+};
+
+/** A singer's pitch ahead of its note, from this page's microphone or down the short way: drawn until the note is here. */
+export const applyEarlyPitch = (hitNotesByPlayer: HitNotesByPlayer, username: string, freq: number, videoTime: number, at: number): void => {
+  const pData = hitNotesByPlayer[username] ??= new PlayerNotes();
+  const { notes } = pData;
+  const last = notes.length ? notes[notes.length - 1].videoTime : -Infinity;
+  if (freq > 0 && !(videoTime <= last && last - videoTime < 1)) addProvisional(pData.early, { videoTime, freq, at });
 };
 
 /**
@@ -217,6 +231,7 @@ export const applyRemoteNotes = (hitNotesByPlayer: HitNotesByPlayer, notes: Iter
   for (const { username, freq, videoTime } of notes) {
     const pData = hitNotesByPlayer[username] ??= new PlayerNotes();
     pData.pruneForRemote(videoTime);
+    if (freq > 0) confirmProvisional(pData.early, videoTime);
     let there: HitNote | null = null;
     if (pData.direct) there = placeNote(pData, { videoTime, freq });
     else pData.notes.push({ videoTime, freq });

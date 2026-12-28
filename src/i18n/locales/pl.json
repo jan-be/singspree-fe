@@ -328,6 +328,8 @@
     "hostDisconnected": "Gospodarz stracił połączenie – czekamy, aż wróci…",
     "reconnecting": "Ponowne łączenie…",
     "endParty": "Zakończ imprezę",
+    "endPartyConfirm": "Zakończyć dla wszystkich?",
+    "finalScores": "Wyniki końcowe",
     "endedNotice": "Impreza się zakończyła.",
     "hostLeftNotice": "Gospodarz wyszedł, więc impreza się zakończyła.",
     "removedNotice": "Usunięto cię z imprezy.",

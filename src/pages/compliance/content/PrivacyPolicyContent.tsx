@@ -16,7 +16,7 @@ const PrivacyPolicyContent = () => (
     <div className="max-w-[65ch] text-[15px] sm:text-base leading-[1.7] text-white/75 space-y-9">
       <header className="space-y-2">
         <h1 className="text-3xl sm:text-4xl font-semibold tracking-[-0.025em] leading-tight text-white">Privacy Policy</h1>
-        <p className="text-sm text-white/40">Last updated: 16 December 2026</p>
+        <p className="text-sm text-white/40">Last updated: 28 December 2026</p>
       </header>
 
       <section className="space-y-3">
@@ -40,7 +40,7 @@ const PrivacyPolicyContent = () => (
         <p><strong className={strong}>Your account, if you make one.</strong> Your e-mail address, display name, sign-in details (a passkey&apos;s public key, a hashed password or your link to Google), profile picture and sessions. We use your address to sign you in, to tell you about changes to your account, and for the e-mails you choose in your notification settings: the answer when a problem you reported with a song is fixed (on until you turn it off), and achievements or news from us (only if you turn them on). Each of those e-mails has a button that turns it off without signing in. We also keep the language you last used the site in, so that these e-mails reach you in it. Other signed-in users who know your exact address can find your display name.</p>
         <p><strong className={strong}>Your songs.</strong> Each song you sing is saved with its score, date, party code and the name you sang under, along with your achievements and friends. Your name, picture and joining date are public on your profile. Your scores and statistics are too, unless you choose friends-only or private in your profile&apos;s privacy settings. Everyone in a party sees the scores in that party.</p>
         <p>As a guest, this is kept under a random id in your browser. It moves to your account if you sign in on that browser.</p>
-        <p><strong className={strong}>Your singing.</strong> To score you, your browser sends us the pitch of your singing many times a second. We keep those numbers with your score, whatever your settings. They&apos;re numbers, not sound: your voice can&apos;t be played back from them.</p>
+        <p><strong className={strong}>Your singing.</strong> To score you, your browser sends us the pitch of your singing many times a second. We keep those numbers with your score, whatever your settings. They&apos;re numbers, not sound: your voice can&apos;t be played back from them. So your line shows without delay, your device can also send them straight to the host&apos;s screen, on the same network or through Cloudflare. It never gives that screen your public IP address for this.</p>
         <p>While &ldquo;Save recordings&rdquo; is on, the sound from your microphone during each song is uploaded too. It&apos;s on unless you turn it off in the microphone panel. A recording can include the music and people nearby. You can listen to your recordings on your profile, share them and delete them.</p>
         <p>We use both to check and improve our pitch detection and scoring.</p>
         <p><strong className={strong}>Your voice on the speakers.</strong> If you turn on &ldquo;My voice on the speakers&rdquo;, your microphone goes live to the host&apos;s screen, directly or through Cloudflare. That sound isn&apos;t stored. Your device and the host&apos;s screen can see each other&apos;s IP address.</p>
@@ -67,7 +67,7 @@ const PrivacyPolicyContent = () => (
           <li><strong className={strong}>Other people in your party</strong> see your display name, picture and score.</li>
           <li><strong className={strong}>Everyone who opens a song</strong> sees the comments on it and can play its voice comments, with their writers&apos; display names and pictures.</li>
           <li><strong className={strong}>Amazon Web Services</strong> runs our servers in the USA and Singapore.</li>
-          <li><strong className={strong}>Cloudflare</strong> delivers and protects all traffic, sees your IP address and can relay voices.</li>
+          <li><strong className={strong}>Cloudflare</strong> delivers and protects all traffic, sees your IP address and can relay voices and the pitch of your singing.</li>
           <li>
             <strong className={strong}>Google:</strong> SingSpree uses YouTube API Services for its videos and thumbnails, so Google receives your IP address, and the player keeps some data in your browser&apos;s storage. Google also handles Google sign-in and our Android test list.{" "}
             <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer" className={link}>Google&apos;s Privacy Policy</a> applies, and by using SingSpree you also agree to the{" "}

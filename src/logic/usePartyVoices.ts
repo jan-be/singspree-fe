@@ -24,7 +24,7 @@
  *     ?voicerelay: through the relay only, to try it out.
  *   - The same setup carries a short way for the notes to the host's page, for
  *     its highway (noteLink.ts): a phone answers whatever the host's page
- *     offers, and only a host's page opened with ?directnotes offers.
+ *     offers, once it is seen to keep up with its frames.
  *   - The host's page sets the singers' level and the echo effect
  *     (singspree_voices_level, singspree_voices_echo) and each singer's level
  *     (the volume panel), and plays the voices at the page's volume.
@@ -87,6 +87,8 @@ export interface PartyVoicesOptions {
   volume: number;
   /** a singer's note came down a link (noteLink.ts): returns whether it was there already */
   onDirectNote?: (name: string, freq: number, videoTime: number) => boolean;
+  /** ...and a singer's pitch ahead of its note */
+  onEarlyPitch?: (name: string, freq: number, videoTime: number) => void;
 }
 
 export interface PartyVoices {
@@ -122,13 +124,17 @@ export interface PartyVoices {
   extraWanted: boolean;
   /** this page's note, for the short way to the host's page, if there is one (noteLink.ts) */
   noteOut(freq: number, videoTime: number): void;
+  /** ...and a pitch ahead of its note, which goes no other way (provisionalPitch.ts) */
+  earlyOut(freq: number, videoTime: number): void;
+  /** the host's page is seen to keep up with its frames, or no longer: only then the short way for the notes (pageSpeed.ts) */
+  setKeepsUp(keepsUp: boolean): void;
   /** a host's page with the short way on: told of each note the socket brought */
   socketNote?: (name: string, there: HitNote | null) => void;
   /** lines for the ?debug panel */
   debugLines(): string[];
 }
 
-export function usePartyVoices({ isHost, partyId, partyVoices, socket, myName, pageAudio, volume, onDirectNote }: PartyVoicesOptions): PartyVoices {
+export function usePartyVoices({ isHost, partyId, partyVoices, socket, myName, pageAudio, volume, onDirectNote, onEarlyPitch }: PartyVoicesOptions): PartyVoices {
   // Off until turned on. The host's own microphone stays on its own screen. A singer's goes to
   // someone else's page, and a party link can come from a stranger: it starts off in each party
   const [hostOut, setHostOut] = useState(() => read(OUT_KEY) === '1');
@@ -200,14 +206,18 @@ export function usePartyVoices({ isHost, partyId, partyVoices, socket, myName, p
   // The short way for the notes (noteLink.ts): a phone only answers, the host's page starts it
   const onDirectNoteRef = useRef(onDirectNote);
   onDirectNoteRef.current = onDirectNote;
+  const onEarlyPitchRef = useRef(onEarlyPitch);
+  onEarlyPitchRef.current = onEarlyPitch;
+  const [keepsUp, setKeepsUp] = useState(false);
   const noteSender = useMemo(() => (isHost ? null : createNoteSender({ send, iceServers: () => iceRef.current, relayOnly, log, report })), [isHost, send, relayOnly, log, report]);
   useEffect(() => () => noteSender?.close(), [noteSender]);
   const noteReceiver = useMemo(() => (isHost && noteLinkWanted() ? createNoteReceiver({
     send: (to, signal) => send({ ...signal, to }),
     onNote: (name, freq, videoTime) => onDirectNoteRef.current?.(name, freq, videoTime) ?? false,
+    onEarly: (name, freq, videoTime) => onEarlyPitchRef.current?.(name, freq, videoTime),
     iceServers: () => iceRef.current, relayOnly, log, report,
   }) : null), [isHost, send, relayOnly, log, report]);
-  useEffect(() => { noteReceiver?.setEnabled(partyVoices); }, [noteReceiver, partyVoices]);
+  useEffect(() => { noteReceiver?.setEnabled(partyVoices && keepsUp); }, [noteReceiver, partyVoices, keepsUp]);
   useEffect(() => () => noteReceiver?.close(), [noteReceiver]);
 
   // Voices on: the servers again (now with the relay), and until they are in (or ICE_WAIT_MS) no try
@@ -323,6 +333,8 @@ export function usePartyVoices({ isHost, partyId, partyVoices, socket, myName, p
     extraVoice,
     extraWanted: wanted && (isHost ? localDirect : iceReady),
     noteOut: useCallback((freq: number, videoTime: number) => noteSender?.note(freq, videoTime), [noteSender]),
+    earlyOut: useCallback((freq: number, videoTime: number) => noteSender?.early(freq, videoTime), [noteSender]),
+    setKeepsUp,
     socketNote: noteReceiver?.socketNote,
     debugLines: useCallback(() => {
       const notes = noteReceiver?.debugLines() ?? [];

@@ -86,6 +86,15 @@ export interface ScoreBoardEntry {
   avatar?: string | null;
 }
 
+/** A singer in the party's final scores (party:closed): all their songs in it together */
+export interface FinalScore {
+  username: string;
+  total: number;
+  songs: number;
+  color?: number | null;
+  avatar?: string | null;
+}
+
 /** A singer's card on the score screen (party:song_ended, with party:achievements merged in) */
 export interface EndScore {
   username: string;
@@ -150,7 +159,8 @@ export type PartyServerMessage =
   | { type: 'ping:ack'; data: { latencyMs?: number } }
   | { type: 'party:gap'; data: { gap?: number; songId?: string } }
   | { type: 'party:host_status'; data: { connected?: boolean; away?: boolean } }
-  | { type: 'party:closed'; data: { reason?: string } }
+  /** final: best first, where anyone sang (none from a server from before) */
+  | { type: 'party:closed'; data: { reason?: string; final?: FinalScore[] } }
   | { type: 'party:latency_updated'; data: { latencies?: { username: string; latencyMs: number }[] } }
   // a voice connection's setup, from the host page or a singer's (voiceLink.ts, voiceMixer.ts), and a note link's (noteLink.ts)
   | { type: 'rtc:signal'; data: VoiceSignal & { from: string } }

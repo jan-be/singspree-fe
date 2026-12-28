@@ -324,6 +324,8 @@
     "hostDisconnected": "Der Host hat die Verbindung verloren – wir warten, bis er zurück ist…",
     "reconnecting": "Verbindung wird wiederhergestellt…",
     "endParty": "Party beenden",
+    "endPartyConfirm": "Für alle beenden?",
+    "finalScores": "Endstand",
     "endedNotice": "Die Party ist beendet.",
     "hostLeftNotice": "Der Host ist gegangen, damit ist die Party beendet.",
     "removedNotice": "Du wurdest aus der Party entfernt.",

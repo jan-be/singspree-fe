@@ -32,7 +32,7 @@ syncDebugFlagFromUrl();
 if (isDebugEnabled()) installDebugHooks();
 // ?latency=playback asks the stems' Web Audio for a large output buffer on this browser (?latency=0: the default)
 syncAudioLatencyFromUrl();
-// ?fastpitch=1 draws an earlier pitch at the line's head, ?earlycontext=1 starts Safari's AudioContext before the mic (fastPitchFlag.ts)
+// ?fastpitch=0 leaves out the earlier pitch at the line's head, ?earlycontext=1 starts Safari's AudioContext before the mic (fastPitchFlag.ts)
 syncMicFlagsFromUrl();
 // Before the router runs: a client-side navigation clears document.referrer
 captureReferrer();

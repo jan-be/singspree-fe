@@ -322,6 +322,8 @@
     "hostDisconnected": "Chủ phòng mất kết nối, đang chờ họ quay lại…",
     "reconnecting": "Đang kết nối lại…",
     "endParty": "Kết thúc bữa tiệc",
+    "endPartyConfirm": "Kết thúc cho mọi người?",
+    "finalScores": "Điểm chung cuộc",
     "endedNotice": "Bữa tiệc đã kết thúc.",
     "hostLeftNotice": "Chủ phòng đã rời đi nên bữa tiệc kết thúc.",
     "removedNotice": "Bạn đã bị xóa khỏi bữa tiệc.",

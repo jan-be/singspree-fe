@@ -43,7 +43,7 @@ export interface MicChunk {
 export interface DisplayChunk {
   /** the newest displaySamples samples, in an array of their own (free to transfer) */
   audio: Float32Array<ArrayBuffer>;
-  /** their RMS */
+  /** the RMS of the newest windowSamples of them, as a chunk's */
   volume: number;
   /** where they end in the audio taken in, s */
   pos: number;
@@ -56,7 +56,7 @@ export interface ChunkerOptions {
   nativeRate: number;
   windowSamples?: number;
   hopSamples?: number;
-  /** samples of a display chunk, at most windowSamples; none: no display chunks */
+  /** samples of a display chunk; none: no display chunks */
   displaySamples?: number;
   /** target samples at least between two display chunks */
   displayHopSamples?: number;
@@ -228,7 +228,8 @@ const rms = (samples: Float32Array) => Math.sqrt(sumOfSquares(samples) / samples
  */
 export function createChunker({ nativeRate, windowSamples = WINDOW_SAMPLES, hopSamples = HOP_SAMPLES, displaySamples = 0, displayHopSamples = 160, onChunk, onDisplay }: ChunkerOptions): Chunker {
   const ratio = nativeRate / TARGET_RATE;
-  const ring = new Float32Array(windowSamples);
+  const size = Math.max(windowSamples, displaySamples);
+  const ring = new Float32Array(size);
   let head = 0;                    // the ring's oldest sample, where the next one goes
   let samplesUntilNext = windowSamples;
   // Fractional resampler state: the position between native samples
@@ -236,7 +237,15 @@ export function createChunker({ nativeRate, windowSamples = WINDOW_SAMPLES, hopS
   let prevSample = 0;
   const fricative = createFricativeDetector(nativeRate);
   let activeSamples = 0;           // native samples taken in: the clock of a chunk's `pos`
-  let sinceDisplay = -1;           // target samples since the last display chunk; -1: the ring is not full yet
+  let sinceDisplay = -1;           // target samples since the last display chunk; -1: no window is full yet
+  const newest = (n: number) => {
+    const audio = new Float32Array(n);
+    const from = (head - n + size) % size;
+    const upTo = Math.min(size, from + n);
+    audio.set(ring.subarray(from, upTo));
+    audio.set(ring.subarray(0, n - (upTo - from)), upTo - from);
+    return audio;
+  };
 
   return {
     push(input: ArrayLike<number>, inputLen = input.length) {
@@ -249,19 +258,17 @@ export function createChunker({ nativeRate, windowSamples = WINDOW_SAMPLES, hopS
           const frac = resamplePos - lo;
           // Interpolate between previous and current sample
           ring[head] = lo < i ? prevSample * (1 - frac) + cur * frac : cur;
-          if (++head === windowSamples) head = 0;
+          if (++head === size) head = 0;
           if (sinceDisplay >= 0) sinceDisplay++;
 
           if (--samplesUntilNext <= 0) {
-            const audio = new Float32Array(windowSamples);
-            audio.set(ring.subarray(head));
-            audio.set(ring.subarray(0, head), windowSamples - head);
+            const audio = newest(windowSamples);
             // The consonant detector sees the input up to this chunk's end, nothing later
             fricative.push(input, fed, i + 1);
             fed = i + 1;
             onChunk({ audio, volume: rms(audio), fric: fricative.flag(), pos: (activeSamples + i + 1) / nativeRate });
             samplesUntilNext += hopSamples;
-            if (sinceDisplay < 0) sinceDisplay = displayHopSamples; // the ring is full from here on
+            if (sinceDisplay < 0) sinceDisplay = displayHopSamples; // a window is full from here on
           }
 
           resamplePos += ratio;
@@ -276,12 +283,8 @@ export function createChunker({ nativeRate, windowSamples = WINDOW_SAMPLES, hopS
       // is: a frame's end, not the middle of a frame that has to wait for its rest
       if (displaySamples && onDisplay && sinceDisplay >= displayHopSamples) {
         sinceDisplay = 0;
-        const audio = new Float32Array(displaySamples);
-        for (let j = 0, at = (head - displaySamples + windowSamples) % windowSamples; j < displaySamples; j++) {
-          audio[j] = ring[at];
-          if (++at === windowSamples) at = 0;
-        }
-        onDisplay({ audio, volume: rms(audio), pos: activeSamples / nativeRate });
+        const audio = newest(displaySamples);
+        onDisplay({ audio, volume: rms(audio.subarray(Math.max(0, displaySamples - windowSamples))), pos: activeSamples / nativeRate });
       }
     },
 

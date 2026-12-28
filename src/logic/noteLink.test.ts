@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { createNoteReceiver, createNoteSender, isNoteLink, LEAD_MS, MAX_LINKS, NOTE_BYTES, NOTE_LINK, noteLinkWanted, privateCandidate } from './noteLink';
-import { applyDirectNote, applyRemoteNotes, placeNote } from './MicInputToTick';
+import { createNoteReceiver, createNoteSender, crossing, EARLY_BYTES, isNoteLink, LEAD_MS, MAX_LINKS, NOTE_BYTES, NOTE_LINK, noteLinkWanted, privateCandidate } from './noteLink';
+import { applyDirectNote, applyEarlyPitch, applyRemoteNotes, getAndSetHitNotesByPlayer, placeNote } from './MicInputToTick';
 import type { HitNotesByPlayer, RemoteNote } from './MicInputToTick';
 import type { NotePeer, NoteReport } from './noteLink';
 import type { VoiceSignal } from './voiceLink';
@@ -59,12 +59,12 @@ beforeEach(() => { vi.useFakeTimers(); stored.clear(); });
 afterEach(() => { vi.useRealTimers(); });
 
 describe('noteLinkWanted', () => {
-  test('off unless asked, it holds for the tab, ?directnotes=0 ends it', () => {
-    expect(noteLinkWanted('')).toBe(false);
-    expect(noteLinkWanted('?directnotes')).toBe(true);
+  test('on by itself; ?directnotes=0 ends it for the tab, ?directnotes brings it back', () => {
     expect(noteLinkWanted('')).toBe(true);
     expect(noteLinkWanted('?directnotes=0')).toBe(false);
     expect(noteLinkWanted('')).toBe(false);
+    expect(noteLinkWanted('?directnotes')).toBe(true);
+    expect(noteLinkWanted('')).toBe(true);
   });
 });
 
@@ -81,6 +81,12 @@ describe('privateCandidate', () => {
     expect(privateCandidate(c('192.168.1.20', 'prflx'))).toBe(false);
     expect(privateCandidate(undefined)).toBe(false);
   });
+  test('a relay candidate crosses without the public address it was asked from', () => {
+    const relay = 'candidate:4 1 udp 41885439 104.16.1.1 50000 typ relay raddr 85.1.2.3 rport 61000 generation 0 ufrag abcd';
+    expect(crossing({ candidate: relay, sdpMid: '0' })).toEqual({ candidate: relay.replace('85.1.2.3 rport 61000', '0.0.0.0 rport 0'), sdpMid: '0' });
+    expect(crossing({ candidate: c('192.168.1.20') })).toEqual({ candidate: c('192.168.1.20') });
+    expect(crossing({ candidate: '' })).toEqual({ candidate: '' });
+  });
 });
 
 describe('createNoteReceiver', () => {
@@ -89,17 +95,19 @@ describe('createNoteReceiver', () => {
     const signals: { to: string; signal: VoiceSignal }[] = [];
     const reports: NoteReport[] = [];
     const got: [string, number, number][] = [];
+    const ahead: [string, number, number][] = [];
     let socketFirst = false;
     const receiver = createNoteReceiver({
       send: (to, signal) => { signals.push({ to, signal }); return true; },
       onNote: (n, f, t) => { got.push([n, f, t]); return socketFirst; },
+      onEarly: (n, f, t) => { ahead.push([n, f, t]); },
       iceServers: () => [],
       report: r => reports.push(r),
       peer: () => { const p = fakePeer(); peers.push(p); return p as unknown as NotePeer; },
       ...over,
     });
     receiver.setEnabled(true);
-    return { receiver, peers, signals, reports, got, socketIsFirst: (v: boolean) => { socketFirst = v; } };
+    return { receiver, peers, signals, reports, got, ahead, socketIsFirst: (v: boolean) => { socketFirst = v; } };
   };
   /** The singer answers the link's offer, and it opens */
   const connect = async (s: ReturnType<typeof setup>, i = s.peers.length - 1) => {
@@ -165,10 +173,9 @@ describe('createNoteReceiver', () => {
     s.receiver.socketNote('Ann', null);
     s.receiver.close();
     await flush();
-    expect(s.reports[0]).toMatchObject({ side: 'host', result: 'connected', singer: 'Ann', answered: true }); // when it opened
-    expect(s.reports[0].notes).toBeUndefined();
-    const r = s.reports.at(-1)!;
-    expect(r).toMatchObject({ side: 'host', result: 'connected', singer: 'Ann', notes: { first: 1, socketFirst: 1, socketOnly: 1 } });
+    expect(s.reports).toHaveLength(1); // once, as it ends
+    const [r] = s.reports;
+    expect(r).toMatchObject({ side: 'host', result: 'connected', singer: 'Ann', answered: true, notes: { first: 1, socketFirst: 1, socketOnly: 1 } });
     expect(r.notes?.lead).toHaveLength(LEAD_MS.length + 1);
     expect(r.notes?.lead[LEAD_MS.findIndex(ms => 30 < ms)]).toBe(1);
   });
@@ -190,6 +197,20 @@ describe('createNoteReceiver', () => {
     s.receiver.socketNote('Ann', null);
     await vi.advanceTimersByTimeAsync(1000);
     expect(s.peers).toHaveLength(3);
+  });
+
+  test('a pitch ahead of its note is told apart by its length, and counts for nobody', async () => {
+    const s = setup();
+    s.receiver.socketNote('Ann', null);
+    await connect(s);
+    const early = new ArrayBuffer(EARLY_BYTES);
+    new Uint8Array(early).set(new Uint8Array(note(440, 12.25)));
+    s.peers[0].channel.onmessage?.({ data: early });
+    expect(s.ahead).toEqual([['Ann', 440, 12.25]]);
+    expect(s.got).toEqual([]);
+    s.receiver.close();
+    await flush();
+    expect(s.reports[0]).toMatchObject({ notes: { first: 0, socketFirst: 0 } });
   });
 
   test('a page without WebRTC stays on the socket, without a word', async () => {
@@ -340,6 +361,15 @@ describe('createNoteSender', () => {
     expect(v.getFloat32(4, true)).toBe(12.25);
   });
 
+  test('a pitch ahead of its note goes in nine, which a page from before them drops', async () => {
+    const s = setup();
+    const p = await open(s);
+    s.sender.early(440.5, 12.25);
+    const v = new DataView(p.channel.sent[0]);
+    expect(v.byteLength).toBe(EARLY_BYTES);
+    expect([v.getFloat32(0, true), v.getFloat32(4, true)]).toEqual([440.5, 12.25]);
+  });
+
   test('a channel that backs up is left alone, and one not open yet', async () => {
     const s = setup();
     s.sender.handleSignal(offer());
@@ -450,5 +480,46 @@ describe('two ways to one store', () => {
     applyRemoteNotes(live, []);
     applyDirectNote(live, 'Ann', 0, 1, 1);
     expect(placeNote(live.Ann, { videoTime: 1, freq: 0 })).toMatchObject({ videoTime: 1 });
+  });
+});
+
+describe('pitches ahead of their notes, per singer', () => {
+  const waiting = (live: HitNotesByPlayer, name = 'Ann') => live[name].early.map(n => n.videoTime);
+
+  test('wait beside the notes, never among them, until a note with a pitch covers them, whichever way it comes', () => {
+    const chart = { lyricData: { bpm: 120, gap: 0, lyricRefs: [], lyricLines: [] } };
+    const ways: ((live: HitNotesByPlayer, freq: number, t: number) => unknown)[] = [
+      (live, freq, t) => applyDirectNote(live, 'Ann', freq, t, 0),
+      (live, freq, t) => applyRemoteNotes(live, [{ username: 'Ann', videoTime: t, freq }]),
+      (live, freq, t) => getAndSetHitNotesByPlayer(chart, live, freq, 'Ann', t),
+    ];
+    for (const note of ways) {
+      const live: HitNotesByPlayer = Object.create(null);
+      applyEarlyPitch(live, 'Ann', 440, 1, 0);
+      applyEarlyPitch(live, 'Ann', 441, 1.02, 0);
+      expect(live.Ann.notes).toEqual([]);
+      note(live, 0, 1.01); // silence says nothing yet: a note's start is held back a window or two
+      expect(waiting(live)).toEqual([1, 1.02]);
+      note(live, 440, 1.01);
+      expect(waiting(live)).toEqual([1.02]);
+    }
+  });
+
+  test('one that comes after its note is late, one after a rewind is not', () => {
+    const live: HitNotesByPlayer = Object.create(null);
+    applyDirectNote(live, 'Ann', 440, 60, 0);
+    applyEarlyPitch(live, 'Ann', 440, 59.99, 0);
+    expect(waiting(live)).toEqual([]);
+    applyEarlyPitch(live, 'Ann', 440, 20, 0);
+    expect(waiting(live)).toEqual([20]);
+  });
+
+  test('each singer has their own', () => {
+    const live: HitNotesByPlayer = Object.create(null);
+    applyEarlyPitch(live, 'Ann', 440, 1, 0);
+    applyEarlyPitch(live, 'Bob', 220, 1, 0);
+    applyDirectNote(live, 'Ann', 440, 1, 0);
+    expect(waiting(live)).toEqual([]);
+    expect(waiting(live, 'Bob')).toEqual([1]);
   });
 });

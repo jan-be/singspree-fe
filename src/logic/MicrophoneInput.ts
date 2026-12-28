@@ -369,7 +369,7 @@ export const micErrorKind = (e: unknown): MicErrorKind => {
  *     its pitch worker crashed and could not be started again. Once at most,
  *     never after stopMicInput(); the caller still has to call that.
  *   gpu: try the WebGPU pitch worker first (opt-in, see pitchGpuFlag.ts); WASM if it cannot start
- *   provisional: the highway's earlier pitch (opt-in, see fastPitchFlag.ts)
+ *   provisional: the highway's earlier pitch too (provisionalPitch.ts)
  *   earlyContext: start the AudioWorklet path's AudioContext before the microphone (opt-in, see fastPitchFlag.ts)
  *   onPhase: 'starting' while the browser opens the microphone (and may ask
  *     for permission), 'loading' while the pitch detector loads, which the
@@ -414,19 +414,6 @@ export const initMicInput = async ({ deviceId, onDeviceGone, afterLoss, stillWan
     }
   }
 
-  // The provisional pitch has a worker of its own: an inference of its in the
-  // way would hold up a scored window, and a note's stamp is the moment its
-  // pitch comes back. A device short of cores pays in its own speed, watched
-  // below (maxInferMs). No such worker: no provisional pitch, nothing else changes.
-  let displayWorker: Worker | null = null;
-  if (provisional) {
-    try {
-      ({ worker: displayWorker } = await startPitchWorker(PitchWorkerMinimalUrl, PITCH_MODEL_URL));
-    } catch (e) {
-      console.warn('[pitch] no provisional pitch:', (e as Error).message);
-    }
-  }
-
   // The WASM worker's model (swift-f0 0.3.0) reads each window with the samples
   // before it, and its pitch is 4 ms newer (pitchModel.ts); the WebGPU worker's
   // (0.1.x) the window alone
@@ -459,11 +446,24 @@ export const initMicInput = async ({ deviceId, onDeviceGone, afterLoss, stillWan
     stats.provisionals++;
     provisionalCallback?.(freq);
   };
-  if (displayWorker) displayWorker.onmessage = ({ data }: MessageEvent<PitchWorkerResponse>) => {
-    if (data.type !== 'detect') return;
-    displayBusy = false;
-    if (data.rawHz !== undefined && data.rawConf !== undefined && data.pos !== undefined) tellProvisional(data.rawHz, data.rawConf, data.pos);
-  };
+
+  // The provisional pitch has a worker of its own: an inference of its in the
+  // way would hold up a scored window, and a note's stamp is the moment its
+  // pitch comes back. It comes in when it is ready, nobody waits for it to
+  // sing. No such worker: no provisional pitch, nothing else changes.
+  let displayWorker: Worker | null = null;
+  let stopped = false;
+  const startDisplayWorker = () => startPitchWorker(PitchWorkerMinimalUrl, PITCH_MODEL_URL).then(({ worker }) => {
+    if (stopped) { worker.terminate(); return; }
+    worker.onmessage = ({ data }: MessageEvent<PitchWorkerResponse>) => {
+      if (data.type !== 'detect') return;
+      displayBusy = false;
+      if (data.rawHz !== undefined && data.rawConf !== undefined && data.pos !== undefined) tellProvisional(data.rawHz, data.rawConf, data.pos);
+    };
+    worker.onerror = () => { worker.terminate(); displayWorker = null; };
+    displayWorker = worker;
+  }, e => console.warn('[pitch] no provisional pitch:', (e as Error).message));
+  const stopDisplayWorker = () => { stopped = true; displayWorker?.terminate(); displayWorker = null; };
 
   // The microphone cannot go on: told once, and not once it was let go of
   let over = false;
@@ -483,12 +483,7 @@ export const initMicInput = async ({ deviceId, onDeviceGone, afterLoss, stillWan
     onAnswer: (data) => {
       scheduler.done();
       stats.droppedChunks = scheduler.dropped;
-      // A scored window is a provisional one too, at no cost: the model has
-      // answered, whatever the tracker made of it
-      if (displayWorker && data.pos !== undefined) {
-        fast.scored(data.pitchHz, data.pos);
-        if (!data.pitchHz && data.rawHz !== undefined && data.rawConf !== undefined) tellProvisional(data.rawHz, data.rawConf, data.pos);
-      }
+      if (data.pos !== undefined) fast.scored(data.pitchHz, data.pos);
       calibration.update({ volume: data.volume, pitchHz: data.rawHz, confidence: data.rawConf });
       stats.inputGain = calibration.gain();
       const freq = data.pitchHz; // raw Hz (0 = no pitch detected)
@@ -510,7 +505,7 @@ export const initMicInput = async ({ deviceId, onDeviceGone, afterLoss, stillWan
   // --- Audio capture ---
   // Use MediaStreamTrackProcessor on mobile to avoid AudioContext call-mode.
   // Fall back to AudioWorklet on desktop / older browsers.
-  const display: DisplayOptions = displayWorker ? { displaySamples: PROVISIONAL.samples, displayHopSamples: PROVISIONAL.hopSamples } : {};
+  const display: DisplayOptions = provisional ? { displaySamples: PROVISIONAL.samples, displayHopSamples: PROVISIONAL.hopSamples } : {};
   let capture: MicCaptureHandle;
   try {
     capture = hasTrackProcessor
@@ -519,9 +514,10 @@ export const initMicInput = async ({ deviceId, onDeviceGone, afterLoss, stillWan
   } catch (e) {
     stream.getTracks().forEach(t => t.stop()); // no capture: let go of the microphone and the workers
     keeper.stop();
-    displayWorker?.terminate();
+    stopDisplayWorker();
     throw e;
   }
+  if (provisional) startDisplayWorker();
 
   // Where the capture is in its audio (seconds taken in while active), for
   // the recording to place each pitch in what it recorded: the newest
@@ -580,7 +576,7 @@ export const initMicInput = async ({ deviceId, onDeviceGone, afterLoss, stillWan
   // is mostly above what the 16 kHz level measures.
   const onDisplayChunk = ({ audio, volume, pos }: DisplayChunk) => {
     const between = pos - lastPos > SAME_POS_S;
-    if (!displayWorker || displayBusy || !fast.wanted(pos, stats.inferMs, between) || noiseGate.wouldGate(volume, gateCeiling())) return;
+    if (!displayWorker || displayBusy || noiseGate.wouldGate(volume, gateCeiling()) || !fast.wanted(pos, stats.inferMs, between)) return;
     const gain = calibration.gain(); // the same input the scored stream's model sees
     if (gain !== 1) for (let i = 0; i < audio.length; i++) audio[i] *= gain;
     displayBusy = true;
@@ -654,7 +650,7 @@ export const initMicInput = async ({ deviceId, onDeviceGone, afterLoss, stillWan
       captureAge();
       capture.stop();
       keeper.stop();
-      displayWorker?.terminate();
+      stopDisplayWorker();
       recorder.stopAndUpload();
     },
   };

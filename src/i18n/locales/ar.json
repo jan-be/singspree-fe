@@ -332,6 +332,8 @@
     "hostDisconnected": "انقطع اتصال المضيف، بانتظار عودته…",
     "reconnecting": "جارٍ إعادة الاتصال…",
     "endParty": "إنهاء الحفلة",
+    "endPartyConfirm": "إنهاء للجميع؟",
+    "finalScores": "النتائج النهائية",
     "endedNotice": "انتهت الحفلة.",
     "hostLeftNotice": "غادر المضيف، لذا انتهت الحفلة.",
     "removedNotice": "تمت إزالتك من الحفلة.",

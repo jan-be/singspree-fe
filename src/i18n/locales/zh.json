@@ -322,6 +322,8 @@
     "hostDisconnected": "主持人已断开连接，正在等待其回来…",
     "reconnecting": "正在重新连接…",
     "endParty": "结束派对",
+    "endPartyConfirm": "为所有人结束？",
+    "finalScores": "最终得分",
     "endedNotice": "派对已结束。",
     "hostLeftNotice": "主持人离开了，派对已结束。",
     "removedNotice": "你已被移出派对。",

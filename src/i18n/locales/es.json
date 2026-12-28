@@ -324,6 +324,8 @@
     "hostDisconnected": "El anfitrión se desconectó; esperando a que vuelva…",
     "reconnecting": "Reconectando…",
     "endParty": "Terminar la fiesta",
+    "endPartyConfirm": "¿Terminar para todos?",
+    "finalScores": "Puntuación final",
     "endedNotice": "La fiesta ha terminado.",
     "hostLeftNotice": "El anfitrión se fue, así que la fiesta terminó.",
     "removedNotice": "Te han quitado de la fiesta.",

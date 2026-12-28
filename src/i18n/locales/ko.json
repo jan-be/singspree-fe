@@ -322,6 +322,8 @@
     "hostDisconnected": "호스트 연결이 끊겼습니다. 돌아올 때까지 기다리는 중…",
     "reconnecting": "다시 연결하는 중…",
     "endParty": "파티 종료",
+    "endPartyConfirm": "모두 종료할까요?",
+    "finalScores": "최종 점수",
     "endedNotice": "파티가 종료되었습니다.",
     "hostLeftNotice": "호스트가 나가서 파티가 종료되었습니다.",
     "removedNotice": "파티에서 내보내졌습니다.",

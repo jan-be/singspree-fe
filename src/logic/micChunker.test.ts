@@ -120,17 +120,17 @@ describe('display chunks', () => {
     for (let i = 0; i < x.length; i++) x[i] = 0.3 * Math.sin(2 * Math.PI * 220 * i / 48000) + 0.1 * Math.sin(i * 1.7 + i * i * 1e-7);
     return x;
   };
-  const run = (x: Float32Array, frame: number, display: boolean) => {
+  const run = (x: Float32Array, frame: number, display: boolean, displaySamples = 1280) => {
     const chunks: MicChunk[] = [], shown: DisplayChunk[] = [];
-    const c = createChunker({ nativeRate: 48000, onChunk: k => chunks.push(k), ...(display ? { displaySamples: 768, displayHopSamples: 160, onDisplay: (k: DisplayChunk) => shown.push(k) } : {}) });
+    const c = createChunker({ nativeRate: 48000, onChunk: k => chunks.push(k), ...(display ? { displaySamples, displayHopSamples: 160, onDisplay: (k: DisplayChunk) => shown.push(k) } : {}) });
     for (let i = 0; i < x.length; i += frame) c.push(x.subarray(i, Math.min(i + frame, x.length)));
     return { chunks, shown };
   };
 
   it('leave the scored chunks as they are, bit for bit, at any frame size', () => {
     const x = signal(2);
-    for (const frame of [128, 480, 441, 960, 1024]) {
-      const without = run(x, frame, false).chunks, withThem = run(x, frame, true).chunks;
+    for (const frame of [128, 480, 441, 960, 1024, 1920]) for (const size of [768, 1280]) {
+      const without = run(x, frame, false).chunks, withThem = run(x, frame, true, size).chunks;
       expect(withThem.length).toBe(without.length);
       withThem.forEach((k, i) => {
         expect(k.pos).toBe(without[i].pos);
@@ -149,15 +149,16 @@ describe('display chunks', () => {
 
   it('hold the newest samples, the same as a chunk ending there', () => {
     const x = signal(1);
-    const { shown } = run(x, FRAME, true);
-    const k = shown[5];
-    const end = Math.round(k.pos * 16000);
-    const reference: MicChunk[] = [];
-    // a chunker whose window ends exactly there
-    const c = createChunker({ nativeRate: 48000, windowSamples: 768, hopSamples: 1, onChunk: r => reference.push(r) });
-    c.push(x.subarray(0, end * 3));
-    expect(k.audio.length).toBe(768);
-    expect(Array.from(k.audio)).toEqual(Array.from(reference[reference.length - 1].audio));
+    for (const size of [768, 1280]) {
+      const k = run(x, FRAME, true, size).shown[9];
+      const end = Math.round(k.pos * 16000);
+      const reference: MicChunk[] = [];
+      // a chunker whose window ends exactly there
+      const c = createChunker({ nativeRate: 48000, windowSamples: size, hopSamples: 1, onChunk: r => reference.push(r) });
+      c.push(x.subarray(0, end * 3));
+      expect(k.audio.length).toBe(size);
+      expect(Array.from(k.audio)).toEqual(Array.from(reference[reference.length - 1].audio));
+    }
   });
 
   it('wait for a full window, also after a pause', () => {

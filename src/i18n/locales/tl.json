@@ -324,6 +324,8 @@
     "hostDisconnected": "Nawalan ng koneksyon ang host, hinihintay siyang bumalik…",
     "reconnecting": "Muling kumokonekta…",
     "endParty": "Tapusin ang party",
+    "endPartyConfirm": "Tapusin para sa lahat?",
+    "finalScores": "Huling puntos",
     "endedNotice": "Tapos na ang party.",
     "hostLeftNotice": "Umalis ang host, kaya tapos na ang party.",
     "removedNotice": "Inalis ka sa party.",

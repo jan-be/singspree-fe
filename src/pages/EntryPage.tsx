@@ -1,10 +1,11 @@
-import React, { useState, useEffect, useRef, useMemo } from "react";
+import React, { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useSongNames } from "../logic/useSongNames";
 import JoinPartyButton from "../components/JoinPartyButton";
 import SearchBar from "../components/SearchBar";
 import PartyRecap from "../components/PartyRecap";
+import FinalScores, { type PartyFinal } from "../components/FinalScores";
 import { DuetIcon } from "../components/Icons";
 import FiltersButton from "../components/FiltersButton";
 import StreamShell from "../components/StreamShell";
@@ -29,6 +30,7 @@ import SeasonRow from "../components/SeasonRow";
 import { useSeason } from "../seasons/seasons";
 import type { SearchBarHandle } from "../components/SearchBar";
 import type { PartyRecapInfo } from "../components/PartyRecap";
+import type { FinalScore } from "../types/party-messages";
 
 // ── SongCard ───────────────────────────────────────────────────────────
 const SongCard = ({ song, position, context }: { song: BrowseSong; position: number; context: ListContext }) => {
@@ -153,6 +155,7 @@ const InfiniteScrollGrid = ({ query, emptyMessage, hint = null }: { query: strin
 const EntryPage = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const location = useLocation();
   // A joiner who comes back to the menu has left the party: choosing a song
   // here starts their own. A host keeps the party (the joiners wait), sees it
   // here with the code and who is connected, and just picks the next song.
@@ -180,18 +183,22 @@ const EntryPage = () => {
     const id = setInterval(poll, 5000);
     return () => { cancelled = true; clearInterval(id); };
   }, [hostParty?.partyId]);
+  // Who sang how much in the party that just ended, over everything here until it is closed
+  const [partyFinal, setPartyFinal] = useState<PartyFinal | null>(location.state?.partyFinal ?? null);
+  const closeFinal = useCallback(() => setPartyFinal(null), []);
   // (its button is on the party's line: it passes the party)
   const endHostParty = async (p: { partyId: string; username: string }) => {
     setHostParty(null);
     clearPartySession();
     try {
-      await fetch(`${apiUrl}/parties/${p.partyId}/close`, {
+      const r = await fetch(`${apiUrl}/parties/${p.partyId}/close`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ owner: p.username }),
       });
+      const players: FinalScore[] | undefined = (await r.json())?.data?.final; // (none from a server from before)
+      if (players?.length) setPartyFinal({ players, me: p.username, host: true });
     } catch { /* the sweep closes it eventually */ }
   };
   // Why the party page sent us here (the host ended the party / stayed gone)
-  const location = useLocation();
   const [partyNotice, setPartyNotice] = useState(location.state?.partyNotice ?? null);
   // A joiner's night there, when the party sent one home (PartyRecap): { partyId, reason }
   const [partyRecap, setPartyRecap] = useState<PartyRecapInfo | null>(location.state?.partyRecap ?? null);
@@ -326,7 +333,9 @@ const EntryPage = () => {
       </StreamShell>
 
       {/* "How do you like SingSpree?", on Android the app's test for now, for someone who has sung a few songs (logic/songPrompt.ts) */}
-      <AfterSongsPrompt where="home" />
+      {!partyFinal && <AfterSongsPrompt where="home" />}
+
+      {partyFinal && <FinalScores final={partyFinal} onClose={closeFinal} />}
     </>
   );
 };

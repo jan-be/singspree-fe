@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { createFramePacer, LEAD_MS, MAX_COST_MS, MAX_LEAD_SHARE, MISS_LIMIT, REST_FRAMES, SECOND_CHANCES, type FramePacer } from './framePacer';
+import { createFramePacer, createFrameWobble, GLIDE_MS, LEAD_MS, MAX_COST_MS, MAX_LEAD_SHARE, MISS_LIMIT, REST_FRAMES, SECOND_CHANCES, type FramePacer } from './framePacer';
 
 // A clock and timers that move only when the test says so
 function fakeClock() {
@@ -51,11 +51,13 @@ describe('createFramePacer', () => {
     const paintedAt: number[] = [];
     const aheads: number[] = [];
     const pacer = createFramePacer(() => { paintedAt.push(clock.now()); aheads.push(pacer.ahead); }, clock);
-    play(pacer, clock, beat(5));
+    play(pacer, clock, beat(40));
     expect(clock.pending()).toBe(1);
-    clock.to(5 * FRAME);
-    expect(paintedAt[paintedAt.length - 1]).toBe(5 * FRAME - LEAD_MS);
+    clock.to(40 * FRAME);
+    expect(paintedAt[paintedAt.length - 1]).toBe(40 * FRAME - LEAD_MS);
     expect(aheads[aheads.length - 1]).toBe(FRAME - LEAD_MS);
+    // (it got there gently: no picture's moment is far off the one's before)
+    for (let i = 1; i < aheads.length; i++) expect(Math.abs(aheads[i] - aheads[i - 1])).toBeLessThanOrEqual(GLIDE_MS);
     expect(pacer.ahead).toBe(0); // only while it paints
   });
 
@@ -73,13 +75,29 @@ describe('createFramePacer', () => {
     let paints = 0;
     const aheads: number[] = [];
     const pacer = createFramePacer(() => { paints++; aheads.push(pacer.ahead); }, clock);
-    play(pacer, clock, beat(4));
+    play(pacer, clock, beat(40));
     const before = paints;
-    clock.stuckTo(4 * FRAME);
-    pacer.frame(4 * FRAME, true);
+    clock.stuckTo(40 * FRAME);
+    pacer.frame(40 * FRAME, true);
     expect(paints).toBe(before + 1);
-    expect(aheads[aheads.length - 1]).toBe(0);
+    expect(aheads[aheads.length - 1]).toBe(FRAME - LEAD_MS); // for the same moment of its frame as the others
     expect(clock.pending()).toBe(1); // the new frame waits for its own moment
+  });
+
+  it('keeps the moment over a frame off the rate, and is where the song is once that stands still', () => {
+    const clock = fakeClock();
+    const aheads: number[] = [];
+    const pacer = createFramePacer(() => { aheads.push(pacer.ahead); }, clock);
+    play(pacer, clock, beat(40));
+    clock.to(41.5 * FRAME);
+    pacer.frame(41.5 * FRAME, true); // a frame came late
+    expect(aheads[aheads.length - 1]).toBe(FRAME - LEAD_MS);
+    clock.to(42 * FRAME);
+    pacer.frame(42 * FRAME, false); // the page cannot keep up: back to the animation frame, gently
+    expect(aheads[aheads.length - 1]).toBe(FRAME - LEAD_MS - GLIDE_MS);
+    clock.to(43 * FRAME);
+    pacer.frame(43 * FRAME, false, false); // paused
+    expect(aheads[aheads.length - 1]).toBe(0);
   });
 
   it('paints at once when told not to wait, and what waited goes first', () => {
@@ -265,5 +283,29 @@ describe('createFramePacer', () => {
     pacer.cancel();
     clock.to(1000);
     expect(paints).toBe(before);
+  });
+});
+
+describe('createFrameWobble', () => {
+  it('takes out what a frame is late by more or less than usual, and keeps the usual', () => {
+    const wobble = createFrameWobble();
+    expect(wobble(1004, 1000)).toBe(0); // the first says what is usual
+    const moments: number[] = [];
+    for (let i = 1; i < 400; i++) {
+      const at = 1000 + i * FRAME;
+      const now = at + 4 + (i % 2 ? 3 : -3);
+      moments.push(now - wobble(now, at) * 1000 - at);
+    }
+    const settled = moments.slice(200);
+    expect(Math.max(...settled) - Math.min(...settled)).toBeLessThan(0.3); // (of 6)
+    expect(settled[0]).toBeCloseTo(4, 0);
+  });
+
+  it('says nothing where there is no animation frame', () => {
+    const wobble = createFrameWobble();
+    expect(wobble(5000, undefined)).toBe(0);
+    expect(wobble(5000, null)).toBe(0);
+    expect(wobble(5000, 1000)).toBe(0); // a hidden tab: its last frame is long ago
+    expect(wobble(1000, 1010)).toBe(0);
   });
 });

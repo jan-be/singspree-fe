@@ -322,6 +322,8 @@
     "hostDisconnected": "Host terputus, menunggu dia kembali…",
     "reconnecting": "Menyambung ulang…",
     "endParty": "Akhiri pesta",
+    "endPartyConfirm": "Akhiri untuk semua?",
+    "finalScores": "Skor akhir",
     "endedNotice": "Pesta telah berakhir.",
     "hostLeftNotice": "Host pergi, jadi pesta berakhir.",
     "removedNotice": "Kamu dikeluarkan dari pesta.",

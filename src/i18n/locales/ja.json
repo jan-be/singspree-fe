@@ -322,6 +322,8 @@
     "hostDisconnected": "ホストとの接続が切れました。復帰を待っています…",
     "reconnecting": "再接続中…",
     "endParty": "パーティーを終了",
+    "endPartyConfirm": "全員分を終了しますか？",
+    "finalScores": "最終スコア",
     "endedNotice": "パーティーは終了しました。",
     "hostLeftNotice": "ホストが退出したため、パーティーは終了しました。",
     "removedNotice": "パーティーから外されました。",

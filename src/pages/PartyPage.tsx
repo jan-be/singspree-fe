@@ -19,6 +19,8 @@ import { getTickData, readTextFile, getP2TickData } from "../logic/LyricsParser"
 import { scriptChoice, parseShown, loadScriptChoices, saveScriptChoice, songNames, SCRIPT_LABELS, SCRIPT_LANG } from "../logic/lyricsScripts";
 import VideoPlayer from "../components/VideoPlayer";
 import PartyBar from "../components/PartyBar";
+import type { PartyFinal } from "../components/FinalScores";
+import { useSecondClick } from "../components/ProfileParts";
 import PartyTour, { usePartyTour, type TourStepId } from "../components/PartyTour";
 import { apiUrl } from "../GlobalConsts";
 import { homePassOf, partyUrl, rememberHomePass, socketUrl, stemUrls } from "../logic/sites";
@@ -33,14 +35,13 @@ import { createBleedController, FALLBACK_DELAY } from "../logic/bleedController"
 import { createSingingGate } from "../logic/singingGate";
 import { createRecordingVoice, type RecordingVoice } from "../logic/recordingVoice";
 import { fetchSongPitch, type SongPitch } from "../logic/songPitch";
-import { confirmProvisional } from "../logic/provisionalPitch";
 import { isEarlyContextEnabled, isFastPitchEnabled } from "../logic/fastPitchFlag";
 import { isPitchGpuEnabled } from "../logic/pitchGpuFlag";
 import { createExtraSinger, freeDevices, loadExtraMics, saveExtraMics } from "../logic/extraSingers";
 import { usePartyVoices } from "../logic/usePartyVoices";
 import { getGapOverride, setGapOverride, clearGapOverride } from "../logic/gapOverrides";
 import { carryGap } from "../logic/gapFrame";
-import { getAndSetHitNotesByPlayer, applyRemoteNotes, applyDirectNote } from "../logic/MicInputToTick";
+import { getAndSetHitNotesByPlayer, applyRemoteNotes, applyDirectNote, applyEarlyPitch } from "../logic/MicInputToTick";
 import {
   keepWebSocket,
   sendPartyJoin,
@@ -77,6 +78,7 @@ import SavePlaylistButton from "../components/SavePlaylistButton";
 import { handlePartyMessage, usePartyChartJobs, firstPlayable, pickBesideQueue } from "../logic/partyChartJobs";
 import { NO_SETTINGS, readSettings, renameInSettings, cardPeople } from "../logic/partyRoles";
 import { canPopOut, usePopout } from "../logic/popoutWindow";
+import { useQrRoom } from "../logic/useQrRoom";
 import { defaultHue, playerHue } from "../logic/playerColor";
 import Avatar from "../components/Avatar";
 import DifficultyTag from "../components/DifficultyTag";
@@ -117,6 +119,7 @@ import { loadJoinerSound, saveJoinerSound } from "../logic/joinerSound";
 import { silentReason } from "../logic/silentPlayback";
 import { canSilenceByVolume, silenceCheck, silencePlayer } from "../logic/youtubeSilence";
 import { frameLoop } from "../logic/frameLoop";
+import { createFrameWobble } from "../logic/framePacer";
 import { createPageSpeed } from "../logic/pageSpeed";
 import { StemPlayer, silentWavUrl } from "../logic/stemPlayer";
 import { StreamingStemPlayer } from "../logic/streamStemPlayer";
@@ -252,13 +255,14 @@ const SCRUB_HOLD_MS = 1500;
 // score or player message or slider step the page re-renders for (PartyBar
 // and VideoPlayer are memoised the same way)
 const StageMusicBars = React.memo(LiveMusicBars);
-const MAX_PROVISIONAL = 32; // pitches waiting for a note, far more than they live to be
 const StageLyrics = React.memo(LiveStageLyrics);
 
 /** How large the second screen opens the first time: room for the mixer, the lyrics and the queue side by side */
 const SECOND_SCREEN_SIZE = { width: 1100, height: 760 };
 
 /** A singer's points in the party so far, this song's included */
+/** Ending the party, the host's page waits this long for the final scores */
+const END_ANSWER_MS = 1500;
 const totalOf = (p: EndScore) => p.cumulativeScore ?? p.score;
 
 /** How loud a microphone of this device is (RMS) for the mixer; nothing while the song waits, its last value stands then */
@@ -1373,10 +1377,11 @@ const PartyPage = () => {
   iframePlayerRef.current = iframePlayer;
   const wssRef = useRef(wss);
   wssRef.current = wss;
-  // A host's page that cannot keep up gets notes with the 50 ms flush only (pageSpeed.ts)
+  // A host's page that cannot keep up gets notes with the 50 ms flush only, and none the short way (pageSpeed.ts)
   const pageSpeed = useLazyRef(() => createPageSpeed(slow => {
     if (wssRef.current) sendPartyPace(wssRef.current, slow);
-  })).current;
+    voicesRef.current?.setKeepsUp(!slow);
+  }, () => voicesRef.current?.setKeepsUp(true))).current;
 
   // The singers' voices on the host's speakers: a phone sends its microphone,
   // the host's page plays them (usePartyVoices.ts)
@@ -1389,6 +1394,7 @@ const PartyPage = () => {
     pageAudio,
     volume,
     onDirectNote: (name, freq, videoTime) => applyDirectNote(live.notes, name, freq, videoTime, performance.now()),
+    onEarlyPitch: (name, freq, videoTime) => applyEarlyPitch(live.notes, name, freq, videoTime, performance.now()),
   });
   voicesRef.current = voices;
   const isCohostRef = useRef(isCohost);
@@ -2349,6 +2355,7 @@ const PartyPage = () => {
           // and the server still hear where the song is, and singing is still
           // judged against the line being sung.
           let lastFrame: { t: number; ld: LyricData | null; gap: number; at: number } = { t: NaN, ld: null, gap: NaN, at: 0 };
+          const wobble = createFrameWobble();
           const animate = () => {
             if (isHost) pageSpeed.frame(performance.now());
             const player = iframePlayerRef.current;
@@ -2367,9 +2374,11 @@ const PartyPage = () => {
             if (ld) {
               ld.gap = gapRef.current ?? ld.gap; // (set with the chart)
               const now = performance.now();
+              const off = wobble(performance.now(), document.timeline?.currentTime);
+              const drawn = (isHost ? videoClock : hostClock).mode === 'playing' ? videoTime - off * clockRate() : videoTime; // (in step with the display)
               const moved = videoTime !== lastFrame.t || ld !== lastFrame.ld || ld.gap !== lastFrame.gap;
               if (moved || now - lastFrame.at >= 500) {
-                live.setFrame(getTickData(ld, videoTime), getP2TickData(ld, videoTime), !moved);
+                live.setFrame(getTickData(ld, drawn), getP2TickData(ld, drawn), !moved);
                 lastFrame = { t: videoTime, ld, gap: ld.gap, at: now };
               }
             }
@@ -2716,15 +2725,22 @@ const PartyPage = () => {
     }
   }, []);
 
-  // The host ends the party: everyone is sent home
+  // The host ends the party: everyone is sent home, with the final scores (party:closed). This page as well, or
+  // without them where no answer comes (a server from before, a line that is down)
+  const endingRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(endingRef.current), []);
   const handleEndParty = useCallback(() => {
     exitFullscreen();
     const w = wssRef.current;
     if (w) sendPartyClose(w);
     clearPartySession();
-    document.title = 'singspree.com';
-    navigate('/', { replace: true, state: { partyNotice: 'ended' } });
+    clearTimeout(endingRef.current);
+    endingRef.current = setTimeout(() => {
+      document.title = 'singspree.com';
+      navigate('/', { replace: true, state: { partyNotice: 'ended' } });
+    }, w ? END_ANSWER_MS : 0);
   }, [navigate]);
+  const endPress = useSecondClick(); // (on the score screen: a slip there would end it for everyone)
 
   // Join singing — init microphone on demand
   const micStatsRef = useRef<MicStats | null>(null);
@@ -3058,6 +3074,7 @@ const PartyPage = () => {
 
   // Process mic input — uses refs to avoid re-registering the callback on every tick
   const lastDelayRef = useRef(FALLBACK_DELAY); // the delay the last note was taken back by (influencer mode's camera too)
+  const speakersHeardRef = useRef(false); // the last pitch was the recording's, out of the speakers
   const delayLeadRef = useRef(0); // what the microphone's windows take off that delay (MicInput)
   useEffect(() => {
     setOnProcessing && setOnProcessing(msg => {
@@ -3079,6 +3096,7 @@ const PartyPage = () => {
       const heard = toChartKey(msg.data.freq, micKeyRef.current());
       const recording = heard > 0 && (recordingVoiceRef.current?.push(videoTime, heard) ?? false);
       const freq = recording ? 0 : heard;
+      speakersHeardRef.current = recording;
       // Everyone sings along to what the speakers play, and that reaches this
       // stamp late: the note belongs to the song time `delay` earlier. One
       // time for judging, drawing and the server's score, so all agree.
@@ -3110,7 +3128,6 @@ const PartyPage = () => {
         if (judged) {
           live.notes = getAndSetHitNotesByPlayer(judged, live.notes, n.freq, currentUserNameRef.current, n.t, TOLERANCE[difficultyRef.current]);
         }
-        if (n.freq > 0) confirmProvisional(live.provisional, n.t);
         if (w) sendPlayerNote(w, { freq: n.freq, videoTime: n.t, fric: n.fric });
         if (w) voicesRef.current?.noteOut(n.freq, n.t);
       }
@@ -3118,17 +3135,16 @@ const PartyPage = () => {
   }, [setOnProcessing, isSongPlaying, hostVideoTime, songTimeHeld]);
 
   // The line's head before the note comes (provisionalPitch.ts): stamped and
-  // taken back like a note, so it sits where the note will. Only drawn, so
-  // nothing here reaches a score; while the singing gate holds talk back, it
-  // holds this back too.
+  // taken back like a note, so it sits where the note will. Only drawn, here
+  // and on the big screen (the short way), so nothing here reaches a score;
+  // what holds a note's pitch back (the speakers' voice, talk) holds this too.
   useEffect(() => {
-    setOnProvisional && setOnProvisional(freq => {
-      if (!isSongPlaying() || !singingGate.open || songTimeHeld()) return;
-      const videoTime = songTime();
-      const username = currentUserNameRef.current;
-      const line = live.provisional?.username === username ? live.provisional : (live.provisional = { username, notes: [] });
-      if (line.notes.length >= MAX_PROVISIONAL) line.notes.shift(); // nobody draws them while the page is hidden
-      line.notes.push({ videoTime: videoTime - lastDelayRef.current, freq: toChartKey(freq, micKeyRef.current()), at: performance.now() });
+    setOnProvisional && setOnProvisional(pitch => {
+      if (!isSongPlaying() || !singingGate.open || speakersHeardRef.current || songTimeHeld()) return;
+      const t = songTime() - lastDelayRef.current;
+      const freq = toChartKey(pitch, micKeyRef.current());
+      applyEarlyPitch(live.notes, currentUserNameRef.current, freq, t, performance.now());
+      voicesRef.current?.earlyOut(freq, t);
     });
   }, [setOnProvisional, isSongPlaying, hostVideoTime, songTimeHeld]);
 
@@ -3791,7 +3807,10 @@ const PartyPage = () => {
         const reason = closed === 'ended' || closed === 'removed' ? closed : 'host_left';
         // a joiner takes their night home (PartyRecap on the home page)
         const recap = !isHost && partyIdRef.current ? { partyRecap: { partyId: partyIdRef.current, reason } } : {};
-        navigate('/', { replace: true, state: { partyNotice: reason, ...recap } });
+        // ...and everyone sees who sang how much (FinalScores, over the home page)
+        const players = jsonObj.data?.final;
+        const partyFinal: PartyFinal | null = players?.length ? { players, me: currentUserNameRef.current ?? '', host: isHost } : null;
+        navigate('/', { replace: true, state: { partyNotice: reason, ...recap, ...(partyFinal ? { partyFinal } : {}) } });
       }
 
       if (jsonObj.type === "party:latency_updated") {
@@ -4309,6 +4328,9 @@ const PartyPage = () => {
   const toggleStageWide = useCallback(() => setStageWide(w => !w), []);
   const watch = watchLayout != null;
   const boxed = watch && !stageFullscreen && !stageWide;
+  // The scores and the duet's button beside the QR card, not behind it (on a short stage)
+  const stageColumnRef = useRef<HTMLDivElement>(null);
+  useQrRoom(stageColumnRef, [partyId, boxed, songEnded, activeSongId, duetMode, hasDuetLyrics, lyricsScript.tag]);
   // Beside the player (two columns): the queue is docked there, and the page's own bar has the way home
   const docked = boxed && watchLayout === 'wide';
   const drawerOpen = queueOpen && !queuePopout.open && !docked;
@@ -4663,7 +4685,7 @@ const PartyPage = () => {
             lyrics sit at the bottom (the timeline under them, StageControls);
             the free space around them pauses / resumes on click. (Its least height goes by the player's box on the
             watch page, --stage-h: by the screen's it would push the lyrics out of a phone's player) */}
-        <div className="flex-1 min-w-0 flex flex-col min-h-[calc(var(--stage-h,100vh)*0.6)] lg:min-h-0">
+        <div ref={stageColumnRef} className="flex-1 min-w-0 flex flex-col min-h-[calc(var(--stage-h,100vh)*0.6)] lg:min-h-0">
           <button
             ref={stageTopRef}
             type="button"
@@ -4708,7 +4730,7 @@ const PartyPage = () => {
                 host switches the stage to two parts (joiners follow); in duet mode
                 everyone has a pill with their part that reopens the choice */}
             {(duetMode || (hasDuetLyrics && canControl) || lyricsScript.tag) && (
-              <div className="absolute top-2 right-3 rtl:right-auto rtl:left-3 z-30 flex items-center gap-1.5">
+              <div data-qr-clear="" className="absolute top-2 right-[max(0.75rem,var(--qr-room,0px))] rtl:right-auto rtl:left-[max(0.75rem,var(--qr-room,0px))] z-30 flex items-center gap-1.5">
                 {lyricsScript.tag && !(duetMode && hasDuetLyrics) && (
                   <button
                     onClick={handleScriptToggle}
@@ -5136,6 +5158,12 @@ const PartyPage = () => {
                         className="btn btn-primary"
                       >
                         {t('party.nextSong')}
+                      </button>
+                    )}
+                    {/* The evening's last song: the final scores from here */}
+                    {isHost && (
+                      <button onClick={() => endPress.press(handleEndParty)} className={`btn ${endPress.armed ? 'btn-stop' : 'btn-ghost'}`} data-end-party="">
+                        {t(endPress.armed ? 'party.endPartyConfirm' : 'party.endParty')}
                       </button>
                     )}
                   </>

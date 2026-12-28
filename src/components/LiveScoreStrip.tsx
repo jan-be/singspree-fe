@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import Avatar from './Avatar';
 import DifficultyTag from './DifficultyTag';
@@ -27,12 +27,19 @@ export interface LiveScoreStripProps {
   list?: boolean;
 }
 
+const NARROW = 'sm:group-data-[dense=2]/strip:hidden sm:group-data-[dense=3]/strip:hidden';
+
 /**
  * The scores, always in view above the highway: everyone who sang this song,
  * best first, with their picture (logic/scoreStrip.ts decides who and in what
  * order) and their stars filling up as they hit notes (on a phone only your
  * own: there is no room for everyone's). The tags on the highway follow the
  * singing; this stays put.
+ *
+ * It keeps clear of the party's QR card (--qr-room, useQrRoom.ts), and with more
+ * singers than fit beside it, or across a screen, the chips get narrower until
+ * they do (`data-dense`, 1 to 3): first the others' stars go, then the levels,
+ * then the names, which leaves the pictures and the scores.
  *
  * It renders again only when who is shown, or the order, changes. The numbers
  * move with every batch of notes, many times a second, so they are written
@@ -75,12 +82,32 @@ const LiveScoreStrip = ({ store, scores, colors, avatars, me, parts, difficultie
     return store.subscribe(update);
   }, [store, read, scores, difficulties]);
 
-  if (view.rows.length === 0) return null;
+  // How narrow the chips have to be for everyone to be in sight: tried from the widest, whenever who is shown or the room changes
+  const rowRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLOListElement>(null);
+  const shown = view.rows.length > 0;
+  useLayoutEffect(() => {
+    const row = rowRef.current, ol = listRef.current;
+    if (list || !row || !ol) return undefined;
+    const fit = () => {
+      for (const dense of ['0', '1', '2', '3']) {
+        ol.dataset.dense = dense;
+        if (ol.scrollWidth <= ol.clientWidth + 1) break;
+      }
+    };
+    fit();
+    if (typeof ResizeObserver === 'undefined') return undefined;
+    const sizes = new ResizeObserver(fit);
+    sizes.observe(row);
+    return () => sizes.disconnect();
+  }, [view, list, shown, duet, difficulties]);
+
+  if (!shown) return null;
   const chip = list ? 'flex items-center gap-2 h-10 px-2 rounded-xl bg-white/[0.05] ring-1 ring-inset'
     : 'flex items-center gap-1.5 h-8 sm:h-9 ps-0.5 sm:ps-1 pe-2.5 sm:pe-3 rounded-full flex-shrink-0 bg-[rgba(10,10,26,0.75)] ring-1 ring-inset';
   return (
-    <div className={list ? 'min-w-0' : 'relative z-10 flex justify-center pb-1.5 min-w-0'}>
-      <ol aria-label={t('party.scores')} className={list ? 'space-y-1.5' : 'flex gap-1.5 overflow-x-auto max-w-full [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'}>
+    <div ref={rowRef} data-qr-clear={list ? undefined : ''} className={list ? 'min-w-0' : 'relative z-10 flex justify-center pb-1.5 min-w-0 pe-(--qr-room,0px)'}>
+      <ol ref={listRef} aria-label={t('party.scores')} className={list ? 'space-y-1.5' : 'group/strip flex gap-1.5 overflow-x-auto max-w-full [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'}>
         {view.rows.map(r => {
           const hue = playerHue(colors, r.username);
           const isMe = r.username === me;
@@ -88,18 +115,19 @@ const LiveScoreStrip = ({ store, scores, colors, avatars, me, parts, difficultie
             <li key={r.username} className={`${chip} ${isMe ? 'ring-white/45' : 'ring-white/10'}`} style={{ color: `hsl(${hue}, 100%, 82%)` }}>
               {list && <span className="w-5 flex-shrink-0 text-center text-xs font-semibold tabular-nums text-white/50">{r.rank}</span>}
               <Avatar username={r.username} src={avatars?.[r.username] ?? null} hue={hue} size={28} className="text-[11px]" />
-              <span className={`text-xs font-medium text-white/90 truncate ${list ? 'flex-1 min-w-0' : 'max-w-[7rem]'}`}>{r.username}</span>
+              <span className={`text-xs font-medium text-white/90 truncate ${list ? 'flex-1 min-w-0' : 'max-w-[7rem] sm:group-data-[dense=2]/strip:max-w-[4.5rem] sm:group-data-[dense=3]/strip:sr-only'}`}>{r.username}</span>
               {duet && <span className="text-[10px] font-semibold text-white/60">P{parts?.[r.username] ?? 1}</span>}
               <span
                 ref={el => { if (el) numbers.current.set(r.username, { el, score: NaN }); else numbers.current.delete(r.username); }}
-                className="text-xs font-bold tabular-nums"
+                // (as wide as a score gets, so the chips stand still while the numbers grow)
+                className={`text-xs font-bold tabular-nums ${list ? '' : 'min-w-[2.375rem] text-end'}`}
               >
                 {r.score.toLocaleString()}
               </span>
-              <DifficultyTag level={difficulties?.[r.username] ?? DEFAULT_DIFFICULTY} />
+              <DifficultyTag level={difficulties?.[r.username] ?? DEFAULT_DIFFICULTY} className={list ? '' : NARROW} />
               <StarMeter
                 score={r.score}
-                className={`ms-0.5 text-[15px] sm:text-[19px] ${isMe || list ? '' : 'hidden sm:inline-flex'}`}
+                className={`ms-0.5 text-[15px] sm:text-[19px] ${list ? '' : isMe ? 'sm:group-data-[dense=3]/strip:hidden' : 'hidden sm:inline-flex sm:group-data-[dense=1]/strip:hidden sm:group-data-[dense=2]/strip:hidden sm:group-data-[dense=3]/strip:hidden'}`}
                 meterRef={el => { if (el) meters.current.set(r.username, el); else meters.current.delete(r.username); }}
               />
             </li>
@@ -111,8 +139,8 @@ const LiveScoreStrip = ({ store, scores, colors, avatars, me, parts, difficultie
             <Avatar username={me} src={avatars?.[me] ?? null} hue={playerHue(colors, me)} size={28} className="text-[11px]" />
             <span dir="ltr" className="text-xs font-medium tabular-nums">#{view.mine.rank} / {view.mine.total}</span>
             <span className="text-xs font-bold tabular-nums">{view.mine.score.toLocaleString()}</span>
-            <DifficultyTag level={difficulties?.[me] ?? DEFAULT_DIFFICULTY} />
-            <StarMeter score={view.mine.score} className="ms-0.5 text-[15px] sm:text-[19px]" />
+            <DifficultyTag level={difficulties?.[me] ?? DEFAULT_DIFFICULTY} className={list ? '' : NARROW} />
+            <StarMeter score={view.mine.score} className={`ms-0.5 text-[15px] sm:text-[19px] ${list ? '' : 'sm:group-data-[dense=3]/strip:hidden'}`} />
           </li>
         )}
       </ol>

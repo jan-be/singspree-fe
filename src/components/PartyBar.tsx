@@ -518,7 +518,7 @@ const PartyBar = ({ partyId, songId, gapData, onGoToMenu, onEndParty, onLeavePar
             code, a card of their own that stays at full size; a click opens the
             party's door (people, co-hosts, the link) */}
         {urls && (
-          <div data-ui-keep="" className="hidden sm:block relative flex-shrink-0 pointer-events-auto" ref={qrRef} data-tour="party">
+          <div data-ui-keep="" data-qr-card="" className="hidden sm:block relative flex-shrink-0 pointer-events-auto" ref={qrRef} data-tour="party">
             <button
               type="button"
               onClick={() => setQrOpen(p => !p)}

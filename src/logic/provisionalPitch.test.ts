@@ -1,12 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { PROVISIONAL, confirmProvisional, createProvisionalTracker, expireProvisional } from './provisionalPitch';
-import type { ProvisionalLine } from './provisionalPitch';
+import { PROVISIONAL, addProvisional, confirmProvisional, createProvisionalTracker, expireProvisional } from './provisionalPitch';
+import type { ProvisionalNote } from './provisionalPitch';
 
-const line = (...times: number[]): ProvisionalLine => ({ username: 'a', notes: times.map(videoTime => ({ videoTime, freq: 220, at: videoTime * 1000 })) });
+const early = (...times: number[]): ProvisionalNote[] => times.map(videoTime => ({ videoTime, freq: 220, at: videoTime * 1000 }));
+const times = (list: ProvisionalNote[]) => list.map(n => n.videoTime);
 
 describe('createProvisionalTracker', () => {
-  const SLOW = PROVISIONAL.carryMaxInferMs + 1; // a device that only looks for note starts
-
   /** A tracker that has just heard someone sing for a while, up to t = 10 */
   const afterSinging = () => {
     const p = createProvisionalTracker();
@@ -45,66 +44,74 @@ describe('createProvisionalTracker', () => {
     expect(p.pick(3000, 0.99, 1)).toBe(0);
   });
 
-  it('saves a slower device the windows while the scored stream carries the line', () => {
+  it('runs every window on a device that has one done in 2 ms, but for those that end with a scored one', () => {
     const p = createProvisionalTracker();
-    p.scored(220, 1);
-    expect(p.wanted(1 + PROVISIONAL.recentS - 0.001, SLOW, true)).toBe(false);
-    expect(p.wanted(1 + PROVISIONAL.recentS + 0.001, SLOW, true)).toBe(true);
+    expect(p.wanted(1, 2, true)).toBe(true);
+    expect(p.wanted(1.01, 2, true)).toBe(true);
+    expect(p.wanted(1.02, 2, true)).toBe(true);
+    expect(p.wanted(1.03, 2, false)).toBe(false);
   });
 
-  it('runs a fast device all the time, but for the windows that end with a scored one', () => {
-    const p = createProvisionalTracker();
-    p.scored(220, 1);
-    expect(p.wanted(1.01, PROVISIONAL.carryMaxInferMs, true)).toBe(true);
-    expect(p.wanted(1.03, PROVISIONAL.carryMaxInferMs, false)).toBe(false);
+  it('never takes more than its share of a core, whatever a window costs', () => {
+    for (const inferMs of [1, 2, 3, 5, 8, 12, PROVISIONAL.maxInferMs]) {
+      const p = createProvisionalTracker();
+      let ran = 0;
+      for (let i = 0; i < 1000; i++) if (p.wanted(i / 100, inferMs, i % 3 !== 0)) ran++; // 10 s, a window every 10 ms
+      expect(ran * inferMs).toBeLessThanOrEqual(10_000 * PROVISIONAL.share + 2 * inferMs);
+      expect(ran).toBeGreaterThan(0);
+    }
   });
 
-  it('runs a window that ends with a scored one while the line waits for a note', () => {
+  it('runs both windows between the scored ones on a phone that reads its sound in blocks of 40 ms', () => {
     const p = createProvisionalTracker();
-    expect(p.wanted(1, SLOW, false)).toBe(true);
+    let ran = 0;
+    for (let ms = 1000; ms < 4000; ms += 40) if (p.wanted(ms / 1000, 11, ms % 30 !== 0)) ran++;
+    expect(ran).toBeGreaterThanOrEqual(48); // of 50
   });
 
-  it('counts a device as slower until its speed is known', () => {
+  it('runs none until the device\'s speed is known, and none where the scored windows need it', () => {
     const p = createProvisionalTracker();
-    p.scored(220, 1);
-    expect(p.wanted(1.01, 0, true)).toBe(false);
-  });
-
-  it('leaves a device alone that needs its time for the scored windows', () => {
-    const p = createProvisionalTracker();
+    expect(p.wanted(1, 0, true)).toBe(false);
     expect(p.wanted(1, PROVISIONAL.maxInferMs + 1, true)).toBe(false);
-  });
-
-  it('does not count a window the scored stream had no pitch for', () => {
-    const p = createProvisionalTracker();
-    p.scored(0, 1);
-    expect(p.wanted(1.01, SLOW, true)).toBe(true);
   });
 
   it('forgets the scored stream when told to start over', () => {
     const p = afterSinging();
     p.reset();
-    expect(p.wanted(10.01, SLOW, true)).toBe(true);
     expect(p.pick(220, PROVISIONAL.entry, 10.01)).toBe(0);
   });
 });
 
-describe('a provisional line', () => {
-  it('gives way to the notes that cover it, oldest first', () => {
-    const l = line(1, 1.01, 1.02);
+describe('the pitches waiting for a note', () => {
+  it('give way to the notes that cover them, oldest first', () => {
+    const l = early(1, 1.01, 1.02);
     confirmProvisional(l, 1.01);
-    expect(l.notes.map(n => n.videoTime)).toEqual([1.02]);
+    expect(times(l)).toEqual([1.02]);
   });
 
-  it('is left alone without a line', () => {
-    expect(() => confirmProvisional(null, 1)).not.toThrow();
-  });
-
-  it('goes when no note came in time', () => {
-    const l = line(1, 1.05);
+  it('go when no note came in time', () => {
+    const l = early(1, 1.05);
     expireProvisional(l, 1000 + PROVISIONAL.expireMs + 1);
-    expect(l.notes.map(n => n.videoTime)).toEqual([1.05]);
+    expect(times(l)).toEqual([1.05]);
     expireProvisional(l, 1050 + PROVISIONAL.expireMs + 1);
-    expect(l.notes).toEqual([]);
+    expect(l).toEqual([]);
+  });
+
+  it('stay in order: one overtaken on its way says nothing any more, a rewind starts over', () => {
+    const l = early(10, 10.02);
+    const add = (videoTime: number) => addProvisional(l, { videoTime, freq: 220, at: 0 });
+    add(10.01);
+    expect(times(l)).toEqual([10, 10.02]);
+    add(10.03);
+    expect(times(l)).toEqual([10, 10.02, 10.03]);
+    add(4);
+    expect(times(l)).toEqual([4]);
+  });
+
+  it('do not pile up while nobody draws them', () => {
+    const l: ProvisionalNote[] = [];
+    for (let i = 0; i < 500; i++) addProvisional(l, { videoTime: i / 100, freq: 220, at: 0 });
+    expect(l.length).toBeLessThan(50);
+    expect(l.at(-1)?.videoTime).toBe(4.99);
   });
 });

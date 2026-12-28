@@ -61,4 +61,24 @@ describe('createPageSpeed', () => {
     for (let t = 0; t < 60_000; t += 5_000) speed.frame(t);
     expect(changes).toEqual([]);
   });
+
+  test('seen to keep up after two good seconds in a row, once', () => {
+    let steady = 0;
+    const speed = createPageSpeed(() => {}, () => steady++);
+    let t = run(speed, 0, 20, 4); // the song starts, the page is busy
+    t = run(speed, t, 60, 1.5);
+    t = run(speed, t, 20, 2);
+    expect(steady).toBe(0);
+    t = run(speed, t, 60, 4);
+    expect(steady).toBe(1);
+    t = run(speed, t, 15, 10);
+    run(speed, t, 60, 20);
+    expect(steady).toBe(1);
+  });
+
+  test('a weak page is never seen to', () => {
+    let steady = 0;
+    run(createPageSpeed(() => {}, () => steady++), 0, 33, 60);
+    expect(steady).toBe(0);
+  });
 });

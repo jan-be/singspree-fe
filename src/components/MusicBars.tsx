@@ -134,7 +134,14 @@ const HEAD_LAG_SEC = 0.8;
 // lyrics, dimmer once the note is over. A dark edge keeps it readable over
 // the footage and over a neighbour's bar. Bigger on a wide screen, which is
 // read from further away
-const labelFontPx = (width: number) => (width >= 900 ? 17 : width >= 500 ? 15 : 13);
+const labelFontPx = (width: number) => (width >= 900 ? 20 : width >= 500 ? 15 : 13);
+// ...and on a screen taller than ~600 px the whole band with its words is drawn larger, a third of the stage's height
+// (18.75vw: the same third by the width, so a screen held upright does not get a few huge words): 17 px letters on a
+// TV of 1920 x 1080 could not be read from a sofa, these are 36. The other two views have the line of lyrics under
+// them, in large letters, and keep their height
+const highwayHeight = (view: HighwayView) => (view === "lyrics"
+  ? `min(max(${HEIGHT}px, min(var(--stage-h, 100vh) / 3, 18.75vw)), var(--stage-45, 45vh))`
+  : `min(${HEIGHT}px, var(--stage-45, 45vh))`);
 const LABEL_AHEAD = "#f4f1ff";
 const LABEL_SUNG = "#00e5ff";
 const LABEL_EDGE = "rgba(10,10,26,0.85)";
@@ -357,8 +364,12 @@ const MusicBars = ({ store, isHost, playerColors, playerParts, playerDifficultie
   const { t, i18n } = useTranslation();
   const [measureRef, bounds] = useMeasure();
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  // Shown taller than it is drawn (highwayHeight, a big screen): everything on it is that much larger, and a frame is
+  // drawn that much narrower, at that many more pixels each. In steps of 2 %, as the stretch below
+  const zoomRef = useRef(1);
+  zoomRef.current = bounds.height > HEIGHT ? Math.min(4, Math.round((bounds.height / HEIGHT) * 50) / 50) : 1;
   const widthRef = useRef(0);
-  widthRef.current = bounds.width || 0;
+  widthRef.current = (bounds.width || 0) / zoomRef.current;
   // Where the stage is short (the watch page's player, a phone on its side) the canvas is shown flatter than
   // it is drawn (its CSS height, below): bars take that, letters do not, they look squashed and out of focus.
   // So text is drawn that much taller (TextStyle.stretch) and has its shape on screen. In steps of 2 %: every
@@ -591,10 +602,11 @@ const MusicBars = ({ store, isHost, playerColors, playerParts, playerDifficultie
     // A worker's canvas: within the GPU's texture limit, and fewer pixels
     // when the governor says the device cannot keep up (canvasScale.ts)
     const painter = painterRef.current;
-    const deviceRatio = screenRatio(); // (not devicePixelRatio: a 4K Fire TV says 4 for a window of 2)
+    const zoom = zoomRef.current;
+    const deviceRatio = screenRatio() * zoom; // (not devicePixelRatio: a 4K Fire TV says 4 for a window of 2)
     const maxSize = painter ? maxLayerSize() : 0;
     const dpr = painter
-      ? layerScale({ dpr: deviceRatio, cssWidth: width, cssHeight: HEIGHT, maxSize, cap: governorRef.current.scale })
+      ? layerScale({ dpr: deviceRatio, cssWidth: width, cssHeight: HEIGHT, maxSize, cap: governorRef.current.scale * zoom })
       : deviceRatio;
     const pw = Math.round(width * dpr);
     const ph = Math.round(HEIGHT * dpr);
@@ -698,13 +710,13 @@ const MusicBars = ({ store, isHost, playerColors, playerParts, playerDifficultie
     for (const username in notesByPlayer) {
       const p2Chart = partsRef.current[username] === 2 ? p2TickData?.lyricData : undefined;
       const chart = p2Chart ?? lyricData;
-      // The local singer's line runs on past the newest note with what still
-      // waits for one (provisionalPitch.ts)
-      const provisional = store.provisional?.username === username ? store.provisional : null;
-      if (provisional) expireProvisional(provisional, performance.now());
-      const visibleNotes = singerNotesOnLine(notesByPlayer[username].notes, {
+      // The line runs on past the newest note with the pitches still waiting
+      // for one (provisionalPitch.ts)
+      const { notes, early } = notesByPlayer[username];
+      expireProvisional(early, performance.now());
+      const visibleNotes = singerNotesOnLine(notes, {
         chart, grace: p2Chart ? p2Grace : grace, lineStartTick, lastLineTick, ticksPerSec, gapSec,
-      }, provisional?.notes);
+      }, early);
       if (!visibleNotes.length) continue;
 
       // Octave folding (charts are octave-agnostic): each note toward its own
@@ -1038,7 +1050,7 @@ const MusicBars = ({ store, isHost, playerColors, playerParts, playerDifficultie
       frameAtRef.current = now;
       const at = document.timeline?.currentTime; // the animation frame's own time, in step with the display
       const late = !store.frame.idle && !!painterRef.current?.ready && visibleRef.current && governorRef.current.level === 0 && document.visibilityState === 'visible';
-      pacer.frame(typeof at === 'number' ? at : now, late);
+      pacer.frame(typeof at === 'number' ? at : now, late, !store.frame.idle);
     });
     return () => {
       off();
@@ -1114,16 +1126,16 @@ const MusicBars = ({ store, isHost, playerColors, playerParts, playerDifficultie
       style={visible ? undefined : { opacity: 0 }}
       aria-hidden={visible ? undefined : true}
     >
-      {/* The canvas paints HEIGHT logical pixels; on very short viewports
-          (phones in landscape) it is shown slightly flattened rather than cut
-          off, so the lowest and highest rows always stay visible. On the watch
+      {/* The canvas paints HEIGHT logical pixels; on a big screen the words' view
+          is shown larger (highwayHeight), and on very short viewports (phones in
+          landscape) the highway is slightly flattened rather than cut off, so the lowest and highest rows always stay visible. On the watch
           page the stage is a box on the page: --stage-45 is 45 % of its height
           (index.css .watch-box) */}
       <canvas
         key={canvasKey}
         ref={canvasRef}
         style={{
-          display: 'block', width: '100%', height: `min(${HEIGHT}px, var(--stage-45, 45dvh))`,
+          display: 'block', width: '100%', height: highwayHeight(view),
           ...(canDragGap ? { cursor: dragState ? 'grabbing' : 'grab', touchAction: 'none' } : {}),
         }}
         onClick={onClick ? handleClick : undefined}

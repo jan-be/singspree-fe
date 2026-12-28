@@ -1,7 +1,7 @@
-// fastPitchFlag.ts — two opt-in changes to how the singer's microphone is read,
-// to try on real devices (urlFlag.ts).
+// fastPitchFlag.ts — two switches for how the singer's microphone is read (urlFlag.ts).
 //
-// `?fastpitch=1`: the highway's provisional pitch (provisionalPitch.ts).
+// `?fastpitch=0`: without the highway's provisional pitch (provisionalPitch.ts),
+// which is on for every device with the cores and the memory for it.
 //
 // `?earlycontext=1`: where the mic is read by an AudioWorklet (Safari), start
 // the AudioContext before getUserMedia. WebKit sets the capture's chunk size
@@ -15,19 +15,20 @@
 // first swift-f0 network: the second's newest frame is set inside the model,
 // pitchModel.ts.)
 
-import { isFlagOn, syncFlagFromUrl } from './urlFlag';
+import { isFlagOn, syncFlagFromUrl, syncOffFlagFromUrl } from './urlFlag';
 
-const FAST_KEY = 'singspree_fast_pitch';
+const FAST_OFF_KEY = 'singspree_fast_pitch_off';
 const EARLY_KEY = 'singspree_early_context';
 
 /** Call once at startup: ?fastpitch= and ?earlycontext= update the stored choices. */
 export function syncMicFlagsFromUrl(): void {
-  syncFlagFromUrl('fastpitch', FAST_KEY);
+  syncOffFlagFromUrl('fastpitch', FAST_OFF_KEY);
   syncFlagFromUrl('earlycontext', EARLY_KEY);
 }
 
-export function isFastPitchEnabled(): boolean {
-  return isFlagOn(FAST_KEY);
+/** A second pitch worker is ~16 MB and a thread of its own (deviceMemory: Chrome's, in GB, 8 at most) */
+export function isFastPitchEnabled(nav: { hardwareConcurrency?: number; deviceMemory?: number } = navigator): boolean {
+  return !isFlagOn(FAST_OFF_KEY) && (nav.hardwareConcurrency ?? 4) >= 4 && (nav.deviceMemory ?? 4) >= 3;
 }
 
 export function isEarlyContextEnabled(): boolean {

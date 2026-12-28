@@ -53,6 +53,14 @@ export const SECOND_CHANCES = 2;
 /** The frames it stays there, doubling up to the second number while the next try goes no better. */
 export const REST_FRAMES = 120;
 const MAX_REST_FRAMES = 1920;
+/**
+ * The cursor goes along with the later moment (`ahead`) by this much more or
+ * less per paint, in ms. A picture painted at once shows on the same frame of
+ * the display as one painted late, so it is for the same moment: taken for the
+ * animation frame's own, the moving band stood 13 ms back for that one frame
+ * and hopped on with the next.
+ */
+export const GLIDE_MS = 0.5;
 /** A frame this much longer or shorter than the usual one is no steady rate. */
 const TOLERANCE = 0.2;
 /** How many frames at a new length until that is the rate (a display or a browser changed it). */
@@ -69,12 +77,13 @@ export interface FramePacer {
   /**
    * One animation frame. `at`: its time (the rAF's timestamp), `late`: whether
    * this paint may wait for its moment. Whatever still waits from the frame
-   * before is painted now.
+   * before is painted now. `moving`: whether the song plays; standing still,
+   * the cursor is where the song is, at once.
    */
-  frame(at: number, late: boolean): void;
+  frame(at: number, late: boolean, moving?: boolean): void;
   /** The worker finished the last paint at `at` (on the page's clock): in time for the signal, or a miss. */
   drawn(at: number): void;
-  /** How far past the animation frame the paint under way is built, in ms: the cursor goes along. 0 for one painted at once. */
+  /** How far past the animation frame the moment is that the paint under way is for, in ms: the cursor goes along (GLIDE_MS). */
   readonly ahead: number;
   /** The usual frame length, in ms (0 before it is known). */
   readonly frameMs: number;
@@ -87,8 +96,8 @@ export interface FramePacer {
 /** `paint` is called once per animation frame, at its moment. */
 export function createFramePacer<T>(paint: () => void, clock: FramePacerClock<T>): FramePacer {
   let timer: T | null = null; // the paint waiting for its moment
-  let plannedAhead = 0;
-  let ahead = 0;
+  let glide = 0; // how far the cursor goes along by now
+  let ahead = 0; // ...while a paint is under way
   let last = NaN; // the animation frame before
   let frameMs = 0;
   let odd = 0; // frames in a row off the usual length
@@ -114,7 +123,7 @@ export function createFramePacer<T>(paint: () => void, clock: FramePacerClock<T>
 
   const run = (lead: number) => {
     timer = null;
-    ahead = lead;
+    ahead = glide;
     paints++;
     if (lead > 0) onTime++;
     due = lead > 0 ? plannedDue : NaN;
@@ -141,7 +150,7 @@ export function createFramePacer<T>(paint: () => void, clock: FramePacerClock<T>
   };
 
   return {
-    frame(at, late) {
+    frame(at, late, moving = true) {
       const dt = at - last;
       last = at;
       const onRate = steady(dt);
@@ -153,14 +162,17 @@ export function createFramePacer<T>(paint: () => void, clock: FramePacerClock<T>
       }
       if (rest > 0) rest--;
       const lead = LEAD_MS + cost;
+      const waits = late && rest === 0 && cost <= MAX_COST_MS && lead <= frameMs * MAX_LEAD_SHARE;
+      if (!moving) glide = 0;
+      else if (!waits) glide = Math.max(0, glide - GLIDE_MS);
+      else if (onRate) glide += Math.max(-GLIDE_MS, Math.min(GLIDE_MS, frameMs - lead - glide));
       const wait = at + frameMs - lead - clock.now();
-      if (!late || !onRate || rest > 0 || cost > MAX_COST_MS || lead > frameMs * MAX_LEAD_SHARE || wait < 1) {
+      if (!waits || !onRate || wait < 1) {
         run(0);
         return;
       }
-      plannedAhead = frameMs - lead;
       plannedDue = at + frameMs;
-      timer = clock.setTimer(() => run(plannedAhead), wait);
+      timer = clock.setTimer(() => run(frameMs - lead), wait);
     },
     drawn(at) {
       if (Number.isNaN(due)) return;
@@ -179,5 +191,25 @@ export function createFramePacer<T>(paint: () => void, clock: FramePacerClock<T>
       if (timer !== null) clock.clearTimer(timer);
       timer = null;
     },
+  };
+}
+
+/**
+ * How far the moment the page got to an animation frame is off the usual, in
+ * seconds: the page gets to it late, by a little on every frame and by several
+ * ms where it has much to do; the display does not. So a moving picture is
+ * placed without that: by the clock at the moment of drawing, the note
+ * highway's band wobbled by up to a frame's step on a busy page. Only the
+ * wobble: what the page is late by on average stays in, or the picture would be
+ * that much older. `now` and `frameAt` (the frame's own time) are on one clock,
+ * in ms; 0 where there is no such frame (a hidden tab's timer).
+ */
+export function createFrameWobble(): (now: number, frameAt: unknown) => number {
+  let usual: number | null = null;
+  return (now, frameAt) => {
+    const late = typeof frameAt === 'number' ? now - frameAt : NaN;
+    if (!(late >= 0 && late < 100)) return 0;
+    usual = usual === null ? late : usual + (late - usual) / 32;
+    return (late - usual) / 1000;
   };
 }
