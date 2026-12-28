@@ -46,11 +46,16 @@ describe('readTextFile', () => {
     expect(ld.duetSingers).toEqual({ p1: null, p2: null });
   });
 
-  it('reads the singers\' names off a duet chart, from either header spelling, and none off a solo', async () => {
+  it('reads the singers\' names off a duet chart, from either header spelling or its video line, and none off a solo', async () => {
     const duet = ['#BPM:100', '#DUETSINGERP1:Elton John', '#DUETSINGERP2: Kiki Dee ', 'P1', ': 0 2 10 Don\'t ', 'P2', ': 4 2 10 go ', 'E'].join('\n');
     expect((await readTextFile(duet)).duetSingers).toEqual({ p1: 'Elton John', p2: 'Kiki Dee' });
     const short = ['#BPM:100', '#P1:Him', '#P2:Her', 'P1', ': 0 2 10 a ', 'P2', ': 4 2 10 b ', 'E'].join('\n');
     expect((await readTextFile(short)).duetSingers).toEqual({ p1: 'Him', p2: 'Her' });
+    const video = (names: string) => readTextFile(['#BPM:100', `#VIDEO:v=bo_efYhYU2A,co=a.jpg,bg=https://x.test/p1=b.jpg,${names}`, 'P1', ': 0 2 10 a ', 'P2', ': 4 2 10 b ', 'E'].join('\r\n')).then(l => l.duetSingers);
+    expect(await video('p1=Bradley Cooper,p2=Lady Gaga')).toEqual({ p1: 'Bradley Cooper', p2: 'Lady Gaga' });
+    expect(await video('p1=Gary Barlow,p2=Howard%2C Jason%2C Mark & Robbie')).toEqual({ p1: 'Gary Barlow', p2: 'Howard, Jason, Mark & Robbie' });
+    expect(await video('p1=P1,p2=P2')).toEqual({ p1: null, p2: null });
+    expect(await video('p1=André 3000,p2=André 3000')).toEqual({ p1: null, p2: null });
     const solo = ['#BPM:100', '#P1:Nobody', ': 0 2 10 a ', 'E'].join('\n');
     expect((await readTextFile(solo)).duetSingers).toBe(null);
   });

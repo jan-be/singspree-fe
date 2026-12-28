@@ -90,6 +90,9 @@
     letter-spacing: 0.08em;
     color: rgba(180, 74, 255, 0.7);
     margin-bottom: 2px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 /* What the lines have of the box: its height says how many are in view */

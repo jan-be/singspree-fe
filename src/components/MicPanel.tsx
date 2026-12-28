@@ -70,8 +70,6 @@ export interface DuetPanel {
   on: boolean;
   /** the host's and co-hosts' switch, where the song has one part and two */
   onToggle?: () => void;
-  /** who sings them on the recording, where the chart says */
-  singers: readonly [string | null | undefined, string | null | undefined];
   /** the parts here, by the microphone's slot ('' this page's own singer; none: the first) */
   parts: Readonly<Record<string, DuetPart>>;
   onPart: (id: string, part: DuetPart) => void;
@@ -266,7 +264,7 @@ const MicPanel = ({
         on: !slot,
         onChange: on => { if (!on) setSlots([addMic(null, true), ...slots]); else if (slot?.first) setSlots(further); else if (slot) beYou(slot.deviceId, slot); },
       }}
-      part={duet?.on ? { value: duet.parts[slot?.id ?? ''] ?? 1, singers: duet.singers, onChange: part => duet.onPart(slot?.id ?? '', part) } : undefined}
+      part={duet?.on ? { value: duet.parts[slot?.id ?? ''] ?? 1, onChange: part => duet.onPart(slot?.id ?? '', part) } : undefined}
       color={slot ? slot.color ?? ownColor : ownColor}
       onColor={hue => { if (slot) change(slot, { color: hue }); else onColorChange(hue); }}
       difficulty={slot?.difficulty ?? difficulty}

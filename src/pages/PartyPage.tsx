@@ -2595,11 +2595,11 @@ const PartyPage = () => {
 
   const partName = (part: number) => t(part === 2 ? 'party.duetP2' : 'party.duetP1');
   const duetSinger = (part: number) => lyricDataRef.current?.duetSingers?.[part === 1 ? 'p1' : 'p2'];
-  /** "Player 2 · Kiki Dee · you, Bea": the part's label on the stage, with who sings it on this page */
+  /** "Player 2 · you, Bea · Kiki Dee": the part's label on the stage, with who sings it on this page, and on the recording (last: those can be eleven, and the line is cut) */
   const partLabel = (part: number) => {
     const name = duetSinger(part);
     const here = !duetMode ? [] : [...(extraMics.some(m => m.first) ? [] : [{ id: '', name: t('party.you') }]), ...extraMics].filter(m => (parts[m.id] ?? 1) === part);
-    return `${partName(part)}${name ? ` · ${name}` : ''}${here.length ? ` · ${here.map(m => m.name).join(', ')}` : ''}`;
+    return `${partName(part)}${here.length ? ` · ${here.map(m => m.name).join(', ')}` : ''}${name ? ` · ${name}` : ''}`;
   };
 
   // The singer's take of each song ("Save recordings", logic/takes.ts): kept for
@@ -4417,7 +4417,6 @@ const PartyPage = () => {
   const duetPanel = duetMode || canSwitchDuet ? {
     on: duetMode,
     onToggle: canSwitchDuet ? handleDuetToggle : undefined,
-    singers: [duetSinger(1), duetSinger(2)] as const,
     parts,
     onPart: (id: string, part: DuetPart) => { setPart(id, part); setPartPrompt(false); },
     ask: partPrompt,

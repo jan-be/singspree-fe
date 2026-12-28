@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { PLAYER_COLOR_PALETTE, hueToCss } from '../logic/playerColor';
 import { DEFAULT_DIFFICULTY, DIFFICULTIES, TOLERANCE, type Difficulty } from '../logic/difficulty';
 import { NAME_MAX, nameProblem, type ExtraMicSlot, type ExtraSingerState } from '../logic/extraSingers';
+import { useCloseOnPressOutside } from '../logic/useCloseOnPressOutside';
 import type { VoiceLinkState } from '../logic/voiceLink';
 
 /** Which of a duet's two parts */
@@ -33,7 +34,7 @@ export interface MicSettingsProps {
   /** whether it is this page's own singer; left out: somebody else here is */
   me?: { on: boolean; onChange: (on: boolean) => void };
   /** a duet on stage: the part sung into it */
-  part?: { value: DuetPart; singers: readonly [string | null | undefined, string | null | undefined]; onChange: (part: DuetPart) => void };
+  part?: { value: DuetPart; onChange: (part: DuetPart) => void };
   color: number;
   onColor: (hue: number) => void;
   difficulty: Difficulty;
@@ -74,6 +75,9 @@ const MicSettings = ({ name, me, part, color, onColor, difficulty, onDifficulty,
     field.current?.focus();
     field.current?.select();
   }, [singer, typed]);
+  const [choosing, setChoosing] = useState(false);
+  const colors = useRef<HTMLDivElement>(null);
+  useCloseOnPressOutside(choosing, setChoosing, colors);
   const problem = name ? nameProblem(typed, name.id, name.slots, name.taken) : null;
   const commit = () => { if (!problem && typed.trim() !== singer) name?.onChange(typed.trim()); };
   const error = problem ? t(problem === 'taken' ? 'mic.nameTaken' : 'mic.nameEmpty')
@@ -117,43 +121,58 @@ const MicSettings = ({ name, me, part, color, onColor, difficulty, onDifficulty,
 
       {part && (
         <div role="group" aria-label={t('party.whichPart')} className="grid grid-cols-2 gap-1.5" data-mic-part="">
-          {([1, 2] as const).map(p => {
-            const sung = part.singers[p - 1];
-            return (
-              <button
-                key={p}
-                type="button"
-                aria-pressed={part.value === p}
-                title={`${t(p === 2 ? 'party.duetP2' : 'party.duetP1')}${sung ? ` · ${sung}` : ''}`}
-                onClick={() => part.onChange(p)}
-                className={`min-w-0 px-1.5 rounded-lg text-xs leading-tight font-semibold cursor-pointer transition-colors ${sung ? 'h-9' : 'h-7'} ${
-                  part.value === p ? 'fill-hot' : 'bg-white/[0.08] text-white/80 hover:bg-white/[0.14]'
-                }`}
-              >
-                P{p}
-                {sung && <span className="block truncate text-[10px] font-normal opacity-75">{sung}</span>}
-              </button>
-            );
-          })}
+          {([1, 2] as const).map(p => (
+            <button
+              key={p}
+              type="button"
+              aria-pressed={part.value === p}
+              title={t(p === 2 ? 'party.duetP2' : 'party.duetP1')}
+              onClick={() => part.onChange(p)}
+              className={`h-7 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
+                part.value === p ? 'fill-hot' : 'bg-white/[0.08] text-white/80 hover:bg-white/[0.14]'
+              }`}
+            >
+              P{p}
+            </button>
+          ))}
         </div>
       )}
 
-      <div role="group" aria-label={t('mic.color')} className="flex -mx-0.5" data-mic-colors="">
-        {PLAYER_COLOR_PALETTE.map(h => (
-          <button
-            key={h}
-            type="button"
-            onClick={() => onColor(h)}
-            aria-pressed={color === h}
-            aria-label={`${t('mic.color')} ${PLAYER_COLOR_PALETTE.indexOf(h) + 1}`}
-            className="group flex-1 min-w-0 h-6 px-0.5 flex items-center cursor-pointer"
-          >
-            <span
-              className={`w-full rounded-full transition-[height] ${color === h ? 'h-4 ring-2 ring-white' : 'h-2.5 group-hover:h-4'}`}
-              style={{ background: hueToCss(h) }}
+      {/* The colour it has; a press on it puts all of them in the row's place until one is chosen */}
+      <div ref={colors} className="flex items-center h-6">
+        {choosing ? (
+          <div role="group" aria-label={t('mic.color')} className="flex flex-1 min-w-0 -mx-0.5" data-mic-colors="">
+            {PLAYER_COLOR_PALETTE.map((h, i) => (
+              <button
+                key={h}
+                type="button"
+                autoFocus={color === h}
+                onClick={() => { onColor(h); setChoosing(false); }}
+                aria-pressed={color === h}
+                aria-label={`${t('mic.color')} ${i + 1}`}
+                className="group flex-1 min-w-0 h-6 px-0.5 flex items-center cursor-pointer"
+              >
+                <span
+                  className={`w-full rounded-full transition-[height] ${color === h ? 'h-4 ring-2 ring-white' : 'h-2.5 group-hover:h-4'}`}
+                  style={{ background: hueToCss(h) }}
+                />
+              </button>
+            ))}
+          </div>
+        ) : (
+          <>
+            <span id={`${id}-color`} className="flex-1 min-w-0 text-xs text-white/70">{t('mic.color')}</span>
+            <button
+              type="button"
+              aria-expanded={false}
+              aria-labelledby={`${id}-color`}
+              data-mic-color=""
+              onClick={() => setChoosing(true)}
+              className="w-9 h-5 shrink-0 rounded-full cursor-pointer transition-shadow ring-1 ring-white/30 hover:ring-2 hover:ring-white"
+              style={{ background: hueToCss(color) }}
             />
-          </button>
-        ))}
+          </>
+        )}
       </div>
 
       {onDifficulty && (

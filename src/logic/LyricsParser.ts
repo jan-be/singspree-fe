@@ -59,7 +59,7 @@ export interface TimedLyrics extends LyricTrack {
   octaves?: number;
 }
 
-/** Who sings which part of a duet, when the chart says (#DUETSINGERP1 / #P1 headers) */
+/** Who sings which part of a duet on the recording, when the chart says (singersOf) */
 export interface DuetSingers {
   p1: string | null;
   p2: string | null;
@@ -203,6 +203,24 @@ function parseNoteLines(noteLines: string[]): LyricTrack {
   return { lyricLines, lyricRefs };
 }
 
+/**
+ * Who sings which part, "Elton John" and "Kiki Dee": from headers of their own (#DUETSINGERP1, #P1), or from the
+ * #VIDEO line, where USDB's charts have them ("v=…,p1=Elton John,p2=Kiki Dee", a comma in a name as %2C). Some say
+ * only "P1" and "P2" there, or one name twice: no names then.
+ */
+const singersOf = (lines: string[]): DuetSingers => {
+  const header = (key: string) => lines.find(l => l.startsWith(`#${key}:`))?.slice(key.length + 2).trim() || null;
+  const video = header('VIDEO')?.split(',') ?? [];
+  const name = (part: 'P1' | 'P2') => {
+    const inVideo = video.map(v => v.trim()).find(v => v.startsWith(`${part.toLowerCase()}=`))?.slice(3).replace(/%2C/gi, ',').trim();
+    const said = header(`DUETSINGER${part}`) ?? header(part) ?? inVideo;
+    return said && !/^P[12]$/i.test(said) ? said : null;
+  };
+  const p1 = name('P1');
+  const p2 = name('P2');
+  return p1 && p1 === p2 ? { p1: null, p2: null } : { p1, p2 };
+};
+
 export const readTextFile = async (fileContent: string): Promise<LyricData> => {
   let file = fileContent.replace(/\r/g, "");
   let lines = file.split("\n");
@@ -222,9 +240,7 @@ export const readTextFile = async (fileContent: string): Promise<LyricData> => {
   const p1Data = parseNoteLines(p1);
   const p2Data = p2 ? parseNoteLines(p2) : null;
 
-  // Who sings which part, when the chart says (#DUETSINGERP1 / #P1 headers): "Elton John", "Kiki Dee"
-  const header = (key: string) => lines.find(l => l.startsWith(`#${key}:`))?.slice(key.length + 2).trim() || null;
-  const duetSingers = p2Data ? { p1: header('DUETSINGERP1') ?? header('P1'), p2: header('DUETSINGERP2') ?? header('P2') } : null;
+  const duetSingers = p2Data ? singersOf(lines) : null;
 
   return {
     lyricLines: p1Data.lyricLines,
