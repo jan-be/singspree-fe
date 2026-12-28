@@ -267,6 +267,12 @@
     "backInButton": "Terug naar binnen",
     "backInAs": "Terug als {{name}}"
   },
+  "voice": {
+    "male": "Mannen\u00adstem",
+    "female": "Vrouwen\u00adstem",
+    "mixed": "Gemengd",
+    "unknown": "Stem {{n}}"
+  },
   "party": {
     "hitGreat": "SUPER!",
     "hitAwesome": "GEWELDIG!",
@@ -296,8 +302,6 @@
     "browseSongs": "Liedjes bekijken",
     "skipOutro": "Outro overslaan »",
     "skipInterruption": "Onderbreking overslaan »",
-    "duetP1": "Speler 1",
-    "duetP2": "Speler 2",
     "duetOn": "Duet",
     "duetOff": "Duet",
     "scriptNative": "Songtekst in het eigen schrift",

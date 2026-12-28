@@ -8,6 +8,7 @@ import type { Difficulty } from '../logic/difficulty';
 import type { ScriptTitles } from '../logic/lyricsScripts';
 import type { QueueEntry } from '../components/QueuePanel';
 import type { VoiceSignal } from '../logic/voiceLink';
+import type { Singers } from '../logic/voices';
 
 /** A song's names in another script (lyricsScripts.ts): { Hans: { title, artist }, … } */
 export type SongTitles = Record<string, ScriptTitles>;
@@ -199,6 +200,8 @@ export interface SongApiData {
   lyricsLanguage?: string | null;
   /** octaves from the chart's tones (0 = C4) to what is sung, where that is known (noteNames.ts); of `lyrics`, not the duet twin */
   octaves?: number;
+  /** a duet's original singers, where they are known */
+  singers?: Singers;
   generated?: boolean;
   beta?: boolean;
 }

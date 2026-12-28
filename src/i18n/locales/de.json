@@ -267,6 +267,12 @@
     "backInButton": "Wieder rein",
     "backInAs": "Als {{name}} wieder rein"
   },
+  "voice": {
+    "male": "Männer\u00adstimme",
+    "female": "Frauen\u00adstimme",
+    "mixed": "Gemischt",
+    "unknown": "Stimme {{n}}"
+  },
   "party": {
     "hitGreat": "SUPER!",
     "hitAwesome": "WAHNSINN!",
@@ -296,8 +302,6 @@
     "browseSongs": "Songs durchstöbern",
     "skipOutro": "Outro überspringen »",
     "skipInterruption": "Unterbrechung überspringen »",
-    "duetP1": "Spieler 1",
-    "duetP2": "Spieler 2",
     "duetOn": "Duett",
     "duetOff": "Duett",
     "scriptNative": "Liedtext in der Originalschrift",

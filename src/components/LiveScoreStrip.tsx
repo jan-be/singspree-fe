@@ -8,6 +8,7 @@ import { playerHue, type PlayerColors } from '../logic/playerColor';
 import { rankSingers } from '../logic/scoreStrip';
 import type { AvatarPaths } from '../logic/avatar';
 import type { LiveStore } from '../logic/liveStore';
+import { partSign, partText, type PartVoices } from '../logic/voices';
 
 export interface LiveScoreStripProps {
   store: LiveStore;
@@ -22,6 +23,8 @@ export interface LiveScoreStripProps {
   /** username -> the level their score is at */
   difficulties?: Record<string, Difficulty>;
   duet?: boolean;
+  /** whose voices the duet's parts are */
+  voices?: PartVoices;
   max?: number;
   /** one below the other with their places, everyone's stars in sight (the second screen) */
   list?: boolean;
@@ -47,7 +50,7 @@ const NARROW = 'sm:group-data-[dense=2]/strip:hidden sm:group-data-[dense=3]/str
  * the lyrics and the countdown avoid a React render per frame on weak hosts;
  * so are the stars' fill levels (paintStars).
  */
-const LiveScoreStrip = ({ store, scores, colors, avatars, me, parts, difficulties, duet, max = 8, list = false }: LiveScoreStripProps) => {
+const LiveScoreStrip = ({ store, scores, colors, avatars, me, parts, difficulties, duet, voices, max = 8, list = false }: LiveScoreStripProps) => {
   const { t } = useTranslation();
   const scoresRef = useRef(scores);
   scoresRef.current = scores;
@@ -111,12 +114,13 @@ const LiveScoreStrip = ({ store, scores, colors, avatars, me, parts, difficultie
         {view.rows.map(r => {
           const hue = playerHue(colors, r.username);
           const isMe = r.username === me;
+          const part = parts?.[r.username] === 2 ? 2 : 1;
           return (
             <li key={r.username} className={`${chip} ${isMe ? 'ring-white/45' : 'ring-white/10'}`} style={{ color: `hsl(${hue}, 100%, 82%)` }}>
               {list && <span className="w-5 flex-shrink-0 text-center text-xs font-semibold tabular-nums text-white/50">{r.rank}</span>}
               <Avatar username={r.username} src={avatars?.[r.username] ?? null} hue={hue} size={28} className="text-[11px]" />
               <span className={`text-xs font-medium text-white/90 truncate ${list ? 'flex-1 min-w-0' : 'max-w-[7rem] sm:group-data-[dense=2]/strip:max-w-[4.5rem] sm:group-data-[dense=3]/strip:sr-only'}`}>{r.username}</span>
-              {duet && <span className="text-[10px] font-semibold text-white/60">P{parts?.[r.username] ?? 1}</span>}
+              {duet && <span role="img" aria-label={partText(t, part, voices)} title={partText(t, part, voices)} className="text-[13px] leading-none font-semibold text-white/85">{partSign(part, voices)}</span>}
               <span
                 ref={el => { if (el) numbers.current.set(r.username, { el, score: NaN }); else numbers.current.delete(r.username); }}
                 // (as wide as a score gets, so the chips stand still while the numbers grow)

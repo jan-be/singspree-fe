@@ -267,6 +267,12 @@
     "backInButton": "Get back in",
     "backInAs": "Get back in as {{name}}"
   },
+  "voice": {
+    "male": "Male voice",
+    "female": "Female voice",
+    "mixed": "Mixed voices",
+    "unknown": "Voice {{n}}"
+  },
   "party": {
     "hitGreat": "GREAT!",
     "hitAwesome": "AWESOME!",
@@ -281,8 +287,6 @@
     "skipIntro": "Skip Intro »",
     "skipOutro": "Skip Outro »",
     "skipInterruption": "Skip Interruption »",
-    "duetP1": "Player 1",
-    "duetP2": "Player 2",
     "duetOn": "Duet",
     "duetOff": "Duet",
     "scriptNative": "Lyrics in their own script",

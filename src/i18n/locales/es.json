@@ -267,6 +267,12 @@
     "backInButton": "Volver a entrar",
     "backInAs": "Volver a entrar como {{name}}"
   },
+  "voice": {
+    "male": "Voz\u00a0de hombre",
+    "female": "Voz\u00a0de mujer",
+    "mixed": "Voces mixtas",
+    "unknown": "Voz {{n}}"
+  },
   "party": {
     "hitGreat": "¡GENIAL!",
     "hitAwesome": "¡INCREÍBLE!",
@@ -296,8 +302,6 @@
     "browseSongs": "Explorar canciones",
     "skipOutro": "Saltar outro »",
     "skipInterruption": "Saltar interrupción »",
-    "duetP1": "Jugador 1",
-    "duetP2": "Jugador 2",
     "duetOn": "Dúo",
     "duetOff": "Dúo",
     "scriptNative": "Letra en su escritura original",

@@ -265,6 +265,12 @@
     "backInButton": "回到派对",
     "backInAs": "以 {{name}} 回到派对"
   },
+  "voice": {
+    "male": "男声",
+    "female": "女声",
+    "mixed": "混声",
+    "unknown": "声部 {{n}}"
+  },
   "party": {
     "hitGreat": "很棒！",
     "hitAwesome": "太棒了！",
@@ -294,8 +300,6 @@
     "browseSongs": "浏览歌曲",
     "skipOutro": "跳过片尾 »",
     "skipInterruption": "跳过中断 »",
-    "duetP1": "玩家1",
-    "duetP2": "玩家2",
     "duetOn": "对唱",
     "duetOff": "对唱",
     "scriptNative": "以原文文字显示歌词",

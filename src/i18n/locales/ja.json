@@ -265,6 +265,12 @@
     "backInButton": "パーティーに戻る",
     "backInAs": "{{name}}として戻る"
   },
+  "voice": {
+    "male": "男声",
+    "female": "女声",
+    "mixed": "混声",
+    "unknown": "パート{{n}}"
+  },
   "party": {
     "hitGreat": "ナイス！",
     "hitAwesome": "すごい！",
@@ -294,8 +300,6 @@
     "browseSongs": "曲を探す",
     "skipOutro": "アウトロをスキップ »",
     "skipInterruption": "中断部分をスキップ »",
-    "duetP1": "プレイヤー1",
-    "duetP2": "プレイヤー2",
     "duetOn": "デュエット",
     "duetOff": "デュエット",
     "scriptNative": "歌詞を原語の文字で表示",

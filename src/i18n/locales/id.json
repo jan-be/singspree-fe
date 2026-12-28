@@ -265,6 +265,12 @@
     "backInButton": "Masuk lagi",
     "backInAs": "Masuk lagi sebagai {{name}}"
   },
+  "voice": {
+    "male": "Suara pria",
+    "female": "Suara wanita",
+    "mixed": "Suara campuran",
+    "unknown": "Suara {{n}}"
+  },
   "party": {
     "hitGreat": "HEBAT!",
     "hitAwesome": "LUAR BIASA!",
@@ -294,8 +300,6 @@
     "browseSongs": "Jelajahi lagu",
     "skipOutro": "Lewati Outro »",
     "skipInterruption": "Lewati Selingan »",
-    "duetP1": "Pemain 1",
-    "duetP2": "Pemain 2",
     "duetOn": "Duet",
     "duetOff": "Duet",
     "scriptNative": "Lirik dalam aksara aslinya",

@@ -37,7 +37,7 @@ export type KeyState = 'ready' | 'idle' | 'noStems' | 'failed';
 export interface PartyBarProps
   extends Pick<VolumeControlProps, "volume" | "restoreVolume" | "vocalsLevel" | "instrumentalLevel" | "onVolumeChange" | "onVocalsLevelChange"
     | "onInstrumentalLevelChange" | "hasStems" | "volumeTooltip" | "stemsHint" | "onDismissStemsHint" | "singerVoices" | "vocalsOutput">,
-  Pick<MicPanelProps, "micActive" | "micPhase" | "micError" | "multiMic" | "duet" | "ownColor" | "onColorChange" | "latency" | "difficulty" | "onDifficultyChange" | "saveRecordings" | "onSaveRecordingsChange" | "voice">,
+  Pick<MicPanelProps, "micActive" | "micPhase" | "micError" | "multiMic" | "duet" | "ownColor" | "onColorChange" | "latency" | "difficulty" | "onDifficultyChange" | "singVoice" | "onSingVoiceChange" | "saveRecordings" | "onSaveRecordingsChange" | "voice">,
   Pick<PartyQrCardProps, "joiningOpen" | "people" | "playerAvatars" | "playerColors" | "onSetCohost" | "onKick" | "onSetJoiningOpen" | "voices" | "onSetVoices"> {
   /** undefined until the party is made */
   partyId?: string;
@@ -114,7 +114,7 @@ export interface PartyBarProps
 // with their co-host switches (onSetCohost(name, on), onSetJoiningOpen(open)).
 const PartyBar = ({ partyId, songId, gapData, onGoToMenu, onEndParty, onLeaveParty, autoSkip, onToggleAutoSkip, speed = 1, onSpeedChange, speedNote = false, songKey = 0, onKeyChange, keyState = 'idle', isHost, isFixingTiming, onFixingTimingChange, volume, restoreVolume, vocalsLevel, instrumentalLevel, onVolumeChange, onVocalsLevelChange, onInstrumentalLevelChange, hasStems, volumeTooltip, stemsHint, onDismissStemsHint,
   micActive, micPhase, micError, onJoinSinging, onLeaveSinging, micStatsRef, micDeviceId, onMicDeviceChange, multiMic, duet, onMicPanelOpenChange, ownColor, onColorChange, latency,
-  difficulty, onDifficultyChange, saveRecordings, onSaveRecordingsChange, camera,
+  difficulty, onDifficultyChange, singVoice, onSingVoiceChange, saveRecordings, onSaveRecordingsChange, camera,
   showVideo, onToggleVideo, videoHint, onDismissVideoHint, blurVideo = false, onToggleBlurVideo, hotkeyActions, controlsSong = false, onSecondScreen, secondScreenBlocked = false, onDismissSecondScreenBlocked, queueOpen, queuePoppedOut, onToggleQueue, queueCount = 0, song = null, live, upNextEnd = 0, upNextSong = null, onFreeClick,
   getReportContext, canControl = false, joiningOpen = true, people, playerAvatars, playerColors, onSetCohost, onKick, onSetJoiningOpen,
   voices, onSetVoices, voice, singerVoices, vocalsOutput, tourStep = null }: PartyBarProps) => {
@@ -181,9 +181,10 @@ const PartyBar = ({ partyId, songId, gapData, onGoToMenu, onEndParty, onLeavePar
 
   return (
     // No bar: the controls float over the video in two capsules, solid tints
-    // with no backdrop blur (they sit over the playing video). The strip still
-    // catches the pointer (the player must never see it), and a click on its
-    // empty part counts as free space: it pauses / resumes. Not one in the
+    // with no backdrop blur (they sit over the playing video). A strip as tall
+    // as the capsules (not as the QR card, which reaches down beside the duet's
+    // and the script's buttons) still catches the pointer: the player must
+    // never see it. A click on it counts as free space: it pauses / resumes. Not one in the
     // controls' capsule, though: a near miss between its buttons, or a click
     // on the text or padding of a popover opened from it (they are inside),
     // paused the song.
@@ -194,10 +195,11 @@ const PartyBar = ({ partyId, songId, gapData, onGoToMenu, onEndParty, onLeavePar
     // empty, or that button. In a song's last seconds the queue's next song
     // comes into that button (QueueUpNext).
     <nav
-      className="absolute top-0 inset-x-0 z-30 px-2.5 py-2.5 sm:px-4"
+      className="absolute top-0 inset-x-0 z-30 px-2.5 py-2.5 sm:px-4 pointer-events-none"
       onClick={e => { if (onFreeClick && !(e.target instanceof Element && e.target.closest('a, .capsule, [data-ui-keep]'))) onFreeClick(); }}
     >
-      <div className="flex items-start justify-between gap-2 sm:gap-4 text-sm">
+      <div aria-hidden="true" className="absolute inset-x-0 top-0 h-[4.125rem] pointer-events-auto" />
+      <div className="relative flex items-start justify-between gap-2 sm:gap-4 text-sm">
         {/* Left: the logo (leads home, which also leaves the party), and while the controls are up the
             song's title and artist, as a video player's. Under it they lie below this row (absolute: the
             whole width but the QR card's); on a short screen (a phone in landscape, where under the logo
@@ -252,6 +254,8 @@ const PartyBar = ({ partyId, songId, gapData, onGoToMenu, onEndParty, onLeavePar
             tourOpen={tourStep === 'mic'}
             difficulty={difficulty}
             onDifficultyChange={onDifficultyChange}
+            singVoice={singVoice}
+            onSingVoiceChange={onSingVoiceChange}
             saveRecordings={saveRecordings}
             onSaveRecordingsChange={onSaveRecordingsChange}
             voice={voice}

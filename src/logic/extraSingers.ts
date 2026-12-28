@@ -32,6 +32,7 @@ import { MIC_GUEST_KEY } from './partySession';
 import type { MicErrorKind, MicInput, MicLoss, MicStats, ProcessedPitch } from './MicrophoneInput';
 import type { BleedController } from './bleedController';
 import type { Difficulty } from './difficulty';
+import { isVoiceChoice, type VoiceChoice } from './voices';
 import type { GateLyrics } from './singingGate';
 import type { KeptWebSocket, PartySocket } from './WebsocketHandling';
 import type { PartyServerMessage } from '../types/party-messages';
@@ -55,6 +56,8 @@ export interface ExtraMicSlot {
   guestId: string;
   /** the level it sings at, its own */
   difficulty: Difficulty;
+  /** the voice its singer picked (voices.ts) */
+  voice?: VoiceChoice;
 }
 
 /** What deviceKey and freeDevices read of an input (enumerateDevices) */
@@ -162,6 +165,7 @@ function readSlots(storage: Pick<Storage, 'getItem'> | undefined, key: string): 
         guestId: typeof s.guestId === 'string' && s.guestId ? s.guestId : `mic-${randomId()}`,
         // (a slot from when they all sang at the page's level keeps singing at it)
         difficulty: isDifficulty(s.difficulty) ? s.difficulty : loadDifficulty(),
+        ...(isVoiceChoice(s.voice) && { voice: s.voice }),
       }));
   } catch {
     return [];

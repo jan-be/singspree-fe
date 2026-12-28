@@ -267,6 +267,12 @@
     "backInButton": "वापस शामिल हों",
     "backInAs": "{{name}} के रूप में वापस शामिल हों"
   },
+  "voice": {
+    "male": "पुरुष आवाज़",
+    "female": "महिला आवाज़",
+    "mixed": "मिली-जुली आवाज़ें",
+    "unknown": "आवाज़ {{n}}"
+  },
   "party": {
     "hitGreat": "बढ़िया!",
     "hitAwesome": "ज़बरदस्त!",
@@ -296,8 +302,6 @@
     "browseSongs": "गाने देखें",
     "skipOutro": "आउट्रो छोड़ें »",
     "skipInterruption": "ब्रेक छोड़ें »",
-    "duetP1": "खिलाड़ी 1",
-    "duetP2": "खिलाड़ी 2",
     "duetOn": "डुएट",
     "duetOff": "डुएट",
     "scriptNative": "बोल मूल लिपि में",

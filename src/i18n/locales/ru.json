@@ -271,6 +271,12 @@
     "backInButton": "Вернуться",
     "backInAs": "Вернуться как {{name}}"
   },
+  "voice": {
+    "male": "Мужской голос",
+    "female": "Женский голос",
+    "mixed": "Смешан\u00adные голоса",
+    "unknown": "Голос {{n}}"
+  },
   "party": {
     "hitGreat": "ОТЛИЧНО!",
     "hitAwesome": "ПОТРЯСАЮЩЕ!",
@@ -300,8 +306,6 @@
     "browseSongs": "Выбрать песню",
     "skipOutro": "Пропустить концовку »",
     "skipInterruption": "Пропустить вставку »",
-    "duetP1": "Игрок 1",
-    "duetP2": "Игрок 2",
     "duetOn": "Дуэт",
     "duetOff": "Дуэт",
     "scriptNative": "Текст песни в оригинальном письме",

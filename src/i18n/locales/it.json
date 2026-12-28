@@ -267,6 +267,12 @@
     "backInButton": "Rientra",
     "backInAs": "Rientra come {{name}}"
   },
+  "voice": {
+    "male": "Voce maschile",
+    "female": "Voce femminile",
+    "mixed": "Voci miste",
+    "unknown": "Voce {{n}}"
+  },
   "party": {
     "hitGreat": "OTTIMO!",
     "hitAwesome": "FANTASTICO!",
@@ -296,8 +302,6 @@
     "browseSongs": "Sfoglia le canzoni",
     "skipOutro": "Salta outro »",
     "skipInterruption": "Salta interruzione »",
-    "duetP1": "Giocatore 1",
-    "duetP2": "Giocatore 2",
     "duetOn": "Duetto",
     "duetOff": "Duetto",
     "scriptNative": "Testo nella scrittura originale",

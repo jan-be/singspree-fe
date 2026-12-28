@@ -265,6 +265,12 @@
     "backInButton": "다시 들어가기",
     "backInAs": "{{name}}(으)로 다시 들어가기"
   },
+  "voice": {
+    "male": "남성 보컬",
+    "female": "여성 보컬",
+    "mixed": "혼성",
+    "unknown": "보컬 {{n}}"
+  },
   "party": {
     "hitGreat": "좋아요!",
     "hitAwesome": "대박!",
@@ -294,8 +300,6 @@
     "browseSongs": "노래 둘러보기",
     "skipOutro": "아웃트로 건너뛰기 »",
     "skipInterruption": "중단 구간 건너뛰기 »",
-    "duetP1": "플레이어 1",
-    "duetP2": "플레이어 2",
     "duetOn": "듀엣",
     "duetOff": "듀엣",
     "scriptNative": "가사를 원래 문자로 보기",

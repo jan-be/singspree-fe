@@ -275,6 +275,12 @@
     "backInButton": "العودة إلى الحفلة",
     "backInAs": "العودة باسم {{name}}"
   },
+  "voice": {
+    "male": "صوت رجالي",
+    "female": "صوت نسائي",
+    "mixed": "أصوات مختلطة",
+    "unknown": "الصوت {{n}}"
+  },
   "party": {
     "hitGreat": "رائع",
     "hitAwesome": "مذهل",
@@ -304,8 +310,6 @@
     "browseSongs": "تصفح الأغاني",
     "skipOutro": "تخطي الخاتمة »",
     "skipInterruption": "تخطي الفاصل »",
-    "duetP1": "اللاعب 1",
-    "duetP2": "اللاعب 2",
     "duetOn": "ثنائي",
     "duetOff": "ثنائي",
     "scriptNative": "كلمات الأغنية بخطها الأصلي",

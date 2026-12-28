@@ -265,6 +265,12 @@
     "backInButton": "Vào lại",
     "backInAs": "Vào lại với tên {{name}}"
   },
+  "voice": {
+    "male": "Giọng nam",
+    "female": "Giọng nữ",
+    "mixed": "Nam và\u00a0nữ",
+    "unknown": "Giọng {{n}}"
+  },
   "party": {
     "hitGreat": "HAY LẮM!",
     "hitAwesome": "TUYỆT VỜI!",
@@ -294,8 +300,6 @@
     "browseSongs": "Xem các bài hát",
     "skipOutro": "Bỏ qua phần kết »",
     "skipInterruption": "Bỏ qua đoạn ngắt quãng »",
-    "duetP1": "Người chơi 1",
-    "duetP2": "Người chơi 2",
     "duetOn": "Song ca",
     "duetOff": "Song ca",
     "scriptNative": "Lời bài hát bằng chữ viết gốc",

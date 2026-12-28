@@ -267,6 +267,12 @@
     "backInButton": "Voltar para a festa",
     "backInAs": "Voltar como {{name}}"
   },
+  "voice": {
+    "male": "Voz\u00a0de homem",
+    "female": "Voz\u00a0de mulher",
+    "mixed": "Vozes mistas",
+    "unknown": "Voz {{n}}"
+  },
   "party": {
     "hitGreat": "ÓTIMO!",
     "hitAwesome": "INCRÍVEL!",
@@ -296,8 +302,6 @@
     "browseSongs": "Explorar músicas",
     "skipOutro": "Pular outro »",
     "skipInterruption": "Pular interrupção »",
-    "duetP1": "Jogador 1",
-    "duetP2": "Jogador 2",
     "duetOn": "Dueto",
     "duetOff": "Dueto",
     "scriptNative": "Letra na escrita original",

@@ -6,9 +6,7 @@ import { DEFAULT_DIFFICULTY, DIFFICULTIES, TOLERANCE, type Difficulty } from '..
 import { NAME_MAX, nameProblem, type ExtraMicSlot, type ExtraSingerState } from '../logic/extraSingers';
 import { useCloseOnPressOutside } from '../logic/useCloseOnPressOutside';
 import type { VoiceLinkState } from '../logic/voiceLink';
-
-/** Which of a duet's two parts */
-export type DuetPart = 1 | 2;
+import { VOICE_CHOICES, choiceOf, partOrder, partText, voicesOf, type DuetPart, type Singers, type VoiceChoice } from '../logic/voices';
 
 /** An extra microphone's state: its singer's (extraSingers.ts), or the page's 'sameDevice' (two on one input) */
 export type ExtraMicState = ExtraSingerState | { phase: 'off'; error: 'sameDevice'; stats: null };
@@ -33,8 +31,11 @@ export interface MicSettingsProps {
   };
   /** whether it is this page's own singer; left out: somebody else here is */
   me?: { on: boolean; onChange: (on: boolean) => void };
-  /** a duet on stage: the part sung into it */
-  part?: { value: DuetPart; onChange: (part: DuetPart) => void };
+  /** a duet on stage: the part sung into it, and whose the two are */
+  part?: { value: DuetPart; onChange: (part: DuetPart) => void; singers: Singers };
+  /** the voice its singer picked for themselves, which gives them their part of a duet */
+  choice: VoiceChoice | null;
+  onChoice: (choice: VoiceChoice | null) => void;
   color: number;
   onColor: (hue: number) => void;
   difficulty: Difficulty;
@@ -57,10 +58,11 @@ const voiceLine = ({ on, link }: MicVoice, micActive: boolean, t: TFunction): [t
 
 /**
  * What there is to set for one microphone, inside its tile (MicPicker.tsx): who
- * sings into it, their part of a duet, their colour and difficulty, and whether
- * their voice comes out of the speakers.
+ * sings into it, their colour and voice, their difficulty, and whether they
+ * come out of the speakers. The voice is theirs on every song; with a duet on
+ * stage its two parts are in that row, called by whose voices they are.
  */
-const MicSettings = ({ name, me, part, color, onColor, difficulty, onDifficulty, voice, micActive, state }: MicSettingsProps) => {
+const MicSettings = ({ name, me, part, choice, onChoice, color, onColor, difficulty, onDifficulty, voice, micActive, state }: MicSettingsProps) => {
   const { t, i18n } = useTranslation();
   const id = useId();
   const field = useRef<HTMLInputElement>(null);
@@ -86,8 +88,14 @@ const MicSettings = ({ name, me, part, color, onColor, difficulty, onDifficulty,
         : state?.error ? t(`mic.error.${state.error}`) : null;
   const voiceState = voice && voiceLine(voice, micActive, t);
   const at = DIFFICULTIES.indexOf(difficulty);
-  // The colour it has, in the row of the duet's parts, without a duet beside the difficulty's slider; a press on it puts
-  // all of them in that row's place until one is chosen
+  const voices = part && voicesOf(part.singers);
+  const options = part && voices
+    ? partOrder(voices).map(p => ({
+      key: `part ${p}`, text: partText(t, p, voices), name: part.singers[p]?.name, on: part.value === p,
+      press: () => { part.onChange(p); const own = choiceOf(p, voices); if (own && own !== choice) onChoice(own); },
+    }))
+    : VOICE_CHOICES.map(v => ({ key: v, text: t(`voice.${v}`), name: null, on: choice === v, press: () => onChoice(choice === v ? null : v) }));
+  // The colour it has, in the voices' row; a press on it puts all of them in that row's place until one is chosen
   const dot = (
     <button
       type="button"
@@ -153,22 +161,22 @@ const MicSettings = ({ name, me, part, color, onColor, difficulty, onDifficulty,
       {error && <p role="alert" className="text-xs leading-snug text-red-400">{error}</p>}
       {state?.phase === 'starting' && <p className="text-xs text-neon-cyan">{t('mic.starting')}</p>}
 
-      {part && choosing && <div className="flex items-center h-7">{choices}</div>}
-      {part && !choosing && (
-        <div role="group" aria-label={t('party.whichPart')} className="flex items-center gap-1.5" data-mic-part="">
+      {choosing ? <div className="flex items-center h-8">{choices}</div> : (
+        <div role="group" aria-label={t('party.whichPart')} className="flex items-center gap-1" data-mic-part="">
           {dot}
-          {([1, 2] as const).map(p => (
+          {options.map(({ key, text, name: sungBy, on, press }) => (
             <button
-              key={p}
+              key={key}
               type="button"
-              aria-pressed={part.value === p}
-              title={t(p === 2 ? 'party.duetP2' : 'party.duetP1')}
-              onClick={() => part.onChange(p)}
-              className={`flex-1 min-w-0 h-7 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
-                part.value === p ? 'fill-hot' : 'bg-white/[0.08] text-white/80 hover:bg-white/[0.14]'
+              aria-pressed={on}
+              title={sungBy ? `${text} · ${sungBy}` : undefined}
+              onClick={press}
+              className={`flex-1 min-w-0 min-h-8 py-0.5 rounded-lg text-[10px] leading-[1.15] font-semibold cursor-pointer transition-colors ${
+                on ? 'fill-hot' : 'bg-white/[0.08] text-white/80 hover:bg-white/[0.14]'
               }`}
             >
-              P{p}
+              {/* (a word a line: the narrowest tile leaves each button 48 px) */}
+              <span className="block w-min mx-auto break-keep">{text}</span>
             </button>
           ))}
         </div>
@@ -181,22 +189,17 @@ const MicSettings = ({ name, me, part, color, onColor, difficulty, onDifficulty,
             <span aria-hidden="true" data-difficulty-level="" className="text-white font-semibold">{t(`difficulty.${difficulty}`)}</span>
           </div>
           {/* (left to right in every language: easiest to hardest, the track's fill with it) */}
-          <div className="flex items-center gap-2.5 h-7">
-            {!part && choosing ? choices : (
-              <>
-              <input
-                type="range" min="0" max={DIFFICULTIES.length - 1} step="1" value={at}
-                onChange={e => onDifficulty(DIFFICULTIES[Number(e.target.value)] ?? DEFAULT_DIFFICULTY)}
-                dir="ltr"
-                aria-labelledby={`${id}-level`}
-                aria-valuetext={t(`difficulty.${difficulty}`)}
-                data-difficulty-slider=""
-                className="range block flex-1 min-w-0"
-                style={{ '--v': `${(at / (DIFFICULTIES.length - 1)) * 100}%`, '--accent': 'var(--color-neon-green)' }}
-              />
-                {!part && dot}
-              </>
-            )}
+          <div className="flex items-center h-7">
+            <input
+              type="range" min="0" max={DIFFICULTIES.length - 1} step="1" value={at}
+              onChange={e => onDifficulty(DIFFICULTIES[Number(e.target.value)] ?? DEFAULT_DIFFICULTY)}
+              dir="ltr"
+              aria-labelledby={`${id}-level`}
+              aria-valuetext={t(`difficulty.${difficulty}`)}
+              data-difficulty-slider=""
+              className="range block flex-1 min-w-0"
+              style={{ '--v': `${(at / (DIFFICULTIES.length - 1)) * 100}%`, '--accent': 'var(--color-neon-green)' }}
+            />
           </div>
         </div>
       )}

@@ -267,6 +267,12 @@
     "backInButton": "Bumalik sa party",
     "backInAs": "Bumalik bilang {{name}}"
   },
+  "voice": {
+    "male": "Boses lalaki",
+    "female": "Boses babae",
+    "mixed": "Halo-halo",
+    "unknown": "Boses {{n}}"
+  },
   "party": {
     "hitGreat": "MAGALING!",
     "hitAwesome": "NAPAKAGALING!",
@@ -296,8 +302,6 @@
     "browseSongs": "Mag-browse ng mga kanta",
     "skipOutro": "Laktawan ang Outro »",
     "skipInterruption": "Laktawan ang Interruption »",
-    "duetP1": "Manlalaro 1",
-    "duetP2": "Manlalaro 2",
     "duetOn": "Duet",
     "duetOff": "Duet",
     "scriptNative": "Lyrics sa orihinal na sulat",

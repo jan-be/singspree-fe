@@ -161,7 +161,7 @@ import type { DialogShare } from "../components/ShareDialog";
 import type { QueueEntry } from "../components/QueuePanel";
 import type { QueueSong } from "../components/QueueAddSong";
 import type { LatencyStore } from "../components/MicPanel";
-import type { DuetPart } from "../components/MicSettings";
+import { loadVoice, partFor, partText, storeVoice, voicesOf, type DuetPart, type Singers, type VoiceChoice } from "../logic/voices";
 import type { ExtraMicState } from "../components/MicSettings";
 import type { YouTubePlayer } from "../types/youtube";
 import type {
@@ -1493,6 +1493,10 @@ const PartyPage = () => {
   // server (player:part); every player's is kept for the stage tags. The host's duet switch is the party's: joiners
   // follow it (song:lyrics_loaded / party:state carry it).
   const [parts, setParts] = useState<Record<string, DuetPart>>({});
+  // Whose the parts are in the original (null: the server does not know), and the voice picked here (logic/voices.ts)
+  const [singers, setSingers] = useState<Singers | null>(null);
+  const partVoices = useMemo(() => voicesOf(singers), [singers]);
+  const [singVoice, setSingVoice] = useState(loadVoice);
   const partsRef = useRef(parts);
   const partOf = (id: string): DuetPart => partsRef.current[id] ?? 1;
   const [playerParts, setPlayerParts] = useState<Record<string, number>>({});
@@ -2291,6 +2295,7 @@ const PartyPage = () => {
             octaves: jsonObj.data.octaves,
           };
           setHasDuetLyrics(!!jsonObj.data.duetLyrics);
+          setSingers(jsonObj.data.singers ?? null);
           const script = scriptChoice(jsonObj.data.lyricsScripts, {
             locale: i18n.language, language: jsonObj.data.language, saved: loadScriptChoices(),
           });
@@ -2593,10 +2598,11 @@ const PartyPage = () => {
     if (name) setPlayerParts(prev => ({ ...prev, [name]: part }));
   }, []);
 
-  const partName = (part: number) => t(part === 2 ? 'party.duetP2' : 'party.duetP1');
-  const duetSinger = (part: number) => lyricDataRef.current?.duetSingers?.[part === 1 ? 'p1' : 'p2'];
-  /** "Player 2 · you, Bea · Kiki Dee": the part's label on the stage, with who sings it on this page, and on the recording (last: those can be eleven, and the line is cut) */
-  const partLabel = (part: number) => {
+  const partName = (part: number) => partText(t, part === 2 ? 2 : 1, partVoices);
+  // (the server's names first: some charts have the two the wrong way round, or "Male" for a name)
+  const duetSinger = (part: DuetPart) => (singers ? singers[part]?.name : lyricDataRef.current?.duetSingers?.[part === 1 ? 'p1' : 'p2']) ?? null;
+  /** "Female voice · you, Bea · Kiki Dee": the part's label on the stage, with who sings it on this page, and on the recording (last: those can be eleven, and the line is cut) */
+  const partLabel = (part: DuetPart) => {
     const name = duetSinger(part);
     const here = !duetMode ? [] : [...(extraMics.some(m => m.first) ? [] : [{ id: '', name: t('party.you') }]), ...extraMics].filter(m => (parts[m.id] ?? 1) === part);
     return `${partName(part)}${here.length ? ` · ${here.map(m => m.name).join(', ')}` : ''}${name ? ` · ${name}` : ''}`;
@@ -2677,6 +2683,8 @@ const PartyPage = () => {
     setPlayerDifficulties(prev => ({ ...prev, [currentUserNameRef.current]: level }));
     if (wssRef.current) sendPlayerDifficulty(wssRef.current, level);
   }, []);
+
+  const handleSingVoiceChange = useCallback((voice: VoiceChoice | null) => { setSingVoice(voice); storeVoice(voice); }, []);
 
   // "Save recordings" switched: off drops the take of the song on
   // (nothing of it is uploaded) and records nothing more; on records the rest
@@ -3275,20 +3283,25 @@ const PartyPage = () => {
     for (const { singer } of extraSingersRef.current.values()) singer.close();
     extraSingersRef.current.clear();
   }, []);
-  // A duet: whoever sings here without a part yet gets the one fewer here sing (two microphones: one each)
+  // A duet: whoever sings here without a part yet gets the one their voice says, and the others then the one fewer here
+  // sing (two microphones: one each)
   useEffect(() => {
     if (!duetMode) return;
     const first = extraMics.find(m => m.first);
     const here = [first?.id ?? '', ...extraMics.filter(m => m !== first).map(m => m.id)];
     const singing = (part: DuetPart) => here.filter(id => partsRef.current[id] === part).length;
-    for (const id of here) if (!partsRef.current[id]) setPart(id, singing(2) < singing(1) ? 2 : 1);
-  }, [duetMode, extraMics, parts, setPart]);
-  // ...and somebody who sings here alone is asked for theirs: the others are on devices of their own
+    const given = new Map(here.map(id => [id, partFor(id ? extraMics.find(m => m.id === id)?.voice : singVoice, partVoices)]));
+    const without = here.filter(id => !partsRef.current[id]);
+    for (const id of without) { const part = given.get(id); if (part) setPart(id, part); }
+    for (const id of without) if (!given.get(id)) setPart(id, singing(2) < singing(1) ? 2 : 1);
+  }, [duetMode, extraMics, parts, setPart, singVoice, partVoices]);
+  // ...and somebody who sings here alone and has not said is asked for theirs: the others are on devices of their own
   useEffect(() => {
     if (!duetMode || !micActive || partAskedRef.current) return;
     partAskedRef.current = true;
-    if (!extraMicsRef.current.some(m => !m.first)) setPartPrompt(true);
-  }, [duetMode, micActive, parts]);
+    const mics = extraMicsRef.current;
+    if (!mics.some(m => !m.first) && !partFor(mics.length ? mics[0]!.voice : singVoice, partVoices)) setPartPrompt(true);
+  }, [duetMode, micActive, parts, singVoice, partVoices]);
   // The extra microphones' voices on the speakers follow their switches
   useEffect(() => {
     for (const [id, { singer }] of extraSingersRef.current) singer.setVoice(voices.extraReady && voices.extrasOut.includes(id));
@@ -4346,7 +4359,7 @@ const PartyPage = () => {
       }}
       scores={{
         store: live, scores: serverScores, colors: playerColors, avatars: playerAvatars, me: currentUserName,
-        parts: playerParts, difficulties: playerDifficulties, duet: duetMode,
+        parts: playerParts, difficulties: playerDifficulties, duet: duetMode, voices: partVoices,
       }}
       mixer={isHost ? {
         volume, onVolumeChange: handleVolumeChange,
@@ -4411,12 +4424,10 @@ const PartyPage = () => {
   const watch = watchLayout != null;
   const boxed = watch && !stageFullscreen && !stageWide;
   const canSwitchDuet = hasDuetLyrics && canControl;
-  const stageDuet = canSwitchDuet && tvAppWithoutMic();
   const scriptButton = duetMode && hasDuetLyrics ? null : lyricsScript.tag;
-  // What the microphone panel has of a duet, on a song that is one or can be
-  const duetPanel = duetMode || canSwitchDuet ? {
-    on: duetMode,
-    onToggle: canSwitchDuet ? handleDuetToggle : undefined,
+  // What the microphone panel has of a duet, while one is on stage
+  const duetPanel = duetMode ? {
+    singers: singers ?? {},
     parts,
     onPart: (id: string, part: DuetPart) => { setPart(id, part); setPartPrompt(false); },
     ask: partPrompt,
@@ -4562,6 +4573,8 @@ const PartyPage = () => {
         latency={latencyStore}
         difficulty={difficulty}
         onDifficultyChange={handleDifficultyChange}
+        singVoice={singVoice}
+        onSingVoiceChange={handleSingVoiceChange}
         saveRecordings={saveRecordings}
         onSaveRecordingsChange={handleSaveRecordingsChange}
         camera={cameraProps}
@@ -4798,6 +4811,7 @@ const PartyPage = () => {
             parts={playerParts}
             difficulties={playerDifficulties}
             duet={duetMode}
+            voices={partVoices}
           />
 
           {/* No box around the highway: its backdrop fades into the video on
@@ -4821,9 +4835,10 @@ const PartyPage = () => {
                 songKey={songKey}
               />
             </div>
-            {/* The lyrics' script (anyone, for their own screen: 晴天 / Qing Tian). Duet: the host switches
-                the stage to two parts (joiners follow) in the microphone panel; only our TV app has none */}
-            {(scriptButton || stageDuet) && (
+            {/* The lyrics' script (anyone, for their own screen: 晴天 / Qing Tian). Duet: the host and co-hosts
+                switch the stage to two parts (joiners follow, and see that it is one); who sings which is
+                chosen in the microphone panel */}
+            {(scriptButton || canSwitchDuet || duetMode) && (
               <div data-qr-clear="" className="absolute top-2 right-[max(0.75rem,var(--qr-room,0px))] rtl:right-auto rtl:left-[max(0.75rem,var(--qr-room,0px))] z-30 flex items-center gap-1.5">
                 {scriptButton && (
                   <button
@@ -4835,8 +4850,11 @@ const PartyPage = () => {
                     {lyricsScript.on ? SCRIPT_LABELS.Latn : SCRIPT_LABELS[scriptButton]}
                   </button>
                 )}
-                {stageDuet && (
+                {canSwitchDuet ? (
                   <button
+                    type="button"
+                    aria-pressed={duetMode}
+                    data-duet=""
                     onClick={handleDuetToggle}
                     className={`flex items-center gap-1.5 h-7 px-3 text-xs font-medium rounded-full transition-colors cursor-pointer ${
                       duetMode
@@ -4848,6 +4866,11 @@ const PartyPage = () => {
                     <DuetIcon className={duetMode ? 'text-[#ff7ade]' : undefined} />
                     {duetMode ? t('party.duetOn') : t('party.duetOff')}
                   </button>
+                ) : duetMode && (
+                  <span className="flex items-center gap-1.5 h-7 px-3 text-xs font-medium rounded-full bg-[rgba(48,40,92,0.94)] text-white ring-1 ring-[#ff5cd6]/60">
+                    <DuetIcon className="text-[#ff7ade]" />
+                    {t('party.duetOn')}
+                  </span>
                 )}
               </div>
             )}
@@ -5186,7 +5209,7 @@ const PartyPage = () => {
               ))}
               <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-4">
                 {/* Share score image */}
-                <ShareCard songInfo={songInfoRef.current} scores={endScores} currentUserName={currentUserName} songId={activeSongId} playerColors={playerColors}
+                <ShareCard songInfo={songInfoRef.current} scores={endScores} currentUserName={currentUserName} songId={activeSongId} playerColors={playerColors} voices={partVoices}
                   take={endTake?.songId === activeSongId ? endTake : null} onVideo={setShareVideo}
                   play={currentPlayRef.current && { ...currentPlayRef.current, partyId }} />
   

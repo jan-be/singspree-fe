@@ -267,6 +267,12 @@
     "backInButton": "Tillbaka in",
     "backInAs": "Tillbaka som {{name}}"
   },
+  "voice": {
+    "male": "Mans\u00adröst",
+    "female": "Kvinno\u00adröst",
+    "mixed": "Blandat",
+    "unknown": "Röst {{n}}"
+  },
   "party": {
     "hitGreat": "TOPPEN!",
     "hitAwesome": "GRYMT!",
@@ -296,8 +302,6 @@
     "browseSongs": "Bläddra bland låtar",
     "skipOutro": "Hoppa över outro »",
     "skipInterruption": "Hoppa över avbrott »",
-    "duetP1": "Spelare 1",
-    "duetP2": "Spelare 2",
     "duetOn": "Duett",
     "duetOff": "Duett",
     "scriptNative": "Sångtext i originalskrift",

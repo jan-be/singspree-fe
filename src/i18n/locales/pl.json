@@ -271,6 +271,12 @@
     "backInButton": "Wróć na imprezę",
     "backInAs": "Wróć jako {{name}}"
   },
+  "voice": {
+    "male": "Głos męski",
+    "female": "Głos żeński",
+    "mixed": "Głosy miesza\u00adne",
+    "unknown": "Głos {{n}}"
+  },
   "party": {
     "hitGreat": "ŚWIETNIE!",
     "hitAwesome": "REWELACJA!",
@@ -300,8 +306,6 @@
     "browseSongs": "Przeglądaj piosenki",
     "skipOutro": "Pomiń outro »",
     "skipInterruption": "Pomiń przerwę »",
-    "duetP1": "Gracz 1",
-    "duetP2": "Gracz 2",
     "duetOn": "Duet",
     "duetOff": "Duet",
     "scriptNative": "Tekst w oryginalnym piśmie",

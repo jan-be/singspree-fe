@@ -267,6 +267,12 @@
     "backInButton": "Geri dön",
     "backInAs": "{{name}} olarak geri dön"
   },
+  "voice": {
+    "male": "Erkek sesi",
+    "female": "Kadın sesi",
+    "mixed": "Karışık",
+    "unknown": "Ses {{n}}"
+  },
   "party": {
     "hitGreat": "HARİKA!",
     "hitAwesome": "MUHTEŞEM!",
@@ -296,8 +302,6 @@
     "browseSongs": "Şarkılara göz at",
     "skipOutro": "Kapanışı Atla »",
     "skipInterruption": "Arayı Atla »",
-    "duetP1": "Oyuncu 1",
-    "duetP2": "Oyuncu 2",
     "duetOn": "Düet",
     "duetOff": "Düet",
     "scriptNative": "Şarkı sözleri özgün yazısıyla",

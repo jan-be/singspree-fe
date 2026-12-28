@@ -1,9 +1,9 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { DuetIcon, MicIcon, MicOffIcon, Spinner } from './Icons';
+import { MicIcon, MicOffIcon, Spinner } from './Icons';
 import PingIndicator from './PingIndicator';
 import MicPicker, { threeColumns, type MicTile } from './MicPicker';
-import MicSettings, { type ExtraMicState, type MicVoice, type DuetPart } from './MicSettings';
+import MicSettings, { type ExtraMicState, type MicVoice } from './MicSettings';
 import { PLAYER_COLOR_PALETTE } from '../logic/playerColor';
 import { DEFAULT_DIFFICULTY, type Difficulty } from '../logic/difficulty';
 import { canScout } from '../logic/micScout';
@@ -12,6 +12,7 @@ import { useCloseOnPressOutside } from '../logic/useCloseOnPressOutside';
 import { useStoreValue } from '../logic/valueStore';
 import { connectedMics, deviceKey, micName, nameProblem, namedMic, newExtraMic, numbered, type ExtraMicSlot } from '../logic/extraSingers';
 import type { MicPhase, MicStats } from '../logic/MicrophoneInput';
+import type { DuetPart, Singers, VoiceChoice } from '../logic/voices';
 import { useAuth } from '../logic/AuthContext';
 import type { ValueStore } from '../logic/valueStore';
 import { TOUR_CAP } from './PartyTour';
@@ -19,8 +20,8 @@ import { TOUR_CAP } from './PartyTour';
 /**
  * Microphone panel (top right): join / leave singing, your latency, and every
  * microphone as a tile (MicPicker.tsx) that has all there is to set for it
- * (MicSettings.tsx): who sings into it, their colour and difficulty, and
- * whether their voice comes out of the speakers.
+ * (MicSettings.tsx): who sings into it, their colour, voice and difficulty,
+ * and whether they come out of the speakers.
  *
  * A press on a tile and that microphone sings, another press and it is off. The
  * first is this page's own input, each further one an added singer. Into the
@@ -65,11 +66,10 @@ export interface MultiMic {
   onSlotsChange: (slots: ExtraMicSlot[]) => void;
 }
 
-/** A duet in the panel: whether two parts are on stage, and who sings which */
+/** A duet on stage, in the panel: who sings which part */
 export interface DuetPanel {
-  on: boolean;
-  /** the host's and co-hosts' switch, where the song has one part and two */
-  onToggle?: () => void;
+  /** whose the parts are in the original */
+  singers: Singers;
   /** the parts here, by the microphone's slot ('' this page's own singer; none: the first) */
   parts: Readonly<Record<string, DuetPart>>;
   onPart: (id: string, part: DuetPart) => void;
@@ -95,7 +95,7 @@ export interface MicPanelProps {
   deviceId: string | null;
   onDeviceChange: (deviceId: string | null) => void;
   multiMic?: MultiMic;
-  /** left out: the song is no duet (or not this person's to make one) */
+  /** left out: one part is on stage */
   duet?: DuetPanel;
   ownColor: number;
   onColorChange: (hue: number) => void;
@@ -103,6 +103,9 @@ export interface MicPanelProps {
   onOpenChange?: (open: boolean) => void;
   difficulty?: Difficulty;
   onDifficultyChange?: (level: Difficulty) => void;
+  /** the voice this page's own singer picked */
+  singVoice: VoiceChoice | null;
+  onSingVoiceChange: (choice: VoiceChoice | null) => void;
   saveRecordings?: boolean;
   onSaveRecordingsChange?: (on: boolean) => void;
   /** the voices on the host's speakers, each microphone's by its slot's id ('' this page's own singer); left out: the party has none */
@@ -128,7 +131,7 @@ const MicPanel = ({
   micActive, micPhase = null, micError = null, onJoin, onLeave, statsRef,
   deviceId, onDeviceChange, multiMic, duet,
   ownColor, onColorChange, latency, onOpenChange,
-  difficulty = DEFAULT_DIFFICULTY, onDifficultyChange,
+  difficulty = DEFAULT_DIFFICULTY, onDifficultyChange, singVoice, onSingVoiceChange,
   saveRecordings = true, onSaveRecordingsChange, voice, tourOpen = false,
 }: MicPanelProps) => {
   const { t } = useTranslation();
@@ -264,7 +267,9 @@ const MicPanel = ({
         on: !slot,
         onChange: on => { if (!on) setSlots([addMic(null, true), ...slots]); else if (slot?.first) setSlots(further); else if (slot) beYou(slot.deviceId, slot); },
       }}
-      part={duet?.on ? { value: duet.parts[slot?.id ?? ''] ?? 1, onChange: part => duet.onPart(slot?.id ?? '', part) } : undefined}
+      part={duet && { value: duet.parts[slot?.id ?? ''] ?? 1, onChange: part => duet.onPart(slot?.id ?? '', part), singers: duet.singers }}
+      choice={slot ? slot.voice ?? null : singVoice}
+      onChoice={choice => { if (slot) change(slot, { voice: choice ?? undefined }); else onSingVoiceChange(choice); }}
       color={slot ? slot.color ?? ownColor : ownColor}
       onColor={hue => { if (slot) change(slot, { color: hue }); else onColorChange(hue); }}
       difficulty={slot?.difficulty ?? difficulty}
@@ -380,13 +385,6 @@ const MicPanel = ({
           </button>
           {micPhase === 'loading' && <p className="text-xs text-white/50 -mt-2">{t('mic.firstTime')}</p>}
           {micError && !starting && <p role="alert" className="text-xs text-red-400 -mt-2">{t(`mic.error.${micError}`)}</p>}
-
-          {duet?.onToggle && (
-            <div className="flex items-center justify-between gap-3" title={t(duet.on ? 'party.switchSolo' : 'party.switchDuet')}>
-              <span id="mic-duet" className="flex items-center gap-1.5 text-xs text-white/70"><DuetIcon size={14} />{t('party.duetOn')}</span>
-              <button type="button" role="switch" aria-checked={duet.on} aria-labelledby="mic-duet" data-duet="" onClick={duet.onToggle} className="switch" />
-            </div>
-          )}
 
           {devices && <MicPicker tiles={tiles} singing={micActive} disabled={starting} quiet={tourOpen} onPress={press} t={t} />}
           {devices && !mics.length && canScout() && !!navigator.mediaDevices?.getUserMedia && !starting && (

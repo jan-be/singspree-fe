@@ -267,6 +267,12 @@
     "backInButton": "Revenir dans la fête",
     "backInAs": "Revenir en tant que {{name}}"
   },
+  "voice": {
+    "male": "Voix d’homme",
+    "female": "Voix\u00a0de femme",
+    "mixed": "Voix mixtes",
+    "unknown": "Voix {{n}}"
+  },
   "party": {
     "hitGreat": "SUPER !",
     "hitAwesome": "GÉNIAL !",
@@ -296,8 +302,6 @@
     "browseSongs": "Parcourir les chansons",
     "skipOutro": "Passer l'outro »",
     "skipInterruption": "Passer l'interruption »",
-    "duetP1": "Joueur 1",
-    "duetP2": "Joueur 2",
     "duetOn": "Duo",
     "duetOff": "Duo",
     "scriptNative": "Paroles dans leur écriture d’origine",
