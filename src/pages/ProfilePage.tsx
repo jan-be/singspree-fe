@@ -9,6 +9,7 @@ import LevelBadge from '../components/LevelBadge';
 import Avatar from '../components/Avatar';
 import { useAvatarEditor } from '../components/AvatarEditor';
 import ReportPerson from '../components/ReportPerson';
+import SignInLink from '../components/SignInLink';
 import { BlockPerson } from '../components/BlockedPeople';
 import { useBlocked } from '../logic/blocks';
 import { LockIcon, DuetIcon as FriendsIcon, PauseIcon, PlayIcon, Spinner } from '../components/Icons';
@@ -383,7 +384,7 @@ const FriendButton = ({ username, relation, onChange, compact = false }: { usern
   const b = compact ? { primary: sm(btn.primary), quiet: sm(btn.quiet), danger: sm(btn.danger) } : btn;
   if (!user) {
     // (back signed in, the button is here: a link alone never sends or accepts a request)
-    return <Link to={`/login?next=${encodeURIComponent(`/u/${username}?add=1`)}`} className={b.primary}>{t('friends.add')}</Link>;
+    return <SignInLink className={b.primary}>{t('friends.add')}</SignInLink>;
   }
   const act = (fn: (username: string) => Promise<Relation>) => async () => {
     setBusy(true);

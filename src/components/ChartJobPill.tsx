@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { forget, useTrackedChartJobs, type TrackedChartJob } from "../logic/chartJobTracker";
 import { addJobToParty, usePartyChartState } from "../logic/partyChartJobs";
 import { trackPick } from "../logic/track";
@@ -18,10 +18,10 @@ const MAX_SHOWN = 2;
  * drawer and the lyrics; elsewhere at the bottom of the screen. Solid tints,
  * no backdrop blur: on the party page it floats over the playing video.
  */
-const ChartJobPill = () => {
+/** `pathname`: the page's (under the sign-in popup the address is the popup's) */
+const ChartJobPill = ({ pathname }: { pathname: string }) => {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { pathname } = useLocation();
   const { entries, focused } = useTrackedChartJobs();
   const canAdd = usePartyChartState(s => s.canAdd && s.maxPending > 0);
   const inParty = pathname.startsWith('/sing/');

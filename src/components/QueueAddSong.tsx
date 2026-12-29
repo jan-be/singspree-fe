@@ -83,7 +83,6 @@ const QueueAddSong = ({ onAdd, onAddJob, pendingCount = 0, queuedIds, suggestFro
       suggestionsLabel={t('queue.suggestions')}
       searchScope="queue"
       placeholder={t('queue.searchOrPaste')}
-      signInNewTab
       chart={{
         onJob: onAddJob,
         handedText: t('queue.chartAdded'),

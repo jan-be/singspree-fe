@@ -17,6 +17,7 @@ import StarRating from "./StarRating";
 import AiBadge from "./AiBadge";
 import { InListMark } from "./SongPicker";
 import { startSongDrag, endSongDrag } from "../logic/songDrag";
+import SignInLink from "./SignInLink";
 import { SparklesIcon, ThumbIcon } from "./Icons";
 
 const NO_LIMITS = { chars: 500, voiceSeconds: 30 };
@@ -64,7 +65,6 @@ const SongInfo = ({ songId, song, social, onSocial, onArtist }: {
 }) => {
   const { t, i18n } = useTranslation();
   const { best } = useAuth();
-  const location = useLocation();
   const names = useSongNames()(song ?? {});
   const mine = best[songId];
   const { cast, askSignIn } = useVote(social, update => onSocial(s => ({ ...s, ...update(s) })), vote => setVote(songId, vote));
@@ -161,9 +161,7 @@ const SongInfo = ({ songId, song, social, onSocial, onArtist }: {
           // (under the buttons, towards the side they have room on: a phone has them at the page's left)
           <div className="pop absolute left-0 lg:left-auto lg:right-0 rtl:left-auto rtl:right-0 lg:rtl:right-auto lg:rtl:left-0 top-full mt-2 z-30 w-60 p-3 text-sm text-white/85">
             <p className="m-0">{t('watch.signInToLike')}</p>
-            <a href={`/login?next=${encodeURIComponent(location.pathname)}`} target="_blank" rel="noopener" className="btn btn-sm btn-primary no-underline mt-2">
-              {t('auth.signIn')}
-            </a>
+            <SignInLink className="btn btn-sm btn-primary no-underline mt-2">{t('auth.signIn')}</SignInLink>
           </div>
         )}
       </div>

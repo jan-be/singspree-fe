@@ -25,7 +25,7 @@ import { createSingingGate } from './singingGate';
 import { toChartKey } from './songKey';
 import { createRecordingVoice, type RecordingVoice } from './recordingVoice';
 import type { SongPitch } from './songPitch';
-import { keepWebSocket, sendPartyJoin, sendPartyLeave, sendPingReply, sendPlayerColor, sendPlayerDifficulty, sendPlayerName, sendPlayerNote, sendPlayerPart, sendRtcSignal } from './WebsocketHandling';
+import { keepWebSocket, sendPartyJoin, sendPartyLeave, sendPingReply, sendPlayerColor, sendPlayerDifficulty, sendPlayerName, sendPlayerNote, sendPlayerPart, sendPlayerSinging, sendRtcSignal } from './WebsocketHandling';
 import { socketUrl } from './sites';
 import { randomId } from './sessionId';
 import { MIC_GUEST_KEY } from './partySession';
@@ -128,6 +128,8 @@ export interface ExtraSinger {
   closeMic(): void;
   /** the seat goes by this name from now on, with its points (a microphone gets its singer's name) */
   rename(name: string): void;
+  /** whether it is on, for the party's boards */
+  setSinging(on: boolean): void;
   /** the duet part it sings: scored against that one from now on */
   setPart(part: number): void;
   /** song playing or paused: the pipeline runs or idles, like the page's own */
@@ -358,6 +360,7 @@ export function createExtraSinger({ slot, partyId, songTime, chart = () => undef
   let level = slot.difficulty; // (a rejoin keeps it)
   let name = slot.name;
   let color = slot.color;
+  let singing = false; // (its seat is there with the page's microphone off too)
   let state: ExtraSingerState = { phase: 'off', error: null, stats: null };
   const set = (patch: Partial<ExtraSingerState>) => { state = { ...state, ...patch }; onState(state); };
   // talk near this microphone goes on without its pitch, like the page's own
@@ -391,7 +394,7 @@ export function createExtraSinger({ slot, partyId, songTime, chart = () => undef
         // the party takes no new people and the server could not tell this page is in it (a page from before this one)
         else if (m.type === 'error' && m.data?.code === 'joining_closed') set({ error: 'closed' });
       };
-      sendPartyJoin(sock, { partyId, username: name, isShowingVideo: false, color, difficulty: level, part: part(), guestId: slot.guestId, extra: true });
+      sendPartyJoin(sock, { partyId, username: name, isShowingVideo: false, color, difficulty: level, part: part(), guestId: slot.guestId, extra: true, singing });
     },
     onDown: () => { ws = null; },
   });
@@ -514,6 +517,11 @@ export function createExtraSinger({ slot, partyId, songTime, chart = () => undef
       if (next === color) return;
       color = next;
       if (ws && next !== null) sendPlayerColor(ws, { color: next });
+    },
+    setSinging(on: boolean) {
+      if (on === singing) return;
+      singing = on;
+      if (ws) sendPlayerSinging(ws, on);
     },
     rename(next: string) {
       if (next === name) return;

@@ -256,6 +256,8 @@ export interface PartyJoin {
   extra?: boolean;
   /** how many microphones are on at this page (sendPlayerMics) */
   mics?: number;
+  /** this seat's own microphone is on (sendPlayerSinging) */
+  singing?: boolean;
 }
 
 /** party:settings, each optional (sendPartySettings) */
@@ -308,10 +310,10 @@ export interface BatchNote {
 // `extra`: the server then leaves the page's account off its seat. The page's
 // guest id goes along with it, which lets it in while the party is closed to
 // new people: a microphone of a page already in the party is no newcomer.
-export const sendPartyJoin = (ws: ObjSocket, { partyId, username, isShowingVideo, color, part, difficulty, guestId, extra, mics }: PartyJoin) => {
+export const sendPartyJoin = (ws: ObjSocket, { partyId, username, isShowingVideo, color, part, difficulty, guestId, extra, mics, singing }: PartyJoin) => {
   ws.sendObj({
     type: "party:join",
-    data: { partyId, username, isShowingVideo, color, part, difficulty, mics, guestId: guestId ?? getGuestId(), ...(extra ? { extra: true, pageGuestId: getGuestId() } : {}) },
+    data: { partyId, username, isShowingVideo, color, part, difficulty, mics, singing, guestId: guestId ?? getGuestId(), ...(extra ? { extra: true, pageGuestId: getGuestId() } : {}) },
   });
 };
 
@@ -538,6 +540,11 @@ export const sendPlayerPart = (ws: ObjSocket, part: number) => {
 /** How many microphones are on at this page: the host's page starts a song as a duet or not by the whole party's (logic/duetDefault.ts) */
 export const sendPlayerMics = (ws: ObjSocket, count: number) => {
   ws.sendObj({ type: "player:mics", data: { count } });
+};
+
+/** Whether this seat's own microphone is on: every page's board has them from the song's start, at 0 points (logic/scoreStrip.ts) */
+export const sendPlayerSinging = (ws: ObjSocket, on: boolean) => {
+  ws.sendObj({ type: "player:singing", data: { on } });
 };
 
 /** The level I sing at: which of my scores counts (the server counts them all). */

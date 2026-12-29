@@ -11,15 +11,16 @@ import PartyPage from "./pages/PartyPage";
 import EntryPage from "./pages/EntryPage";
 import JoinPage from "./pages/JoinPage";
 import NotFoundPage from "./pages/NotFoundPage";
-import AuthPage from "./pages/AuthPage";
 import ProfilePage from "./pages/ProfilePage";
 import SettingsPage from "./pages/SettingsPage";
 import UnsubscribePage from "./pages/UnsubscribePage";
 import AdminPage from "./pages/AdminPage";
 import { useAuth } from "./logic/AuthContext";
 import ChartJobPill from "./components/ChartJobPill";
+import SignInDialog from "./components/SignInDialog";
 import ShareLanding from "./components/ShareLanding";
 import { landingDone, pendingLanding } from "./logic/shareLinks";
+import { isSignInPath, SignInOpen, type SignInState } from "./logic/signIn";
 
 /**
  * Sets the document title for a route. (Language is not part of the URL any
@@ -105,9 +106,22 @@ const SongRoute = () => {
   return <PartyPage />;
 };
 
-const MyRouter = () =>
-  <Router>
-    <Routes>
+/** Under the sign-in popup opened by itself */
+const HOME = { pathname: '/', search: '', hash: '', state: null, key: 'default' };
+
+/**
+ * Every page, and the sign-in popup over the one it was opened on
+ * (logic/signIn.ts): the page underneath is told its own address, so it stays
+ * mounted, a party with its song and microphones included. The popup opened
+ * by itself has the front page there.
+ */
+const Pages = () => {
+  const location = useLocation();
+  const signingIn = isSignInPath(location.pathname);
+  const under = signingIn ? (location.state as SignInState | null)?.background ?? HOME : location;
+  return <SignInOpen.Provider value={signingIn}>
+    {/* (always with `location`: only now and then, React would take the page for another one and start it over) */}
+    <Routes location={under}>
       <Route path="/android" element={<Page title="SingSpree for Android"><AndroidPage /></Page>} />
       <Route path="/ios" element={<Page title="SingSpree for iOS"><IosPage /></Page>} />
       <Route path="/firetv" element={<Page title="SingSpree for Fire TV"><FireTvPage /></Page>} />
@@ -117,8 +131,6 @@ const MyRouter = () =>
       {/* /j/: the short form the QR code carries (referrer.ts partyJoinUrl) */}
       <Route path="/j/:partyId" element={<Page title="Join Party | SingSpree"><JoinPage /></Page>} />
       <Route path="/join/:partyId" element={<Page title="Join Party | SingSpree"><JoinPage /></Page>} />
-      <Route path="/login" element={<Page title="Sign in | SingSpree"><AuthPage /></Page>} />
-      <Route path="/register" element={<Page title="Sign in | SingSpree"><AuthPage /></Page>} />
       <Route path="/u/:username" element={<ProfilePage />} />
       <Route path="/settings" element={<SettingsPage />} />
       {/* The "Unsubscribe" button of our e-mails (backend notifyMail.ts) */}
@@ -138,8 +150,11 @@ const MyRouter = () =>
       <Route path="*" element={<NotFoundPage />} />
     </Routes>
     {/* Charts asked for on the home page follow the user to every page until sung or queued */}
-    <ChartJobPill />
-  </Router>
-;
+    <ChartJobPill pathname={under.pathname} />
+    {signingIn && <SignInDialog />}
+  </SignInOpen.Provider>;
+};
+
+const MyRouter = () => <Router><Pages /></Router>;
 
 export default MyRouter;

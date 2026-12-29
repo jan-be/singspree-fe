@@ -7,6 +7,7 @@ import { apiUrl } from "../GlobalConsts";
 import { useAuth } from "../logic/AuthContext";
 import { LockIcon } from "../components/Icons";
 import { onStage, ownSeatName, seatNumber } from "../logic/seatName";
+import { useSignInOpen } from "../logic/signIn";
 import type { PartyStateData } from "../types/party-messages";
 
 const JoinPage = () => {
@@ -54,11 +55,12 @@ const JoinPage = () => {
   const joinName = !user?.username || !party ? null
     : accountNameTaken ? ownSeatName(user.username, party.players, refusedName) : user.username;
   const autoJoined = useRef(false);
+  const signingIn = useSignInOpen(); // (a new account may still be offered a passkey there)
   useEffect(() => {
-    if (loading || authLoading || error || closed || !joinName || autoJoined.current) return;
+    if (loading || authLoading || error || closed || !joinName || signingIn || autoJoined.current) return;
     autoJoined.current = true;
     join(joinName);
-  }, [loading, authLoading, error, closed, joinName, join]);
+  }, [loading, authLoading, error, closed, joinName, signingIn, join]);
 
   useEffect(() => {
     (async () => {

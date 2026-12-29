@@ -1,9 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { createPortal } from 'react-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Trans, useTranslation } from 'react-i18next';
-import WrapperPage from './WrapperPage';
-import Avatar from '../components/Avatar';
-import { useAvatarEditor } from '../components/AvatarEditor';
+import Avatar from './Avatar';
+import { useAvatarEditor } from './AvatarEditor';
 import { useAuth } from '../logic/AuthContext';
 import {
   lookupEmail, startEmailCode, verifyEmailCode, loginPassword, loginPasskey, registerPasskey, uploadAvatar,
@@ -11,6 +11,7 @@ import {
   getSignInProviders, startGoogle, getGoogleSignup, finishGoogleSignup,
 } from '../logic/authApi';
 import { staysAfterSignIn, uploadSignupPicture } from '../logic/signupPicture';
+import type { SignInState } from '../logic/signIn';
 import { inTvApp } from '../logic/tvApp';
 import type { Me } from '../logic/authApi';
 import type { Translate } from '../types/i18n';
@@ -61,8 +62,13 @@ const smallLinkClass = linkClass.replace('text-sm', 'text-xs');
 const looksLikeEmail = (s: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(s.trim());
 
 /**
- * Sign in or sign up (/login and /register are the same page): the address
- * and one button. After the click the account decides what comes next: a
+ * Sign in or sign up, as a popup over the page it was opened on, which stays
+ * as it is behind a blur (/login and /register are the same; MyRouter.tsx
+ * keeps the page underneath, logic/signIn.ts opens it). An address opened by
+ * itself (a mailed link, the way back from Google, a page that needs an
+ * account) has the front page underneath.
+ *
+ * The address and one button. After the click the account decides what comes next: a
  * passkey prompt when it has one, the password field when it set one (with
  * "send me a code instead"), otherwise a mailed six-digit code, which signs
  * in or, for a new address, asks for a display name and creates the account.
@@ -77,12 +83,15 @@ const looksLikeEmail = (s: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(s.tri
  * Or Google, where the server has it (backend googleSignIn.ts): the browser
  * goes there and comes back to the page it was headed for, or here at
  * ?google=name when that person needs a display name first, or at
- * ?google_error=… when it did not work.
+ * ?google_error=… when it did not work. Over a party it does so in a tab of
+ * its own (?google=go), so the song goes on; the party's tab has the account
+ * once it is looked at again (AuthContext).
  */
-const AuthPage = () => {
+const SignInDialog = () => {
   const { t, i18n } = useTranslation();
-  const { user: me, setUser } = useAuth();
+  const { user: me, loading, setUser } = useAuth();
   const navigate = useNavigate();
+  const background = (useLocation().state as SignInState | null)?.background;
   const [params] = useSearchParams();
   const nextParam = params.get('next');
   const next = nextParam && /^\/(?![/\\])/.test(nextParam) ? nextParam : '/';
@@ -120,7 +129,20 @@ const AuthPage = () => {
     onError: (text: string) => setError(text),
   });
 
-  const leave = () => { if (!doneRef.current) { doneRef.current = true; navigate(next, { replace: true }); } };
+  // Signed in: back to the page underneath, or on to where the link wanted to go
+  const leave = () => {
+    if (doneRef.current) return;
+    doneRef.current = true;
+    if (background && next === background.pathname + background.search) navigate(-1);
+    else navigate(next, { replace: true });
+  };
+  // Closed without an account: `next` may need one and would ask again
+  const close = () => {
+    if (step === 'passkey') { leave(); return; } // (the account is made)
+    if (doneRef.current) return;
+    doneRef.current = true;
+    if (background) navigate(-1); else navigate('/', { replace: true });
+  };
   const done = (user: Me, created: boolean, pictureLost = false) => {
     setUser(user);
     setPictureFailed(pictureLost);
@@ -136,6 +158,23 @@ const AuthPage = () => {
 
   // (not in the Fire TV app: Google refuses to sign in inside a WebView)
   useEffect(() => { getSignInProviders().then(p => setGoogleOffered(p.google && !inTvApp())).catch(() => {}); }, []);
+
+  // Signed in meanwhile in another tab (Google's over a party, the mailed link): nothing left to ask here
+  const wasSignedOut = useRef(false);
+  useEffect(() => {
+    if (loading || busy) return;
+    if (!me) wasSignedOut.current = true;
+    else if (wasSignedOut.current && step !== 'passkey') leave();
+  }, [me, loading, busy, step]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // The tab a party's popup opened for Google: straight on. (?google=go goes first: Back from Google is then the popup as ever)
+  const googleGo = useRef(params.get('google') === 'go');
+  useEffect(() => {
+    if (!googleGo.current) return;
+    googleGo.current = false;
+    window.history.replaceState(window.history.state, '', `/login?next=${encodeURIComponent(next)}`);
+    run(() => startGoogle({ next }));
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The code has been read: it does not stay in the address bar and the browser's history
   useEffect(() => {
@@ -204,6 +243,40 @@ const AuthPage = () => {
     else verify(name);
   };
 
+  // The page underneath is out of reach while this is open, and does not scroll
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const [opener] = useState(() => document.activeElement);
+  const closeRef = useRef(close);
+  closeRef.current = close;
+  useEffect(() => {
+    const page = document.getElementById('root');
+    const { overflow, paddingRight } = document.body.style;
+    const scrollbar = window.innerWidth - document.documentElement.clientWidth;
+    if (page) page.inert = true;
+    document.body.style.overflow = 'hidden';
+    if (scrollbar > 0) document.body.style.paddingRight = `${scrollbar}px`; // (its place stays: nothing moves)
+    if (!dialogRef.current?.contains(document.activeElement)) dialogRef.current?.querySelector('input')?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      // (not for the picture's own dialog, on top of this one)
+      if (e.key === 'Escape' && [...document.querySelectorAll('[aria-modal="true"]')].pop() === dialogRef.current) closeRef.current();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      if (page) page.inert = false;
+      document.body.style.overflow = overflow;
+      document.body.style.paddingRight = paddingRight;
+      if (opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true });
+    };
+  }, [opener]);
+  // The tab says so where the popup is all that was opened
+  useEffect(() => {
+    if (background) return undefined;
+    const before = document.title;
+    document.title = 'Sign in | SingSpree';
+    return () => { document.title = before; };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
   const title = step === 'passkey' ? (offerPasskey ? t('auth.passkeyOfferTitle') : t('auth.welcome', { name: me?.username ?? username.trim() })) : (step === 'name' ? t('auth.createAccount') : t('auth.title'));
   const errorLine = error && <div className="rounded-xl bg-red-500/10 border border-red-500/25 px-3.5 py-2.5 text-red-300 text-sm text-center" role="alert">{error}</div>;
   const changeAddress = (
@@ -212,16 +285,30 @@ const AuthPage = () => {
     </button>
   );
 
-  return (
-    <WrapperPage>
-      <div className="max-w-md mx-auto sm:py-6">
-        <div className="relative overflow-hidden rounded-3xl bg-panel border border-white/10 shadow-[0_24px_60px_-20px_rgba(0,0,0,0.8)]">
+  const googleClass = 'btn btn-lg w-full bg-white text-[#1f1f1f] hover:bg-white/90 hover:text-[#1f1f1f]';
+
+  return createPortal(
+    <div className="relative z-[110]">
+      {/* (an element of its own: a blurred one would hold the picture dialog's fixed boxes) */}
+      <div aria-hidden="true" className="fixed inset-0 bg-[rgba(16,12,36,0.6)] backdrop-blur-md" />
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="sign-in-title"
+        data-sign-in=""
+        className="fixed inset-0 overflow-y-auto overscroll-contain flex p-4"
+        // Beside the card closes it, while there is nothing typed to lose
+        onClick={e => { if (e.target === e.currentTarget && step === 'start' && !email.trim()) close(); }}
+      >
+        <div className="relative m-auto w-full max-w-md overflow-hidden rounded-3xl bg-panel border border-white/10 shadow-[0_24px_60px_-20px_rgba(0,0,0,0.8)]">
           {/* stage light from above */}
           <div className="absolute inset-x-0 top-0 h-48 pointer-events-none bg-[radial-gradient(360px_180px_at_50%_0%,rgba(255,79,216,0.16),transparent_70%)]" aria-hidden="true" />
-          <div className="relative p-6 sm:p-8">
-            <h1 className="text-[1.75rem] sm:text-3xl font-bold tracking-[-0.02em] text-white text-center mb-2 leading-tight text-balance">
+          <button type="button" onClick={close} className="btn-icon absolute z-10 top-3 end-3 text-white/55" aria-label={t('share.close')} title={t('share.close')}>✕</button>
+          <div className="relative p-6 pt-10 sm:p-8 sm:pt-10">
+            <h2 id="sign-in-title" className="text-[1.75rem] sm:text-3xl font-bold tracking-[-0.02em] text-white text-center mb-2 leading-tight text-balance">
               {title}
-            </h1>
+            </h2>
 
             {/* ── Start: the address and one button ── */}
             {step === 'start' && (
@@ -241,9 +328,15 @@ const AuthPage = () => {
                     <div className="flex items-center gap-3 text-xs text-white/45" aria-hidden="true">
                       <span className="h-px flex-1 bg-white/10" />{t('auth.or')}<span className="h-px flex-1 bg-white/10" />
                     </div>
-                    <button type="button" onClick={() => run(() => startGoogle({ next }))} disabled={busy} data-google-signin="" className="btn btn-lg w-full bg-white text-[#1f1f1f] hover:bg-white/90 hover:text-[#1f1f1f]">
-                      <GoogleLogo />{t('auth.continueWithGoogle')}
-                    </button>
+                    {background?.pathname.startsWith('/sing/') ? (
+                      <a href="/login?google=go" target="_blank" rel="noopener" data-google-signin="" className={`${googleClass} no-underline`}>
+                        <GoogleLogo />{t('auth.continueWithGoogle')}
+                      </a>
+                    ) : (
+                      <button type="button" onClick={() => run(() => startGoogle({ next }))} disabled={busy} data-google-signin="" className={googleClass}>
+                        <GoogleLogo />{t('auth.continueWithGoogle')}
+                      </button>
+                    )}
                   </>
                 )}
               </form>
@@ -358,10 +451,11 @@ const AuthPage = () => {
             )}
           </div>
         </div>
-        {step === 'name' && editor.ui}
       </div>
-    </WrapperPage>
+      {step === 'name' && editor.ui}
+    </div>,
+    document.body,
   );
 };
 
-export default AuthPage;
+export default SignInDialog;

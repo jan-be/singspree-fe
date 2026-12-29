@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { uploadAvatar, removeAvatar, isCancelled, thrownField } from '../logic/authApi';
 import { AVATAR_PX, AVATAR_MAX_BYTES, MAX_ZOOM, clampOffset, cropRect, placement, rezoom, encodeAvatar, type CropRect } from '../logic/avatarImage';
-import { errorMessage } from '../pages/AuthPage';
+import { errorMessage } from './SignInDialog';
 
 /** A picture being cropped: the loaded image and its object URL */
 interface Picture {
@@ -194,7 +194,7 @@ const CropDialog = ({ picture, onCancel, onSave, busy, error, saveLabel }: CropD
  * `onChange(path | null)` hears the new picture; `onMessage` / `onError`
  * a line for the page. With `onPicked(blob)` the cropped picture is handed
  * over instead of uploaded: the sign-up form's, for an account that does not
- * exist yet (AuthPage uploads it once it does).
+ * exist yet (SignInDialog uploads it once it does).
  */
 export function useAvatarEditor({ onChange, onMessage, onError, onPicked }: AvatarEditorOptions = {}) {
   const { t } = useTranslation();

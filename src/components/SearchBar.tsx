@@ -44,8 +44,6 @@ export interface SearchBarProps {
   chartHandedText?: string;
   /** why no chart can be started now (the party's limit): the offer says it in place of its button */
   chartBlocked?: string | null;
-  /** sign in in a new tab (in a party: this page stays where it is) */
-  signInNewTab?: boolean;
   /** whether charts can be made here at all (a party that allows none) */
   charts?: boolean;
   /** the done chart's button (the default: "Sing now") */
@@ -83,7 +81,7 @@ const karaokeOriginal = (e: unknown) => {
  * (looking it up, its offer, its chart) or a listen, when that changes.
  */
 const SearchBar = forwardRef<SearchBarHandle, SearchBarProps>(({
-  value = '', onChange, onLinkActive, onSong, onChartJob, chartHandedText, chartBlocked = null, signInNewTab = false, charts = true, doneLabel,
+  value = '', onChange, onLinkActive, onSong, onChartJob, chartHandedText, chartBlocked = null, charts = true, doneLabel,
   searchScope = 'entry', canListen: listenWanted = true, placeholder,
 }, ref) => {
   const { t } = useTranslation();
@@ -410,7 +408,7 @@ const SearchBar = forwardRef<SearchBarHandle, SearchBarProps>(({
       {/* A video no song is: the card, with the chart offered as the backend's switch says
           (admins while it is tested); for a title that found other songs, only where it can be made */}
       {offer && !tracked && (offer.kind === 'none' || shownOfferKind) && (
-        <ChartOffer offer={offer} offerKind={shownOfferKind} onGenerate={() => generateFor(offer)} starting={starting} error={offerError} blocked={chartBlocked} signInNewTab={signInNewTab} />
+        <ChartOffer offer={offer} offerKind={shownOfferKind} onGenerate={() => generateFor(offer)} starting={starting} error={offerError} blocked={chartBlocked} />
       )}
 
       {/* The chart being made: progress here; the pill follows the user once they move on */}

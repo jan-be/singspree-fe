@@ -319,6 +319,22 @@ describe('an extra microphone as a singer', () => {
     expect(again.sent[0]).toEqual({ type: 'party:join', data: expect.objectContaining({ difficulty: 'medium' }) });
   });
 
+  test('says whether it is on, with the join and when that changes', () => {
+    const sock = fakeSocket();
+    let rejoin = () => {};
+    const singer = createExtraSinger({
+      slot: { name: 'Mic 2', deviceId: 'dev2', color: 200, guestId: 'mic-x', difficulty: 'easy' }, partyId: 'ABCD', songTime: () => 1, isSongPlaying: () => true,
+      initMic: async () => fakeMic(), keep: ({ onOpen }) => { rejoin = () => onOpen(sock, { reconnect: true }); onOpen(sock, { reconnect: false }); return { close() {} }; },
+    });
+    expect(sock.sent[0]).toMatchObject({ type: 'party:join', data: { singing: false } });
+    singer.setSinging(true);
+    singer.setSinging(true);
+    expect(sock.sent.slice(1)).toEqual([{ type: 'player:singing', data: { on: true } }]);
+    rejoin();
+    expect(sock.sent.at(-1)).toMatchObject({ type: 'party:join', data: { singing: true } });
+    singer.close();
+  });
+
   test('nothing is sent while the song is paused; a refused name and a failed microphone are reported', async () => {
     const paused = setup({ playing: false });
     await paused.singer.openMic();

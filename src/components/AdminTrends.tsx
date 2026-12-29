@@ -2,7 +2,7 @@ import React, { memo, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import useMeasure from 'react-use-measure';
 import { getAdminTrends } from '../logic/authApi';
-import { errorMessage } from '../pages/AuthPage';
+import { errorMessage } from './SignInDialog';
 import { FilterButtons, Hint, Loading, Notice, Section, linePath, panel, useTooltipPlace } from './AdminParts';
 import {
   TREND_METRICS, RANGES, seriesOf, summaryOf, niceMax, drawsBars, formatValue, formatChange, formatDay, recordedSince,

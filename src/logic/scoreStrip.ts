@@ -27,9 +27,28 @@ export function partSingers({ part, parts, scores, live, lanes = null, me, here 
 }
 
 /**
+ * The scoreboard with everyone whose microphone is on: from the song's start, at 0 points until their first note
+ * brings a score. Someone who sang and switched theirs off stays with what they have.
+ */
+export function boardOf<T extends { score: number }>(scores: Record<string, T> | null, singers: Iterable<string>): Record<string, T | { score: number }> | null {
+  const there = new Set(Object.keys(scores ?? {}));
+  const missing = [...singers].filter(name => !there.has(name));
+  if (!missing.length) return scores;
+  return { ...Object.fromEntries(missing.map(name => [name, { score: 0 }])), ...scores };
+}
+
+/** `names` with `name` in it or not; the same set where that is so already (nothing renders again) */
+export function withName(names: Set<string>, name: string, there: boolean): Set<string> {
+  if (names.has(name) === there) return names;
+  const next = new Set(names);
+  if (there) next.add(name); else next.delete(name);
+  return next;
+}
+
+/**
  * Who the score strip above the highway shows, best first (LiveScoreStrip.tsx).
  *
- * Everyone who has sung this song, with the newest score there is: the one
+ * Everyone who sings this song (boardOf: from its start), with the newest score there is: the one
  * that rode along with their latest note (live.scores), else the scoreboard's.
  * More than `max` singers: the best ones, and your own place stays on the
  * strip as the last chip. In a crowd (party:lanes, past the lane count) the

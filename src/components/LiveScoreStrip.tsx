@@ -27,7 +27,7 @@ export interface LiveScoreStripProps {
 const NARROW = 'sm:group-data-[dense=2]/strip:hidden sm:group-data-[dense=3]/strip:hidden';
 
 /**
- * The scores, always in view above the highway: everyone who sang this song,
+ * The scores, always in view above the highway: everyone who sings this song,
  * best first, with their picture (logic/scoreStrip.ts decides who and in what
  * order) and their stars filling up as they hit notes (on a phone only your
  * own: there is no room for everyone's). The tags on the highway follow the

@@ -15,7 +15,7 @@ import AdminSites from '../components/AdminSites';
 import { Notice, type AdminActions } from '../components/AdminParts';
 import { useAuth } from '../logic/AuthContext';
 import { getAdminOverview } from '../logic/authApi';
-import { errorMessage } from './AuthPage';
+import { errorMessage } from '../components/SignInDialog';
 import type { AdminOverview } from '../logic/authApi';
 
 /**

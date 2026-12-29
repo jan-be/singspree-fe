@@ -64,6 +64,7 @@ import {
   sendQueueAssign,
   sendPlayerPart,
   sendPlayerMics,
+  sendPlayerSinging,
   sendPlayerDifficulty,
   sendPingReply,
   sendPlayerColor,
@@ -87,6 +88,8 @@ import DifficultyTag from "../components/DifficultyTag";
 import { LevelGain } from "../components/LevelBadge";
 import PartSingers from "../components/PartSingers";
 import LiveScoreStrip from "../components/LiveScoreStrip";
+import SignInLink from "../components/SignInLink";
+import { isSignInPath, useSignInOpen } from "../logic/signIn";
 import { avatarSrc, learnAvatars } from "../logic/avatar";
 import { avatarSprites } from "../logic/avatarSprite";
 import ShareCard from "../components/ShareCard";
@@ -98,7 +101,7 @@ import { probeYouTube } from "../logic/youtubeReachable";
 import { getSongScores, getSuggestions, requestFriend, friendRequestErrorKey, thrownField, updateAccount } from "../logic/authApi";
 import { MAX_SCORE, STAR_THRESHOLDS } from "../logic/scoreScale";
 import { achievementInfo, creditLine, mergeEndAchievements, scoreCardChips } from "../logic/achievements";
-import { LockIcon, SpeakerIcon } from "../components/Icons";
+import { LockIcon, PauseIcon, SpeakerIcon } from "../components/Icons";
 import { getSessionId, getGuestId } from "../logic/sessionId";
 import { trackEvent } from "../logic/track";
 import { flushSettings, settingChanged, settingsWho } from "../logic/settingsUse";
@@ -165,6 +168,7 @@ import type { DialogShare } from "../components/ShareDialog";
 import type { QueueEntry } from "../components/QueuePanel";
 import type { QueueSong } from "../components/QueueAddSong";
 import type { LatencyStore } from "../components/MicPanel";
+import { boardOf, withName } from "../logic/scoreStrip";
 import { duetAfter, duetByMics, firstLineAt, keepDuet, keptDuet } from "../logic/duetDefault";
 import { everyVoice, loadVoice, partFor, storeVoice, voicesOf, type DuetPart, type Singers, type VoiceChoice } from "../logic/voices";
 import type { ExtraMicState } from "../components/MicSettings";
@@ -312,11 +316,14 @@ function useOnceHint(key: string, wanted: boolean, ms: number): [boolean, () => 
 /**
  * The score screen's countdown to the next song: a ring that empties over
  * `duration` from `startRef.current` (performance.now()) and the seconds left.
+ * With `onPause` it is a button that stops it (a co-host's: the host's stops
+ * with the first move of the mouse).
  * It animates itself through refs, so the page does not re-render every frame
  * for it; PartyPage's own loop decides when the time is up.
  */
 const RING = 2 * Math.PI * 24;
-const CountdownRing = ({ startRef, duration }: { startRef: React.RefObject<number | null>; duration: number }) => {
+const CountdownRing = ({ startRef, duration, onPause }: { startRef: React.RefObject<number | null>; duration: number; onPause?: () => void }) => {
+  const { t } = useTranslation();
   const arcRef = useRef<SVGCircleElement>(null);
   const digitRef = useRef<HTMLSpanElement>(null);
   useEffect(() => {
@@ -332,9 +339,9 @@ const CountdownRing = ({ startRef, duration }: { startRef: React.RefObject<numbe
     draw();
     return () => cancelAnimationFrame(rafId);
   }, [startRef, duration]);
-  return (
-    <div className="relative w-14 h-14 flex-shrink-0">
-      <svg className="w-14 h-14 -rotate-90" viewBox="0 0 56 56">
+  const ring = (
+    <>
+      <svg className="w-14 h-14 -rotate-90" viewBox="0 0 56 56" aria-hidden="true">
         <circle cx="28" cy="28" r="24" fill="rgba(255,255,255,0.06)" stroke="rgba(255,255,255,0.12)" strokeWidth="3" />
         <circle
           ref={arcRef}
@@ -351,8 +358,18 @@ const CountdownRing = ({ startRef, duration }: { startRef: React.RefObject<numbe
           </linearGradient>
         </defs>
       </svg>
-      <span ref={digitRef} className="absolute inset-0 flex items-center justify-center text-white font-semibold text-lg tabular-nums">{Math.round(duration / 1000)}</span>
-    </div>
+      <span className="absolute inset-0 flex flex-col items-center justify-center gap-0.5 text-white">
+        <span ref={digitRef} className={`font-semibold tabular-nums ${onPause ? 'text-base leading-none' : 'text-lg'}`}>{Math.round(duration / 1000)}</span>
+        {onPause && <PauseIcon />}
+      </span>
+    </>
+  );
+  if (!onPause) return <div className="relative w-14 h-14 flex-shrink-0">{ring}</div>;
+  return (
+    <button type="button" onClick={onPause} aria-label={t('bottom.pause')} title={t('bottom.pause')} data-pause-countdown=""
+      className="relative w-14 h-14 flex-shrink-0 rounded-full cursor-pointer transition-colors hover:bg-white/[0.12] active:bg-white/[0.18] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/70">
+      {ring}
+    </button>
   );
 };
 
@@ -705,6 +722,8 @@ const PartyPage = () => {
   const [partySettings, setPartySettings] = useState(NO_SETTINGS);
   const [partyOwner, setPartyOwner] = useState<string | null>(null);
   const [extraNames, setExtraNames] = useState(() => new Set<string>());
+  // Whose microphones are on in the party, as the server says (player:singing): on the board from the song's start (boardOf)
+  const [micsOn, setMicsOn] = useState(() => new Set<string>());
   // A co-host has the host's rights. What this page does as the host's (the
   // video, the music, the song's clock) stays with the host's page: a
   // co-host's pause or seek is carried out there (playback:control).
@@ -736,7 +755,7 @@ const PartyPage = () => {
       getSuggestions().then(s => { if (active) setMateSuggestions(s); }).catch(() => {});
     }
     return () => { active = false; };
-  }, [songEnded, activeSongId]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [songEnded, activeSongId, authUser?.id]); // eslint-disable-line react-hooks/exhaustive-deps -- (signed in from the score screen: the friends' scores come too)
   // The video's intros, outros and other non-music stretches (SponsorBlock):
   // the host's page skips them by itself while auto-skip is on (the frame
   // loop); off, the host and co-hosts get a Skip button while one plays
@@ -2233,6 +2252,17 @@ const PartyPage = () => {
   const songTimeHeld = useCallback(() => isHost
     && (sentSongStartForRef.current !== activeSongIdRef.current || !!startAtRef.current?.resume), []);
 
+  // The address is the song's, written without the router (no navigation, no remount). While the sign-in popup
+  // lies over the page it is the popup's (logic/signIn.ts): a song that came on meanwhile is written once it is closed
+  const signingIn = useSignInOpen();
+  const addressOwedRef = useRef<string | null>(null);
+  const showAddress = useCallback((songId: string) => {
+    if (isSignInPath(window.location.pathname)) { addressOwedRef.current = songId; return; }
+    addressOwedRef.current = null;
+    window.history.replaceState(null, '', `/sing/${songId}${window.location.search}`);
+  }, []);
+  useEffect(() => { if (!signingIn && addressOwedRef.current) showAddress(addressOwedRef.current); }, [signingIn, showAddress]);
+
   // Fetch song data and start animation loop
   useEffect(() => {
     if (!activeSongId || activeSongId === 'none') return;
@@ -2277,10 +2307,7 @@ const PartyPage = () => {
           return;
         }
 
-        // Update URL cosmetically (no navigation / remount)
-        if (activeSongId) {
-          window.history.replaceState(null, '', `/sing/${activeSongId}${window.location.search}`);
-        }
+        showAddress(activeSongId);
 
         songInfoRef.current = jsonObj.data;
         setSongMeta({ ...jsonObj.data, songId: activeSongId });
@@ -3340,10 +3367,25 @@ const PartyPage = () => {
     extraSingersRef.current.clear();
   }, []);
   // How many microphones are on at this page, for the host's to know; there, with everyone else's, by which a duet is on
-  const micsHere = micActive ? 1 + extraMics.filter(m => !m.first && m.name.trim() && !extraStates[m.id]?.error).length : 0;
+  const extrasOn = useMemo(() => (micActive ? extraMics.filter(m => m.name.trim() && !extraStates[m.id]?.error) : []), [micActive, extraMics, extraStates]);
+  const micsHere = micActive ? 1 + extrasOn.filter(m => !m.first).length : 0;
   const micsHereRef = useRef(micsHere);
   micsHereRef.current = micsHere;
   useEffect(() => { if (!isHost && wssRef.current) sendPlayerMics(wssRef.current, micsHere); }, [isHost, micsHere]);
+  // And whose: this page's own singer, and each of its other microphones by its own seat
+  const singsHere = micActive && !guestFirst;
+  const singsHereRef = useRef(singsHere);
+  singsHereRef.current = singsHere;
+  useEffect(() => { if (wssRef.current) sendPlayerSinging(wssRef.current, singsHere); }, [singsHere]);
+  useEffect(() => {
+    for (const [id, { singer }] of extraSingersRef.current) singer.setSinging(extrasOn.some(m => m.id === id));
+  }, [extrasOn, inParty, partyId, micDeviceId]); // (what starts a new singer, above)
+  // The board: everyone who sings, at 0 points until their first note
+  const board = useMemo(() => boardOf(serverScores, [
+    ...(singsHere ? [currentUserName] : []),
+    ...extrasOn.map(m => m.name.trim()),
+    ...[...micsOn].filter(name => name !== currentUserName), // (this page knows its own first)
+  ]), [serverScores, singsHere, currentUserName, extrasOn, micsOn]);
   const partyMics = micsHere + othersMics;
   partyMicsRef.current = partyMics;
   const countedMicsRef = useRef<number | null>(null);
@@ -3529,7 +3571,7 @@ const PartyPage = () => {
     if (!partyId || authLoading) return;
 
     const onOpen = (wsInstance: PartySocket) => {
-      sendPartyJoin(wsInstance, { partyId, username: currentUserNameRef.current, isShowingVideo: true, color: ownColorRef.current, part: partOf(''), difficulty: difficultyRef.current, mics: micsHereRef.current });
+      sendPartyJoin(wsInstance, { partyId, username: currentUserNameRef.current, isShowingVideo: true, color: ownColorRef.current, part: partOf(''), difficulty: difficultyRef.current, mics: micsHereRef.current, singing: singsHereRef.current });
       // where the voices on the speakers find a way (the answer: rtc:ice)
       voicesRef.current?.onSocketOpen(wsInstance);
 
@@ -3664,6 +3706,7 @@ const PartyPage = () => {
           setPlayerParts(Object.fromEntries(state.players.map(p => [p.username, p.part ?? 1])));
           setPlayerDifficulties(Object.fromEntries(state.players.map(p => [p.username, p.difficulty ?? DEFAULT_DIFFICULTY])));
           setExtraNames(new Set(state.players.filter(p => p.extra).map(p => p.username)));
+          setMicsOn(new Set(state.players.filter(p => p.singing).map(p => p.username)));
         }
         if (state.owner) setPartyOwner(state.owner);
         if (!isHost) hostDuetRef.current = !!state.duet;
@@ -3748,6 +3791,7 @@ const PartyPage = () => {
         setPlayerParts(move);
         setPlayerDifficulties(move);
         setServerScores(s => s && move(s));
+        setMicsOn(s => (s.has(from) ? withName(withName(s, from, false), to, true) : s));
         setMembers(m => m.map(u => (u === from ? to : u)));
         setPartySettings(st => renameInSettings(st, from, to));
         setPartyOwner(o => (o === from ? to : o));
@@ -3780,12 +3824,17 @@ const PartyPage = () => {
       }
 
       if (jsonObj.type === "party:mics") setOthersMics(jsonObj.data.others);
+      if (jsonObj.type === "player:singing") {
+        const { username, on } = jsonObj.data;
+        setMicsOn(prev => withName(prev, username, on));
+      }
 
       if (jsonObj.type === "party:player_joined") {
         learnPlayerColors([jsonObj.data]);
         learnPlayerAvatars([jsonObj.data]);
-        const { username, extra } = jsonObj.data ?? {};
+        const { username, extra, singing } = jsonObj.data ?? {};
         if (username) {
+          setMicsOn(prev => withName(prev, username, !!singing));
           setMembers(m => (m.includes(username) ? m : [...m, username]));
           setExtraNames(prev => {
             if (Boolean(extra) === prev.has(username)) return prev;
@@ -3799,6 +3848,7 @@ const PartyPage = () => {
       if (jsonObj.type === "party:player_left" && jsonObj.data?.username) {
         const { username } = jsonObj.data;
         setMembers(m => m.filter(u => u !== username));
+        setMicsOn(prev => withName(prev, username, false)); // (their score, if they sang, stays until their seat goes)
       }
 
       if (jsonObj.type === "party:scores_updated") {
@@ -4384,6 +4434,13 @@ const PartyPage = () => {
     if (!isHost && wss) sendCountdownCancel(wss);
     playAgain();
   };
+  // A co-host stops the countdown for everyone: the host's page waits too, until one of them goes on
+  const pauseCountdown = () => {
+    countdownCancelledRef.current = true;
+    countdownStartRef.current = null;
+    setCountdownCancelled(true);
+    if (wss) sendCountdownCancel(wss);
+  };
   const goOn = () => {
     setSongEnded(false);
     advanceSong();
@@ -4417,11 +4474,11 @@ const PartyPage = () => {
   ], [micActive, guestFirst, currentUserName, extraMics, extraStates]);
   const singer1 = duetSinger(1), singer2 = duetSinger(2);
   const [p1Label, p2Label] = useMemo(() => ([[1, singer1], [2, singer2]] as const).map(([part, name]) => (
-    <PartSingers store={live} part={part} name={name} parts={playerParts} scores={serverScores} colors={playerColors} avatars={playerAvatars} me={currentUserName} here={singingHere} />
-  )), [live, singer1, singer2, playerParts, serverScores, playerColors, playerAvatars, currentUserName, singingHere]);
+    <PartSingers store={live} part={part} name={name} parts={playerParts} scores={board} colors={playerColors} avatars={playerAvatars} me={currentUserName} here={singingHere} />
+  )), [live, singer1, singer2, playerParts, board, playerColors, playerAvatars, currentUserName, singingHere]);
 
   // The second screen (null unless its window is open)
-  const singing = serverScores ? Object.keys(serverScores) : [];
+  const singing = board ? Object.keys(board) : [];
   const upNext = firstPlayable(queue);
   const seek = isHost ? seekVideo : isCohost ? seekViaHost : undefined;
   const queueWindow = queuePopout.container ? createPortal(
@@ -4443,7 +4500,7 @@ const PartyPage = () => {
         lang: scriptLang,
       }}
       scores={{
-        store: live, scores: serverScores, colors: playerColors, avatars: playerAvatars, me: currentUserName,
+        store: live, scores: board, colors: playerColors, avatars: playerAvatars, me: currentUserName,
         difficulties: playerDifficulties,
       }}
       mixer={isHost ? {
@@ -4879,10 +4936,10 @@ const PartyPage = () => {
             {...stageButtonProps}
           />
 
-          {/* The scores, always in view: everyone who sang, best first */}
+          {/* The scores, always in view: everyone who sings, best first */}
           <LiveScoreStrip
             store={live}
-            scores={serverScores}
+            scores={board}
             colors={playerColors}
             avatars={playerAvatars}
             me={currentUserName}
@@ -5196,14 +5253,7 @@ const PartyPage = () => {
               )
             ) : (
               <div className="mb-6 short:mb-3 text-sm">
-                <a
-                  href={`/login?next=${encodeURIComponent(`/sing/${activeSongId}`)}`}
-                  target="_blank"
-                  rel="noopener"
-                  className="text-white/60 hover:text-white transition-colors"
-                >
-                  ★ {t('scores.signInToSave')}
-                </a>
+                <SignInLink className="text-white/60 hover:text-white transition-colors">★ {t('scores.signInToSave')}</SignInLink>
               </div>
             )}
 
@@ -5299,7 +5349,7 @@ const PartyPage = () => {
                 )}
   
                 {/* Countdown circle — visible while countdown is running */}
-                {!countdownCancelled && goesOn && <CountdownRing startRef={countdownStartRef} duration={COUNTDOWN_DURATION} />}
+                {!countdownCancelled && goesOn && <CountdownRing startRef={countdownStartRef} duration={COUNTDOWN_DURATION} onPause={canControl && !isHost ? pauseCountdown : undefined} />}
               </div>
             </div>
           </div>

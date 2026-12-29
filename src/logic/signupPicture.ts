@@ -1,6 +1,6 @@
 /**
  * A new account's profile picture is picked on the sign-up form next to the
- * display name (AuthPage, the name step), before the account exists: it is
+ * display name (SignInDialog, the name step), before the account exists: it is
  * held in the page and uploaded right after the account is created, through
  * the same PUT /me/avatar as on the profile (same checks, limits, reports).
  * The account stands either way: a picture that does not save is a line on

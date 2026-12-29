@@ -18,7 +18,7 @@ import {
 import { appDomain } from '../GlobalConsts';
 import { inTvApp } from '../logic/tvApp';
 import { deleteAllTakes, savesRecordings } from '../logic/takes';
-import { errorMessage } from './AuthPage';
+import { errorMessage } from '../components/SignInDialog';
 import { useChartOffer } from '../logic/useChartOffer';
 import { getChartQuota, type ChartQuota } from '../logic/chartJobs';
 import { ProductHuntLogo } from '../components/ProductHuntBanner';

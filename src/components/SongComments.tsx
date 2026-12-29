@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { apiUrl } from "../GlobalConsts";
 import { useAuth } from "../logic/AuthContext";
@@ -12,6 +11,7 @@ import {
 import { useVote } from "../logic/useVote";
 import { recordVoiceNote, voiceNotesSupported, type VoiceNote, type VoiceNoteRecorder } from "../logic/voiceNote";
 import Avatar from "./Avatar";
+import SignInLink from "./SignInLink";
 import VoicePlayer from "./VoicePlayer";
 import { BlockedList, blockError } from "./BlockedPeople";
 import { BlockIcon, FlagIcon, MicIcon, MoreIcon, ThumbIcon } from "./Icons";
@@ -60,7 +60,6 @@ const Composer = ({ songId, limits, onPosted, parent, initialText = '', onCancel
 }) => {
   const { t } = useTranslation();
   const { user } = useAuth();
-  const location = useLocation();
   const [text, setText] = useState(initialText);
   const fieldRef = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
@@ -148,15 +147,10 @@ const Composer = ({ songId, limits, onPosted, parent, initialText = '', onCancel
 
   if (!user) {
     return (
-      <a
-        href={`/login?next=${encodeURIComponent(location.pathname)}`}
-        target="_blank"
-        rel="noopener"
-        className="flex items-center gap-3 rounded-2xl bg-white/[0.05] ring-1 ring-inset ring-white/[0.1] px-4 py-3 text-sm text-white/70 hover:text-white hover:bg-white/[0.08] transition-colors no-underline"
-      >
+      <SignInLink className="flex items-center gap-3 rounded-2xl bg-white/[0.05] ring-1 ring-inset ring-white/[0.1] px-4 py-3 text-sm text-white/70 hover:text-white hover:bg-white/[0.08] transition-colors no-underline">
         <MicIcon size={16} />
         {t('watch.signInToComment')}
-      </a>
+      </SignInLink>
     );
   }
 
@@ -256,7 +250,6 @@ const Comment = ({ comment, mine, admin, small = false, onDeleted, onBlock, onRe
   onReply: () => void;
 }) => {
   const { t, i18n } = useTranslation();
-  const location = useLocation();
   const [votes, setVotes] = useState<Votes>(comment);
   // (read again, a comment comes with the server's numbers)
   useEffect(() => { setVotes({ vote: comment.vote, likes: comment.likes }); }, [comment.vote, comment.likes]);
@@ -364,7 +357,7 @@ const Comment = ({ comment, mine, admin, small = false, onDeleted, onBlock, onRe
         {askSignIn && (
           <p className="mt-1 text-xs text-white/60" data-vote-sign-in="">
             {t('watch.signInToLike')}{' '}
-            <a href={`/login?next=${encodeURIComponent(location.pathname)}`} target="_blank" rel="noopener" className="underline underline-offset-2 text-white/85 hover:text-white">{t('auth.signIn')}</a>
+            <SignInLink className="underline underline-offset-2 text-white/85 hover:text-white">{t('auth.signIn')}</SignInLink>
           </p>
         )}
       </div>

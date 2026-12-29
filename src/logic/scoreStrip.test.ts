@@ -1,5 +1,33 @@
 import { describe, it, expect } from 'vitest';
-import { partSingers, rankSingers } from './scoreStrip';
+import { boardOf, partSingers, rankSingers, withName } from './scoreStrip';
+
+describe('boardOf', () => {
+  it('whoever has a microphone on is there at 0 before their first note, a score that is there stays', () => {
+    const scores = { Ann: { score: 900, cumulativeScore: 5000 } };
+    const board = boardOf(scores, ['Ann', 'Bob']);
+    expect(board).toEqual({ Ann: { score: 900, cumulativeScore: 5000 }, Bob: { score: 0 } });
+    expect(rankSingers({ scores: board, live: {}, me: 'Bob' }).rows.map(r => [r.username, r.score])).toEqual([['Ann', 900], ['Bob', 0]]);
+    expect(rankSingers({ scores: board, live: { Bob: 1000 }, me: 'Bob' }).rows.map(r => r.username)).toEqual(['Bob', 'Ann']);
+  });
+
+  it('a new song (no scores yet): everyone at 0; no microphone on: the board as it is', () => {
+    expect(boardOf(null, new Set(['Bob']))).toEqual({ Bob: { score: 0 } });
+    expect(boardOf(null, [])).toBeNull();
+    const scores = { Ann: { score: 900 } };
+    expect(boardOf(scores, ['Ann'])).toBe(scores);
+    expect(boardOf({}, ['constructor'])).toEqual({ constructor: { score: 0 } });
+  });
+});
+
+describe('withName', () => {
+  it('adds and takes away, the same set where nothing changes', () => {
+    const names = new Set(['Ann']);
+    expect([...withName(names, 'Bob', true)]).toEqual(['Ann', 'Bob']);
+    expect([...withName(names, 'Ann', false)]).toEqual([]);
+    expect(withName(names, 'Ann', true)).toBe(names);
+    expect(withName(names, 'Bob', false)).toBe(names);
+  });
+});
 
 describe('rankSingers', () => {
   it('best first, the score that rode on the newest note winning over the board', () => {

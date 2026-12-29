@@ -5,6 +5,7 @@ import { useAuth } from '../logic/AuthContext';
 import { useCloseOnPressOutside } from '../logic/useCloseOnPressOutside';
 import Avatar from './Avatar';
 import NotificationBell from './NotificationBell';
+import SignInLink from './SignInLink';
 
 /**
  * The menu's two parts: your profile as others see it (ProfilePage section
@@ -42,17 +43,7 @@ const AccountMenu = () => {
 
   if (loading) return <div className="w-7 h-7" aria-hidden="true" />;
 
-  if (!user) {
-    const next = location.pathname === '/' ? '' : `?next=${encodeURIComponent(location.pathname + location.search)}`;
-    return (
-      <Link
-        to={`/login${next}`}
-        className="btn btn-sm btn-ghost no-underline"
-      >
-        {t('auth.signIn')}
-      </Link>
-    );
-  }
+  if (!user) return <SignInLink className="btn btn-sm btn-ghost no-underline">{t('auth.signIn')}</SignInLink>;
 
   return (
     <div className="relative flex items-center gap-1">

@@ -41,6 +41,8 @@ export interface PartyStatePlayer {
   color?: number | null;
   score?: number;
   cumulativeScore?: number;
+  /** their microphone is on: on the board, at 0 points until they sing */
+  singing?: boolean;
   part?: number;
   /** the level they sing at */
   difficulty?: Difficulty;
@@ -142,6 +144,8 @@ export type PartyServerMessage =
   | { type: 'player:avatar'; data: { username: string; avatar?: string | null } }
   | { type: 'player:renamed'; data: { from: string; to: string } }
   | { type: 'player:part_changed'; data: { username: string; part: number } }
+  /** their microphone went on or off (party:state and party:player_joined carry `singing`) */
+  | { type: 'player:singing'; data: { username: string; on: boolean } }
   /** to the host's page: how many microphones are on at the others' */
   | { type: 'party:mics'; data: { others: number } }
   /** score: their score at the new level */
