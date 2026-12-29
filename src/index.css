@@ -782,6 +782,12 @@ html[data-keynav] label:has(> input:focus-visible) {
   grid-template-columns: 0fr;
   transition: grid-template-columns 300ms cubic-bezier(0.2, 0, 0, 1) 500ms;
 }
+/* (cut off once folded: past the screen's edge they made the page wider than a
+   phone, which zoomed out for it and back at the next touch, so that a press
+   on a button missed it) */
+[data-ui="idle"] .ui-capsule .ui-capsule-rest > * {
+  overflow: hidden;
+}
 
 /* The queue pill's word goes while the controls are away (only its icon and
    count stay), and makes way for the queue's next song, which comes into the
