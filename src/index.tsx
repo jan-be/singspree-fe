@@ -9,6 +9,7 @@ import '@fontsource-variable/geist';
 import '@fontsource-variable/geist-mono';
 import './index.css';
 import MyRouter from "./MyRouter";
+import ConfirmDialog from "./components/ConfirmDialog";
 import { AuthProvider } from "./logic/AuthContext";
 import { NotificationsProvider } from "./logic/NotificationsContext";
 import { syncPitchGpuFlagFromUrl } from "./logic/pitchGpuFlag";
@@ -56,6 +57,7 @@ moveIn.finally(() => root.render(
     <AuthProvider>
       <NotificationsProvider>
         <MyRouter />
+        <ConfirmDialog />
       </NotificationsProvider>
     </AuthProvider>
   </React.StrictMode>

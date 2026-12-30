@@ -796,6 +796,7 @@
       "google_unverified": "Google hat die Adresse dieses Kontos nicht bestätigt",
       "google_address": "Ein Konto nutzt diese Adresse bereits. Melde dich mit einem Code an und verbinde Google dann in deinen Einstellungen",
       "google_elsewhere": "Dieses Google-Konto ist bereits mit einem anderen Konto verbunden",
+      "confirm_needed": "Bestätige zuerst, dass du es bist",
       "google_needed": "Füge zuerst eine E-Mail-Adresse hinzu"
     },
     "email": "E-Mail-Adresse",
@@ -1054,6 +1055,13 @@
     "gained": "+{{xp}} XP"
   },
   "admin": {
+    "confirm": {
+      "title": "Bestätige, dass du es bist",
+      "text": "Nötig für die Admin-Seiten und für Änderungen daran, wie du dich anmeldest. Es gilt dann vier Stunden.",
+      "passkey": "Passkey verwenden",
+      "sendCode": "Code zuschicken",
+      "confirm": "Bestätigen"
+    },
     "title": "Admin",
     "subtitle": "Was gerade auf SingSpree los ist.",
     "updated": "Stand {{time}}",

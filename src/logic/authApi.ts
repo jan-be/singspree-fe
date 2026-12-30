@@ -2,6 +2,7 @@ import { startRegistration, startAuthentication, browserSupportsWebAuthn, browse
 import type { NotifySettings } from './notifyPrefs';
 import type { PublicKeyCredentialCreationOptionsJSON, PublicKeyCredentialRequestOptionsJSON } from '@simplewebauthn/browser';
 import { apiUrl } from '../GlobalConsts';
+import { confirmed } from './confirmAdmin';
 import { getGuestId } from './sessionId';
 import { holdGuestPlaylists } from './playlists';
 import { parseAvatarPath } from './avatar';
@@ -1022,9 +1023,12 @@ export async function answer<T = Envelope>(r: Response): Promise<T> {
 export async function call<T = Envelope>(method: string, path: string, body?: unknown): Promise<T> {
   // A Blob (a picture) goes as itself, with its own type; anything else as JSON
   const raw = typeof Blob !== 'undefined' && body instanceof Blob;
-  return answer<T>(await request(method, path, body === undefined ? {} : {
+  const send = async () => answer<T>(await request(method, path, body === undefined ? {} : {
     headers: { 'Content-Type': raw ? body.type : 'application/json' }, body: raw ? body : JSON.stringify(body),
   }));
+  // An admin may have to show that it is them first. Only for what someone does: /admin reads by itself every few
+  // seconds, and asks on the page instead
+  return method === 'GET' ? send() : confirmed(send);
 }
 const get = <T = Envelope>(path: string) => call<T>('GET', path);
 const post = <T = Envelope>(path: string, body: unknown = {}) => call<T>('POST', path, body);
@@ -1176,6 +1180,17 @@ export async function loginPasskey({ email, useBrowserAutofill = false }: { emai
   const { challengeId, options } = await post<PasskeyOptions<PublicKeyCredentialRequestOptionsJSON>>('/auth/passkey/login/options', email ? { email } : {});
   const response = await startAuthentication({ optionsJSON: options, useBrowserAutofill });
   return post<{ user: Me }>('/auth/passkey/login/verify', { challengeId, response, guestId: getGuestId() }).then(j => j.user);
+}
+
+// ── An admin confirms that it is them (logic/confirmAdmin.ts) ────────────
+
+/** Mail a code to the account's own address (devCode: the code itself, only in development) */
+export const startConfirmCode = (lang: string) => post<EmailCodeSent>('/auth/confirm/email/start', { lang });
+export const verifyConfirmCode = (code: string) => post('/auth/confirm/email/verify', { code });
+export async function confirmWithPasskey() {
+  const { challengeId, options } = await post<PasskeyOptions<PublicKeyCredentialRequestOptionsJSON>>('/auth/confirm/passkey/options');
+  const response = await startAuthentication({ optionsJSON: options });
+  await post('/auth/confirm/passkey/verify', { challengeId, response });
 }
 
 // ── Scores ───────────────────────────────────────────────────────────────

@@ -12,9 +12,11 @@ import AdminComments from '../components/AdminComments';
 import AdminChartJobs from '../components/AdminChartJobs';
 import AdminAccounts from '../components/AdminAccounts';
 import AdminSites from '../components/AdminSites';
-import { Notice, type AdminActions } from '../components/AdminParts';
+import ConfirmIdentity from '../components/ConfirmIdentity';
+import { Notice, panel, type AdminActions } from '../components/AdminParts';
 import { useAuth } from '../logic/AuthContext';
 import { getAdminOverview } from '../logic/authApi';
+import { needsConfirming, onceKnown } from '../logic/confirmAdmin';
 import { errorMessage } from '../components/SignInDialog';
 import type { AdminOverview } from '../logic/authApi';
 
@@ -25,7 +27,8 @@ import type { AdminOverview } from '../logic/authApi';
  * and feedback, the latest comments, the AI charts, the accounts and the sites SingSpree runs at. A tab reads its numbers when
  * it is opened; the overview is read every few seconds on every tab, for the
  * counts on the tabs. Everyone else gets the 404 page, so the URL gives
- * nothing away.
+ * nothing away. An admin who has not shown lately that it is them does that
+ * first (ConfirmIdentity): the backend answers nothing before.
  */
 
 const REFRESH_MS = 5000; // parties come and go; the numbers ride along
@@ -98,15 +101,22 @@ const AdminConsole = ({ myId, tab }: { myId: number; tab: Tab }) => {
   const [err, setErr] = useState<string | null>(null); // of a button or a tab
   const [pollErr, setPollErr] = useState<string | null>(null); // of the overview's reading, until the next good one
   const [updatedAt, setUpdatedAt] = useState<number | null>(null);
+  const [locked, setLocked] = useState(false); // the backend wants to know first that it is them
+  const [opened, setOpened] = useState(0); // the open tab starts anew with it
+  const refused = useRef(false); // the open tab did not get what it reads: once unlocked it does so again
 
-  const fail = useCallback((e: unknown) => setErr(errorMessage(t, e)), [t]);
+  const fail = useCallback((e: unknown) => {
+    if (needsConfirming(e)) { refused.current = true; setLocked(true); } else setErr(errorMessage(t, e));
+  }, [t]);
 
-  const loadOverview = useCallback(async () => {
+  const loadOverview = useCallback(async (read = getAdminOverview) => {
     try {
-      setOverview(await getAdminOverview());
+      setOverview(await read());
       setUpdatedAt(Date.now());
       setPollErr(null);
-    } catch (e) { setPollErr(errorMessage(t, e)); }
+      setLocked(false);
+      if (refused.current) { refused.current = false; setOpened(n => n + 1); }
+    } catch (e) { if (needsConfirming(e)) setLocked(true); else setPollErr(errorMessage(t, e)); }
   }, [t]);
 
   useEffect(() => {
@@ -144,6 +154,9 @@ const AdminConsole = ({ myId, tab }: { myId: number; tab: Tab }) => {
         {tab === 'overview' && updatedAt && <div className="text-xs text-white/40 tabular-nums">{t('admin.updated', { time: new Date(updatedAt).toLocaleTimeString(i18n.language) })}</div>}
       </div>
 
+      {locked && <div className={`${panel} mt-8 mx-auto max-w-sm p-5`}><ConfirmIdentity onDone={() => loadOverview(() => onceKnown(getAdminOverview))} /></div>}
+
+      <div key={opened} hidden={locked}>
       <TabBar current={tab} counts={counts} />
 
       {msg && <Notice className="mt-5">{msg}</Notice>}
@@ -160,6 +173,7 @@ const AdminConsole = ({ myId, tab }: { myId: number; tab: Tab }) => {
         {tab === 'charts' && <AdminChartJobs active={overview?.chartJobsActive} actions={actions} />}
         {tab === 'accounts' && <AdminAccounts myId={myId} overview={overview} actions={actions} />}
         {tab === 'sites' && <AdminSites onError={fail} />}
+      </div>
       </div>
       </div>
     </WrapperPage>

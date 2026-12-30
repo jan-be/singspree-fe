@@ -1,4 +1,5 @@
 import { apiUrl } from '../GlobalConsts';
+import { confirmed } from './confirmAdmin';
 import { getGuestId } from './sessionId';
 
 /**
@@ -114,7 +115,8 @@ export function postComment(songId: string, { text, audio, parent }: { text: str
 }
 
 /** Delete a comment (its answers go with it): your own, or (`asAdmin`) anyone's through the admin console's route, which notes who removed it */
-export const deleteComment = (id: string, asAdmin = false) => call<void>(asAdmin ? `/admin/comments/${id}` : `/comments/${id}`, { method: 'DELETE' });
+export const deleteComment = (id: string, asAdmin = false) =>
+  confirmed(() => call<void>(asAdmin ? `/admin/comments/${id}` : `/comments/${id}`, { method: 'DELETE' }));
 
 /**
  * Tell the admins that a comment should not be there (backend commentReports.ts). Anyone may, guests too (known by

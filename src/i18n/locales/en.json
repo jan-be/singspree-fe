@@ -796,6 +796,7 @@
       "google_unverified": "Google has not verified the address of this account",
       "google_address": "An account already uses this address. Sign in with a code, then connect Google in your settings",
       "google_elsewhere": "This Google account is already connected to another account",
+      "confirm_needed": "Confirm that it is you first",
       "google_needed": "Add an e-mail address first"
     },
     "email": "E-mail address",
@@ -1054,6 +1055,13 @@
     "gained": "+{{xp}} XP"
   },
   "admin": {
+    "confirm": {
+      "title": "Confirm that it is you",
+      "text": "Needed for the admin pages and for changes to how you sign in. It then holds for four hours.",
+      "passkey": "Use a passkey",
+      "sendCode": "Send me a code",
+      "confirm": "Confirm"
+    },
     "title": "Admin",
     "subtitle": "What is going on right now on SingSpree.",
     "updated": "Updated {{time}}",
