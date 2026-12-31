@@ -1,7 +1,7 @@
 import { getGuestId } from './sessionId';
 import type { Difficulty } from './difficulty';
 import type { VoiceReport, VoiceSignal } from './voiceLink';
-import type { NoteCounts } from './noteLink';
+import type { NoOffer, NoteCounts } from './noteLink';
 import { socketUrl } from './sites';
 
 // --- Binary protocol constants ---
@@ -365,7 +365,7 @@ export const sendRtcSignal = (ws: Pick<PartySocket, 'sendObj' | 'readyState'>, s
  * server's event log; `mic`: the extra microphone it was for, `singer`: on the
  * host's page, whose connection.
  */
-export const sendRtcReport = (ws: Pick<PartySocket, 'sendObj' | 'readyState'>, report: VoiceReport & { mic?: string; singer?: string; notes?: NoteCounts }) => {
+export const sendRtcReport = (ws: Pick<PartySocket, 'sendObj' | 'readyState'>, report: (VoiceReport & { mic?: string; singer?: string; notes?: NoteCounts }) | NoOffer) => {
   if (ws.readyState === OPEN) ws.sendObj({ type: "rtc:report", data: report });
 };
 

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { createNoteReceiver, createNoteSender, crossing, EARLY_BYTES, isNoteLink, LEAD_MS, MAX_LINKS, NOTE_BYTES, NOTE_LINK, noteLinkWanted, privateCandidate } from './noteLink';
 import { applyDirectNote, applyEarlyPitch, applyRemoteNotes, getAndSetHitNotesByPlayer, placeNote } from './MicInputToTick';
 import type { HitNotesByPlayer, RemoteNote } from './MicInputToTick';
-import type { NotePeer, NoteReport } from './noteLink';
+import type { NoOffer, NotePeer, NoteReport } from './noteLink';
 import type { VoiceSignal } from './voiceLink';
 
 type FakeChannel = {
@@ -94,6 +94,7 @@ describe('createNoteReceiver', () => {
     const peers: Peer[] = [];
     const signals: { to: string; signal: VoiceSignal }[] = [];
     const reports: NoteReport[] = [];
+    const skipped: NoOffer[] = [];
     const got: [string, number, number][] = [];
     const ahead: [string, number, number][] = [];
     let socketFirst = false;
@@ -103,11 +104,12 @@ describe('createNoteReceiver', () => {
       onEarly: (n, f, t) => { ahead.push([n, f, t]); },
       iceServers: () => [],
       report: r => reports.push(r),
+      notOffered: r => skipped.push(r),
       peer: () => { const p = fakePeer(); peers.push(p); return p as unknown as NotePeer; },
       ...over,
     });
     receiver.setEnabled(true);
-    return { receiver, peers, signals, reports, got, ahead, socketIsFirst: (v: boolean) => { socketFirst = v; } };
+    return { receiver, peers, signals, reports, skipped, got, ahead, socketIsFirst: (v: boolean) => { socketFirst = v; } };
   };
   /** The singer answers the link's offer, and it opens */
   const connect = async (s: ReturnType<typeof setup>, i = s.peers.length - 1) => {
@@ -306,6 +308,91 @@ describe('createNoteReceiver', () => {
     s.receiver.socketNote('Cid', null);
     await vi.advanceTimersByTimeAsync(400);
     expect(s.peers).toHaveLength(2);
+  });
+
+  test('an extra microphone is offered none, on whichever page it is; its name is a page again when one takes it', async () => {
+    const s = setup();
+    s.receiver.setExtras(['Mic 2']);
+    s.receiver.joined('Mic 3', true);
+    for (let i = 0; i < 40; i++) {
+      s.receiver.socketNote('Mic 2', null);
+      s.receiver.socketNote('Mic 3', null);
+      vi.advanceTimersByTime(1_000);
+    }
+    await flush();
+    expect(s.peers).toHaveLength(0);
+    expect(s.skipped).toEqual([]); // nor is that worth a report
+
+    // "Mic 3" gets its singer's name, and stays a microphone
+    s.receiver.rename('Mic 3', 'Bo');
+    s.receiver.socketNote('Bo', null);
+    vi.advanceTimersByTime(1_000);
+    expect(s.peers).toHaveLength(0);
+
+    // a phone joins under a name a microphone had; one under a name no longer a microphone's
+    s.receiver.joined('Bo', false);
+    s.receiver.socketNote('Bo', null);
+    vi.advanceTimersByTime(1_000);
+    expect(s.peers).toHaveLength(1);
+    s.receiver.setExtras([]); // the state after a reconnect counts, not what was
+    s.receiver.socketNote('Mic 2', null);
+    vi.advanceTimersByTime(1_000);
+    expect(s.peers).toHaveLength(2);
+  });
+
+  test('a singer offered no link is reported once, after ten seconds, with why and the frame rate', async () => {
+    const s = setup({ fps: () => 29.7 });
+    s.receiver.setEnabled(false, 'slow');
+    const sing = (name: string, seconds: number) => { for (let i = 0; i < seconds; i++) { s.receiver.socketNote(name, null); vi.advanceTimersByTime(1_000); } };
+    sing('Ann', 10);
+    expect(s.skipped).toEqual([]);
+    sing('Ann', 30);
+    expect(s.skipped).toEqual([{ link: expect.stringMatching(/^n_/), side: 'host', result: 'not_offered', why: 'slow', fps: 30, singer: 'Ann' }]);
+    s.receiver.drop('Ann'); // a lost connection, and back
+    sing('Ann', 30);
+    s.receiver.rename('Ann', 'Anna');
+    sing('Anna', 30);
+    expect(s.skipped).toHaveLength(1);
+    s.receiver.setEnabled(false, 'voices_off');
+    sing('Bob', 12);
+    expect(s.skipped.map(r => [r.singer, r.why])).toEqual([['Ann', 'slow'], ['Bob', 'voices_off']]);
+    // the page keeps up after all: the link comes, and says the rest itself
+    s.receiver.setEnabled(true);
+    sing('Anna', 1);
+    expect(s.peers).toHaveLength(1);
+  });
+
+  test('no such report where a link was offered, whatever became of it', async () => {
+    const s = setup();
+    s.receiver.socketNote('Ann', null);
+    await flush();
+    vi.advanceTimersByTime(7_000); // no answer
+    await flush();
+    expect(s.reports.map(r => r.result)).toEqual(['no_answer']);
+    s.receiver.setEnabled(false, 'slow');
+    for (let i = 0; i < 30; i++) { s.receiver.socketNote('Ann', null); vi.advanceTimersByTime(1_000); }
+    expect(s.skipped).toEqual([]);
+  });
+
+  test('a page without WebRTC, and one with all its links in use, say so', async () => {
+    const none = setup({ peer: () => { throw new Error('no RTCPeerConnection'); } });
+    for (let i = 0; i < 12; i++) {
+      none.receiver.socketNote('Ann', null);
+      none.receiver.setEnabled(false, 'slow'); // (that it is slow too is not the reason)
+      vi.advanceTimersByTime(1_000);
+    }
+    expect(none.skipped.map(r => [r.why, r.fps])).toEqual([['no_webrtc', null]]);
+
+    const s = setup();
+    const names = Array.from({ length: MAX_LINKS }, (_, i) => `S${i}`);
+    for (const n of names) { s.receiver.socketNote(n, null); vi.advanceTimersByTime(400); }
+    for (let i = 0; i < names.length; i++) await connect(s, i);
+    for (let i = 0; i < 12; i++) {
+      for (const n of [...names, 'Late']) s.receiver.socketNote(n, null);
+      vi.advanceTimersByTime(1_000);
+    }
+    expect(s.peers).toHaveLength(MAX_LINKS);
+    expect(s.skipped.map(r => [r.singer, r.why])).toEqual([['Late', 'full']]);
   });
 
   test("an older link's signal is ignored", async () => {

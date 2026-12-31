@@ -22,7 +22,9 @@
  *     singer when that singer's notes come in over the socket. Past the lanes
  *     only the shown singers' notes do (laneDisplay.ts on the server), so a
  *     crowd costs no more than its lanes (MAX_LINKS). A phone needs no setting
- *     and does nothing until asked.
+ *     and does nothing until asked. An extra microphone (extraSingers.ts) is
+ *     never asked: the host page's own are drawn as they are heard, and one of
+ *     a singer's page has no answer to give, its notes go by the socket.
  *   - The setup goes through rtc:signal like the voices' (voiceLink.ts). Its
  *     link ids begin with NOTE_LINK, so nothing about it is new to the server,
  *     which relays it only in a party that allows voices. That also decides the
@@ -40,6 +42,8 @@
  * `voice_link` events, link ids beginning with NOTE_LINK): the way it took, how
  * many notes came down it first, how many were lost on it, and by how much it
  * beat the socket; or that it never came up. The singer's page reports only that.
+ * A singer who sings and is offered no link at all is reported too, once, with
+ * what kept the host's page from it (NoOffer).
  *
  * On for every host's page that keeps up with its frames (usePartyVoices.ts);
  * ?directnotes=0 in its address turns it off (noteLinkWanted).
@@ -128,6 +132,28 @@ export const LEAD_MS = [5, 10, 20, 40, 80, 160, 320];
 
 export type NoteReport = VoiceReport & { singer?: string; notes?: NoteCounts };
 
+/**
+ * What keeps the host's page from offering a link:
+ *   - voices_off: the party has its voices off, as far as this page knows (the
+ *     server logs nothing of a party without them, so one in the log means the
+ *     page had it wrong)
+ *   - slow: the page has not been seen to keep up with its frames, or no longer does (pageSpeed.ts)
+ *   - no_webrtc: this browser has no data channels
+ *   - full: MAX_LINKS singers are singing already
+ */
+export type NoOfferReason = 'voices_off' | 'slow' | 'no_webrtc' | 'full';
+
+/** A singer this page offered no link, for the same event log as the links' reports */
+export interface NoOffer {
+  link: string;
+  side: 'host';
+  result: 'not_offered';
+  why: NoOfferReason;
+  /** the page's frames a second then (null: not counted yet). 30 is a capped screen, 4 and less a tab in the background */
+  fps: number | null;
+  singer: string;
+}
+
 interface LinkOptions {
   /** the STUN/TURN servers the party server named (rtc:ice) */
   iceServers: () => RTCIceServer[];
@@ -147,6 +173,7 @@ const ANSWER_TIMEOUT_MS = 6_000;
 const CONNECT_TIMEOUT_MS = 15_000;
 const DISCONNECTED_MS = 4_000;     // 'disconnected' often comes back by itself (a Wi-Fi hiccup)
 const IDLE_MS = 20_000;            // nobody sang for this long: the song is over or stopped
+const NO_OFFER_MS = 10_000;        // a singer heard this long and still not offered a link is reported (a page takes 2 s to be seen to keep up)
 const SWEEP_MS = 5_000;
 const OFFER_GAP_MS = 300;          // one at a time: rtc:signal allows a burst of 60, and a link's setup takes about ten
 const FAILS_ALLOWED = 3;           // a singer's links that failed before this page stops trying them
@@ -161,8 +188,12 @@ const emptyCounts = (): NoteCounts => ({ first: 0, socketFirst: 0, socketOnly: 0
 
 /** The host's page: one link per singer shown */
 export interface NoteReceiver {
-  /** the party allows it (voices on): off ends every link */
-  setEnabled(on: boolean): void;
+  /** the party allows it (voices on) and the page keeps up: off ends every link. `why` it is off, for the log */
+  setEnabled(on: boolean, why?: NoOfferReason): void;
+  /** the seats that are extra microphones (party:state): they are offered none */
+  setExtras(names: Iterable<string>): void;
+  /** a seat was taken (party:player_joined), by an extra microphone or by a page */
+  joined(name: string, extra: boolean): void;
   /**
    * A singer's note came over the socket: the first one starts a link. `there`
    * is the same note if the link had brought it already (placeNote).
@@ -198,19 +229,28 @@ interface Link {
   burstAt: number;
 }
 
-export function createNoteReceiver({ send, onNote, onEarly = () => {}, iceServers, relayOnly = false, log = () => {}, report = () => {}, peer = makePeer }: LinkOptions & {
+export function createNoteReceiver({ send, onNote, onEarly = () => {}, iceServers, relayOnly = false, log = () => {}, report = () => {}, notOffered = () => {}, fps = () => null, peer = makePeer }: LinkOptions & {
   /** sends a signal to a singer's page (rtc:signal); false while the party socket is down */
   send: (to: string, signal: VoiceSignal) => boolean;
   /** a note came down a link: into the live store. Returns whether it was there already (the socket was first) */
   onNote: (name: string, freq: number, videoTime: number) => boolean;
   /** a pitch ahead of its note came down a link */
   onEarly?: (name: string, freq: number, videoTime: number) => void;
+  /** a singer sings and was offered no link */
+  notOffered?: (report: NoOffer) => void;
+  /** the page's frames a second now, for that report */
+  fps?: () => number | null;
 }): NoteReceiver {
   const links = new Map<string, Link>();
   /** singers whose links failed: how often, and not again before when */
   const backoff = new Map<string, { fails: number; notBefore: number }>();
   const waiting: string[] = [];
+  /** extra microphones' seats */
+  const extras = new Set<string>();
+  /** singers with no link offered yet: since when their notes come in; null once one was offered, or reported that none was */
+  const unoffered = new Map<string, number | null>();
   let enabled = false;
+  let off: NoOfferReason = 'slow'; // why, while it is not
   let offerAt = -Infinity;
   let pump: ReturnType<typeof setTimeout> | null = null;
   let sweep: ReturnType<typeof setInterval> | null = null;
@@ -250,11 +290,13 @@ export function createNoteReceiver({ send, onNote, onEarly = () => {}, iceServer
       // no WebRTC on this browser at all: nothing to try, ever
       log(`no data channel here (${e instanceof Error ? e.message : e})`);
       enabled = false;
+      off = 'no_webrtc';
       return;
     }
     channel.binaryType = 'arraybuffer';
     const link: Link = { name, id, pc, channel, open: false, pending: [], notes, counts: emptyCounts(), seenAt: performance.now(), watch: null, stopPairs: null, route: null, rttMs: null, burst: 0, burstAt: 0 };
     links.set(name, link);
+    unoffered.set(name, null);
     noteState(notes, 'new');
     const gone = () => links.get(link.name) !== link;
 
@@ -338,13 +380,36 @@ export function createNoteReceiver({ send, onNote, onEarly = () => {}, iceServer
     }
   };
 
+  /** A note of a singer without a link: if none was offered for a while, say so, once */
+  const checkOffer = (name: string) => {
+    const now = performance.now();
+    const since = unoffered.get(name);
+    if (since === undefined) { unoffered.set(name, now); return; }
+    if (since === null || now - since < NO_OFFER_MS) return;
+    const why = !enabled ? off : links.size >= MAX_LINKS ? 'full' : null;
+    if (!why) return; // on by now: the offer is on its way
+    unoffered.set(name, null);
+    const rate = fps();
+    log(`${name}: no link offered (${why}, ${rate ?? '?'} fps)`);
+    notOffered({ link: NOTE_LINK + randomId(), side: 'host', result: 'not_offered', why, fps: rate === null ? null : Math.round(rate), singer: name });
+  };
+
   return {
-    setEnabled(on) {
+    setEnabled(on, why = 'slow') {
+      // (a browser without WebRTC has none for the next reason either)
+      if (!on && off !== 'no_webrtc') off = why;
       if (on === enabled) return;
       enabled = on;
       if (on) return;
       waiting.length = 0;
       for (const l of [...links.values()]) finish(l, 'connected', true);
+    },
+    setExtras(names) {
+      extras.clear();
+      for (const name of names) extras.add(name);
+    },
+    joined(name, extra) {
+      if (extra) extras.add(name); else extras.delete(name);
     },
     socketNote(name, there) {
       const link = links.get(name);
@@ -357,6 +422,8 @@ export function createNoteReceiver({ send, onNote, onEarly = () => {}, iceServer
         link.counts.lead[bin < 0 ? LEAD_MS.length : bin]++;
         return;
       }
+      if (extras.has(name)) return;
+      checkOffer(name);
       if (!enabled || waiting.includes(name)) return;
       const b = backoff.get(name);
       if (b && (b.fails >= FAILS_ALLOWED || performance.now() < b.notBefore)) return;
@@ -388,8 +455,12 @@ export function createNoteReceiver({ send, onNote, onEarly = () => {}, iceServer
       const link = links.get(name);
       if (link) finish(link, link.open ? 'connected' : null, false);
       backoff.delete(name);
+      if (unoffered.get(name) !== null) unoffered.delete(name); // (back after a lost connection: still reported once)
     },
     rename(from, to) {
+      if (extras.delete(from)) extras.add(to);
+      const since = unoffered.get(from);
+      if (since !== undefined) { unoffered.delete(from); unoffered.set(to, since); }
       const link = links.get(from);
       if (link) { links.delete(from); link.name = to; links.set(to, link); }
     },

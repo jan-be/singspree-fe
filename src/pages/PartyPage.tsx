@@ -1433,6 +1433,7 @@ const PartyPage = () => {
     volume,
     onDirectNote: (name, freq, videoTime) => applyDirectNote(live.notes, name, freq, videoTime, performance.now()),
     onEarlyPitch: (name, freq, videoTime) => applyEarlyPitch(live.notes, name, freq, videoTime, performance.now()),
+    pageFps: () => pageSpeed.fps,
     tuneAllowed: !!authUser?.autotune,
     tuneSource: name => tuneSourceRef.current(name),
   });

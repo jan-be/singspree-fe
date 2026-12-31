@@ -28,6 +28,8 @@ const STALL_MS = 2500; // a gap this long is a stopped song or a tab asleep, not
 export interface PageSpeed {
   /** the page asks for the flush now */
   readonly slow: boolean;
+  /** frames a second, as last counted (null: not yet) */
+  readonly fps: number | null;
   /** once per animation frame */
   frame(now: number): void;
 }
@@ -42,15 +44,17 @@ export function createPageSpeed(onChange: (slow: boolean) => void, onSteady: () 
   let windowStart: number | null = null;
   let frames = 0;
   let run = 0; // seconds in a row on the other side of the line
+  let counted: number | null = null;
 
   return {
     get slow() { return slow; },
+    get fps() { return counted; },
     frame(now) {
       if (windowStart === null) { windowStart = now; return; }
       frames++;
       const elapsed = now - windowStart;
       if (elapsed < 1000) return;
-      const fps = (frames * 1000) / elapsed;
+      const fps = counted = (frames * 1000) / elapsed;
       windowStart = now;
       frames = 0;
       if (elapsed > STALL_MS) { run = 0; if (steady) steady = 0; return; }

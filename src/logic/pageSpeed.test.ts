@@ -76,6 +76,15 @@ describe('createPageSpeed', () => {
     expect(steady).toBe(1);
   });
 
+  test('tells the frames a second it last counted: none at first, a capped page near its cap', () => {
+    const speed = createPageSpeed(() => {});
+    expect(speed.fps).toBeNull();
+    const t = run(speed, 0, 30, 5);
+    expect(Math.round(speed.fps ?? 0)).toBe(30);
+    run(speed, t, 60, 5);
+    expect(Math.round(speed.fps ?? 0)).toBe(60);
+  });
+
   test('a weak page is never seen to', () => {
     let steady = 0;
     run(createPageSpeed(() => {}, () => steady++), 0, 33, 60);

@@ -101,6 +101,8 @@ export interface PartyVoicesOptions {
   onDirectNote?: (name: string, freq: number, videoTime: number) => boolean;
   /** ...and a singer's pitch ahead of its note */
   onEarlyPitch?: (name: string, freq: number, videoTime: number) => void;
+  /** the page's frames a second (pageSpeed.ts), for the report on a singer who was offered no link */
+  pageFps?: () => number | null;
   /** whether the account has the autotune experiment on (SettingsPage): without it the voices stay as sung, whatever this browser remembers */
   tuneAllowed?: boolean;
   /** what a singer sings now, for autotune (null: nothing to hold them to) */
@@ -156,7 +158,7 @@ export interface PartyVoices {
   debugLines(): string[];
 }
 
-export function usePartyVoices({ isHost, partyId, partyVoices, socket, myName, pageAudio, volume, onDirectNote, onEarlyPitch, tuneAllowed = false, tuneSource }: PartyVoicesOptions): PartyVoices {
+export function usePartyVoices({ isHost, partyId, partyVoices, socket, myName, pageAudio, volume, onDirectNote, onEarlyPitch, pageFps, tuneAllowed = false, tuneSource }: PartyVoicesOptions): PartyVoices {
   // Off until turned on. The host's own microphone stays on its own screen. A singer's goes to
   // someone else's page, and a party link can come from a stranger: it starts off in each party
   const [hostOut, setHostOut] = useState(() => read(OUT_KEY) === '1');
@@ -238,6 +240,8 @@ export function usePartyVoices({ isHost, partyId, partyVoices, socket, myName, p
   onDirectNoteRef.current = onDirectNote;
   const onEarlyPitchRef = useRef(onEarlyPitch);
   onEarlyPitchRef.current = onEarlyPitch;
+  const pageFpsRef = useRef(pageFps);
+  pageFpsRef.current = pageFps;
   const [keepsUp, setKeepsUp] = useState(false);
   const noteSender = useMemo(() => (isHost ? null : createNoteSender({ send, iceServers: () => iceRef.current, relayOnly, log, report })), [isHost, send, relayOnly, log, report]);
   useEffect(() => () => noteSender?.close(), [noteSender]);
@@ -246,8 +250,10 @@ export function usePartyVoices({ isHost, partyId, partyVoices, socket, myName, p
     onNote: (name, freq, videoTime) => onDirectNoteRef.current?.(name, freq, videoTime) ?? false,
     onEarly: (name, freq, videoTime) => onEarlyPitchRef.current?.(name, freq, videoTime),
     iceServers: () => iceRef.current, relayOnly, log, report,
+    notOffered: r => { const ws = socketRef.current(); if (ws) sendRtcReport(ws, r); },
+    fps: () => pageFpsRef.current?.() ?? null,
   }) : null), [isHost, send, relayOnly, log, report]);
-  useEffect(() => { noteReceiver?.setEnabled(partyVoices && keepsUp); }, [noteReceiver, partyVoices, keepsUp]);
+  useEffect(() => { noteReceiver?.setEnabled(partyVoices && keepsUp, partyVoices ? 'slow' : 'voices_off'); }, [noteReceiver, partyVoices, keepsUp]);
   useEffect(() => () => noteReceiver?.close(), [noteReceiver]);
 
   // Voices on: the servers again (now with the relay), and until they are in (or ICE_WAIT_MS) no try
@@ -332,6 +338,10 @@ export function usePartyVoices({ isHost, partyId, partyVoices, socket, myName, p
     } else if (msg.type === 'player:renamed' && msg.data?.from && msg.data?.to) {
       mixer?.rename(msg.data.from, msg.data.to);
       noteReceiver?.rename(msg.data.from, msg.data.to);
+    } else if (msg.type === 'party:state' && msg.data?.players) {
+      noteReceiver?.setExtras(msg.data.players.filter(p => p.extra).map(p => p.username));
+    } else if (msg.type === 'party:player_joined' && msg.data?.username) {
+      noteReceiver?.joined(msg.data.username, !!msg.data.extra);
     }
   }, [link, mixer, noteReceiver, noteSender, attachMixer]);
 
