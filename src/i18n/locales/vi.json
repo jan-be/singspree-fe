@@ -287,6 +287,8 @@
     "noMoreSongs": "Không còn bài hát nào",
     "playAgain": "Phát lại",
     "nextSong": "Bài tiếp theo →",
+    "autoplay": "Tự động phát",
+    "autoplayHint": "Phát một bài tương tự khi hàng chờ trống",
     "waitingForHostAction": "Đang chờ chủ phòng...",
     "songNotFound": "Không tìm thấy bài hát",
     "songNotFoundHint": "Liên kết này có thể đã cũ. Liên kết bài hát phân biệt chữ hoa chữ thường, hãy kiểm tra xem đã sao chép đầy đủ chưa.",

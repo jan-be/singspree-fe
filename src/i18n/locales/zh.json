@@ -287,6 +287,8 @@
     "noMoreSongs": "没有更多歌曲了",
     "playAgain": "重新播放",
     "nextSong": "下一首歌 →",
+    "autoplay": "自动播放",
+    "autoplayHint": "队列为空时播放相似的歌曲",
     "waitingForHostAction": "等待主持人...",
     "songNotFound": "找不到这首歌",
     "songNotFoundHint": "此链接可能已失效。歌曲链接区分大小写，请确认是否完整复制。",

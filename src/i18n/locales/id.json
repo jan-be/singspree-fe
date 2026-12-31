@@ -287,6 +287,8 @@
     "noMoreSongs": "Tidak ada lagu lagi",
     "playAgain": "Putar lagi",
     "nextSong": "Lagu Berikutnya →",
+    "autoplay": "Putar otomatis",
+    "autoplayHint": "Memutar lagu serupa saat antrean kosong",
     "waitingForHostAction": "Menunggu tuan rumah...",
     "songNotFound": "Lagu tidak ditemukan",
     "songNotFoundHint": "Tautan ini mungkin sudah usang. Tautan lagu membedakan huruf besar dan kecil, pastikan disalin utuh.",

@@ -289,6 +289,8 @@
     "noMoreSongs": "Nessun'altra canzone",
     "playAgain": "Riproduci ancora",
     "nextSong": "Prossima canzone →",
+    "autoplay": "Riproduzione automatica",
+    "autoplayHint": "Riproduce una canzone simile quando la coda è vuota",
     "waitingForHostAction": "In attesa dell'organizzatore...",
     "songNotFound": "Brano non trovato",
     "songNotFoundHint": "Questo link potrebbe non essere più valido. I link distinguono maiuscole e minuscole: controlla di averlo copiato per intero.",

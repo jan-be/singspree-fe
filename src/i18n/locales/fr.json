@@ -289,6 +289,8 @@
     "noMoreSongs": "Plus de chansons",
     "playAgain": "Rejouer",
     "nextSong": "Chanson suivante →",
+    "autoplay": "Lecture auto",
+    "autoplayHint": "Lance une chanson similaire quand la file d’attente est vide",
     "waitingForHostAction": "En attente de l'hôte...",
     "songNotFound": "Chanson introuvable",
     "songNotFoundHint": "Ce lien est peut-être obsolète. Les liens de chanson sont sensibles à la casse, vérifie qu'il a été copié en entier.",

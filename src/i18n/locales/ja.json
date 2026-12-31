@@ -287,6 +287,8 @@
     "noMoreSongs": "曲がもうありません",
     "playAgain": "もう一度再生",
     "nextSong": "次の曲 →",
+    "autoplay": "自動再生",
+    "autoplayHint": "キューが空になったら似た曲を再生します",
     "waitingForHostAction": "ホストを待っています...",
     "songNotFound": "曲が見つかりません",
     "songNotFoundHint": "このリンクは古い可能性があります。曲のリンクは大文字と小文字を区別します。全体がコピーされているか確認してください。",

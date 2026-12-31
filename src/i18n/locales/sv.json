@@ -289,6 +289,8 @@
     "noMoreSongs": "Inga fler låtar",
     "playAgain": "Spela igen",
     "nextSong": "Nästa låt →",
+    "autoplay": "Autoplay",
+    "autoplayHint": "Spelar en liknande låt när kön är tom",
     "waitingForHostAction": "Väntar på värden...",
     "songNotFound": "Låten hittades inte",
     "songNotFoundHint": "Länken kan vara inaktuell. Låtlänkar är skiftlägeskänsliga — kontrollera att den kopierades i sin helhet.",

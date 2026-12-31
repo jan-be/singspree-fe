@@ -289,6 +289,8 @@
     "noMoreSongs": "Başka şarkı yok",
     "playAgain": "Tekrar oynat",
     "nextSong": "Sonraki Şarkı →",
+    "autoplay": "Otomatik oynatma",
+    "autoplayHint": "Sıra boşken benzer bir şarkı çalar",
     "waitingForHostAction": "Ev sahibi bekleniyor...",
     "songNotFound": "Şarkı bulunamadı",
     "songNotFoundHint": "Bu bağlantı güncel olmayabilir. Şarkı bağlantıları büyük/küçük harfe duyarlıdır, tam kopyalandığından emin ol.",

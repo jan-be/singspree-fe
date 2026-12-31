@@ -794,6 +794,16 @@ const PartyPage = () => {
     }
   }, [applyAutoSkip]);
 
+  // Autoplay (the switch on the score screen, the host's): with an empty queue
+  // the party goes on by itself to the similar song the server picked. Off, the
+  // score screen stays until someone goes on; the queue's own songs still follow
+  // each other. Persisted to localStorage, on by default.
+  const [autoplay, setAutoplay] = useState(() => (readStored('singspree_autoplay') ?? 'true') === 'true');
+  const toggleAutoplay = () => {
+    setAutoplay(!autoplay);
+    store('singspree_autoplay', String(!autoplay));
+  };
+
   // The song's speed (the speed slider in the settings menu, the host's and
   // co-hosts'). The host's page plays its video and its stems at it and tells
   // the party with every video:time (`rate`); everyone else's clock, video
@@ -4144,17 +4154,22 @@ const PartyPage = () => {
   }, [wss, sendWhenOpen, replaySong]);
 
   // Smooth countdown — runs on animation frames (a timer in a background tab, frameLoop.ts).
-  // Host: mouse/touch/a key cancels countdown, sends WS cancel to joiners, shows the Next song button.
+  // Host: mouse/touch/a key cancels countdown, sends WS cancel to joiners.
   // Joiners: countdown runs in sync, but only the host can advance or cancel.
   //          When host cancels, joiners receive party:countdown_cancelled and show "Waiting for host."
   const COUNTDOWN_DURATION = 6000; // ms
   const [countdownCancelled, setCountdownCancelled] = useState(false);
   const countdownCancelledRef = useRef(false);
+  const [ringRan, setRingRan] = useState(false); // on the host's score screen: its place is kept once it stops
   // Whether a song comes after this one: the queue's next, or the similar one the server picked.
   // Without one the host's score screen stays, with Play again and a way to pick a song
   const goesOn = Boolean(firstPlayable(queue) ?? nextSongInfo);
   const goesOnRef = useRef(goesOn);
   goesOnRef.current = goesOn;
+  // ...and whether it comes by itself: with autoplay off (the host's switch) only the queue's songs do
+  const playsOn = goesOn && (!isHost || autoplay || Boolean(firstPlayable(queue)));
+  const playsOnRef = useRef(playsOn);
+  playsOnRef.current = playsOn;
   useEffect(() => {
     if (!songEnded || !countdownStartRef.current) return;
     setCountdownCancelled(false);
@@ -4165,7 +4180,7 @@ const PartyPage = () => {
       // (the ring draws its own progress, CountdownRing: no page render per frame)
       if (performance.now() - countdownStartRef.current < COUNTDOWN_DURATION) return true;
       if (isHost) {
-        if (!goesOnRef.current) { cancelCountdown(); return false; } // (joiners read that they wait for the host)
+        if (!playsOnRef.current) { cancelCountdown(); return false; } // (joiners read that they wait for the host)
         // Host: auto-advance to next song
         setSongEnded(false);
         advanceSong();
@@ -4188,6 +4203,9 @@ const PartyPage = () => {
     };
     const inputs = isHost ? ['mousemove', 'mousedown', 'touchstart', 'keydown'] : [];
     for (const type of inputs) window.addEventListener(type, cancelCountdown);
+    // Autoplay is off: no countdown to a song nobody picked, here or on the joiners' pages
+    if (goesOnRef.current && !playsOnRef.current) cancelCountdown();
+    setRingRan(playsOnRef.current);
 
     return () => {
       countdownCancelledRef.current = true;
@@ -5325,8 +5343,9 @@ const PartyPage = () => {
                         {t(isHost ? 'party.browseSongs' : 'queue.addSong')}
                       </button>
                     )}
-                    {/* Next Song — the host's appears when the countdown is cancelled, a co-host's at once */}
-                    {goesOn && (countdownCancelled || !isHost) && (
+                    {/* Next Song — there from the start: the host's first touch stops the countdown, and a button
+                        that came in then would push the ones beside it under the finger */}
+                    {goesOn && (
                       <button
                         onClick={goOn}
                         className="btn btn-primary"
@@ -5348,8 +5367,26 @@ const PartyPage = () => {
                   )
                 )}
   
-                {/* Countdown circle — visible while countdown is running */}
-                {!countdownCancelled && goesOn && <CountdownRing startRef={countdownStartRef} duration={COUNTDOWN_DURATION} onPause={canControl && !isHost ? pauseCountdown : undefined} />}
+                {/* Whether a song nobody picked plays by itself: only asked where one would, with the queue empty */}
+                {isHost && !queuedNext && (
+                  <div className="flex items-center gap-2 text-sm" title={t('party.autoplayHint')}>
+                    <span id="end-autoplay" className="text-white/70">{t('party.autoplay')}</span>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={autoplay}
+                      aria-labelledby="end-autoplay"
+                      onClick={toggleAutoplay}
+                      className="switch"
+                      data-autoplay=""
+                    />
+                  </div>
+                )}
+
+                {/* Countdown circle — visible while countdown is running (the host's keeps its place after, so nothing moves under a finger) */}
+                {!countdownCancelled && playsOn
+                  ? <CountdownRing startRef={countdownStartRef} duration={COUNTDOWN_DURATION} onPause={canControl && !isHost ? pauseCountdown : undefined} />
+                  : isHost && goesOn && ringRan && <div className="w-14 h-14 flex-shrink-0" aria-hidden="true" />}
               </div>
             </div>
           </div>

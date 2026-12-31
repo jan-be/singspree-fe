@@ -289,6 +289,8 @@
     "noMoreSongs": "Wala nang mga kanta",
     "playAgain": "I-play ulit",
     "nextSong": "Susunod na Kanta →",
+    "autoplay": "Autoplay",
+    "autoplayHint": "Magpatugtog ng katulad na kanta kapag walang laman ang pila",
     "waitingForHostAction": "Naghihintay sa host...",
     "songNotFound": "Hindi mahanap ang kanta",
     "songNotFoundHint": "Maaaring luma na ang link na ito. Case-sensitive ang mga link ng kanta, tiyaking buo ang pagkakakopya.",

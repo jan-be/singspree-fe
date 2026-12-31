@@ -293,6 +293,8 @@
     "noMoreSongs": "Brak kolejnych piosenek",
     "playAgain": "Odtwórz ponownie",
     "nextSong": "Następna piosenka →",
+    "autoplay": "Autoodtwarzanie",
+    "autoplayHint": "Odtwarza podobną piosenkę, gdy kolejka jest pusta",
     "waitingForHostAction": "Czekanie na gospodarza...",
     "songNotFound": "Nie znaleziono piosenki",
     "songNotFoundHint": "Ten link może być nieaktualny. W linkach do piosenek wielkość liter ma znaczenie — sprawdź, czy skopiowano go w całości.",

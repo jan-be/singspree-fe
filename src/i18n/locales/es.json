@@ -289,6 +289,8 @@
     "noMoreSongs": "No hay más canciones",
     "playAgain": "Repetir",
     "nextSong": "Siguiente canción →",
+    "autoplay": "Reproducción automática",
+    "autoplayHint": "Reproduce una canción parecida cuando la cola está vacía",
     "waitingForHostAction": "Esperando al anfitrión...",
     "songNotFound": "Canción no encontrada",
     "songNotFoundHint": "Puede que este enlace esté desactualizado. Los enlaces distinguen mayúsculas y minúsculas; comprueba que se copió completo.",

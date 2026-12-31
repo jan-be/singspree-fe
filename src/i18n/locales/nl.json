@@ -289,6 +289,8 @@
     "noMoreSongs": "Geen liedjes meer",
     "playAgain": "Opnieuw afspelen",
     "nextSong": "Volgend liedje →",
+    "autoplay": "Autoplay",
+    "autoplayHint": "Speelt een vergelijkbaar liedje als de wachtrij leeg is",
     "waitingForHostAction": "Wachten op host...",
     "songNotFound": "Nummer niet gevonden",
     "songNotFoundHint": "Deze link is mogelijk verouderd. Songlinks zijn hoofdlettergevoelig, controleer of hij volledig is gekopieerd.",
