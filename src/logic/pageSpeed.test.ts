@@ -85,6 +85,36 @@ describe('createPageSpeed', () => {
     expect(Math.round(speed.fps ?? 0)).toBe(60);
   });
 
+  test('each second is there to tell once', () => {
+    const speed = createPageSpeed(() => {});
+    expect(speed.untold).toBeNull();
+    const t = run(speed, 0, 60, 1.1);
+    expect(speed.untold).toBe(60);
+    speed.told();
+    expect(speed.untold).toBeNull();
+    run(speed, t, 20, 2.1);
+    expect(speed.untold).toBe(20);
+  });
+
+  test('a second in which the song stood still, or the tab was hidden, is not told', () => {
+    const speed = createPageSpeed(() => {});
+    let t = 0;
+    const frames = (seconds: number, playing: boolean) => { for (const end = t + seconds * 1000; t < end; t += 1000 / 50) speed.frame(t, playing); };
+    frames(3, false);
+    expect(speed.untold).toBeNull();
+    expect(Math.round(speed.fps ?? 0)).toBe(50); // (still counted, for the messages and the links)
+    frames(0.6, true); // part of a second
+    expect(speed.untold).toBeNull();
+    frames(2, true);
+    expect(speed.untold).toBe(50);
+  });
+
+  test('a gap too long for a frame rate is not told either', () => {
+    const speed = createPageSpeed(() => {});
+    for (let t = 0; t < 20_000; t += 4_000) speed.frame(t);
+    expect(speed.untold).toBeNull();
+  });
+
   test('a weak page is never seen to', () => {
     let steady = 0;
     run(createPageSpeed(() => {}, () => steady++), 0, 33, 60);

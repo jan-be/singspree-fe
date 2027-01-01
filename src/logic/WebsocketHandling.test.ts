@@ -222,6 +222,27 @@ describe('keepWebSocket', () => {
 });
 
 describe('sendVideoTime', () => {
+  it("carries the page's frames when there are some to tell, and says whether it went out", () => {
+    const sent: Sent[] = [];
+    const mockWs = { sendObj: (obj: Sent) => sent.push(obj) };
+    let now = 1_000;
+    const clock = vi.spyOn(performance, 'now').mockImplementation(() => now);
+    try {
+      expect(sendVideoTime(mockWs, { videoTime: 1, isPlaying: true, fps: null })).toBe(true);
+      now += 331;
+      expect(sendVideoTime(mockWs, { videoTime: 1.3, isPlaying: true, fps: 60 })).toBe(false); // too soon: to be told with the next
+      now += 331;
+      expect(sendVideoTime(mockWs, { videoTime: 1.6, isPlaying: true, fps: 60 })).toBe(true);
+      now += 400;
+      expect(sendVideoTime(mockWs, { videoTime: 2, isPlaying: true, fps: 0 })).toBe(true);
+    } finally { clock.mockRestore(); }
+    expect(sent.map(m => m.data)).toEqual([
+      { videoTime: 1, isPlaying: true },
+      { videoTime: 1.6, isPlaying: true, fps: 60 },
+      { videoTime: 2, isPlaying: true, fps: 0 },
+    ]);
+  });
+
   it("carries the video's length once the player knows it, and leaves it out before", () => {
     const sent: Sent[] = [];
     const mockWs = { sendObj: (obj: Sent) => sent.push(obj) };

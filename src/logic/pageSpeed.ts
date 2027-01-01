@@ -17,6 +17,12 @@
  * The short way for the notes (noteLink.ts) waits for more: that the page has
  * been seen to keep up (`onSteady`). Its connections would open as a song
  * starts, when a weak page has the most to do.
+ *
+ * Each second's count also goes to the server with the next video:time, which
+ * keeps them with the play (song_playtime's frames): how fast the hosts' pages
+ * run, and whether a fuller party slows them. Only seconds in which the song
+ * played in a tab that shows: a still picture is quick to draw, and a hidden
+ * tab's loop runs on a timer.
  */
 const SLOW_FPS = 30;
 const OK_FPS = 40;
@@ -30,8 +36,12 @@ export interface PageSpeed {
   readonly slow: boolean;
   /** frames a second, as last counted (null: not yet) */
   readonly fps: number | null;
-  /** once per animation frame */
-  frame(now: number): void;
+  /** the last second the server is to hear of and has not yet; null: none */
+  readonly untold: number | null;
+  /** the server has it */
+  told(): void;
+  /** once per animation frame; `playing`: the song plays, in a tab that shows */
+  frame(now: number, playing?: boolean): void;
 }
 
 /**
@@ -45,11 +55,16 @@ export function createPageSpeed(onChange: (slow: boolean) => void, onSteady: () 
   let frames = 0;
   let run = 0; // seconds in a row on the other side of the line
   let counted: number | null = null;
+  let untold: number | null = null;
+  let playedAll = true; // the song played in every frame of this second
 
   return {
     get slow() { return slow; },
     get fps() { return counted; },
-    frame(now) {
+    get untold() { return untold; },
+    told() { untold = null; },
+    frame(now, playing = true) {
+      if (!playing) playedAll = false;
       if (windowStart === null) { windowStart = now; return; }
       frames++;
       const elapsed = now - windowStart;
@@ -57,6 +72,8 @@ export function createPageSpeed(onChange: (slow: boolean) => void, onSteady: () 
       const fps = counted = (frames * 1000) / elapsed;
       windowStart = now;
       frames = 0;
+      if (playedAll && elapsed <= STALL_MS) untold = Math.round(fps);
+      playedAll = playing;
       if (elapsed > STALL_MS) { run = 0; if (steady) steady = 0; return; }
       if (steady !== null) {
         steady = fps >= OK_FPS ? steady + 1 : 0;

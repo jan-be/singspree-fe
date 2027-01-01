@@ -571,9 +571,10 @@ export const sendSongGap = (ws: ObjSocket, { gap, songId }: { gap: number; songI
 
 // Throttled video time sender (max 3/sec)
 let lastVideoTimeSent = 0;
-export const sendVideoTime = (ws: ObjSocket, { videoTime, isPlaying, duration, rate = 1, key = 0, mix }: { videoTime: number; isPlaying: boolean; duration?: number; rate?: number; key?: number; mix?: { v: number; i: number } }) => {
+/** Whether it went out: one too soon after the last is dropped */
+export const sendVideoTime = (ws: ObjSocket, { videoTime, isPlaying, duration, rate = 1, key = 0, mix, fps = null }: { videoTime: number; isPlaying: boolean; duration?: number; rate?: number; key?: number; mix?: { v: number; i: number }; fps?: number | null }): boolean => {
   const now = performance.now();
-  if (now - lastVideoTimeSent < 333) return; // ~3/sec
+  if (now - lastVideoTimeSent < 333) return false; // ~3/sec
   lastVideoTimeSent = now;
   ws.sendObj({
     type: "video:time",
@@ -581,8 +582,10 @@ export const sendVideoTime = (ws: ObjSocket, { videoTime, isPlaying, duration, r
     // rate: the speed the video plays at, when it is not 1 (the joiners' clocks run at it)
     // key: how many semitones from the recording's key the host's speakers play the song, when not 0 (songKey.ts)
     // mix: the host's vocals/instrumental sliders while the song has stems (the server banks them with the playtime)
-    data: { videoTime, isPlaying, ...(duration !== undefined && duration > 0 ? { duration } : {}), ...(rate !== 1 ? { rate } : {}), ...(key !== 0 ? { key } : {}), ...(mix ? { mix } : {}) },
+    // fps: this page's frames in the last second, once per second (pageSpeed.ts; banked with the playtime too)
+    data: { videoTime, isPlaying, ...(duration !== undefined && duration > 0 ? { duration } : {}), ...(rate !== 1 ? { rate } : {}), ...(key !== 0 ? { key } : {}), ...(mix ? { mix } : {}), ...(fps !== null ? { fps } : {}) },
   });
+  return true;
 };
 
 export const sendPingReply = (ws: ObjSocket, { serverTs }: { serverTs: number }) => {

@@ -2428,7 +2428,7 @@ const PartyPage = () => {
           let lastFrame: { t: number; ld: LyricData | null; gap: number; at: number } = { t: NaN, ld: null, gap: NaN, at: 0 };
           const wobble = createFrameWobble();
           const animate = () => {
-            if (isHost) pageSpeed.frame(performance.now());
+            if (isHost) pageSpeed.frame(performance.now(), videoClock.mode === 'playing' && document.visibilityState === 'visible');
             const player = iframePlayerRef.current;
             let videoTime: number;
             if (isHost) {
@@ -2512,7 +2512,7 @@ const PartyPage = () => {
                 videoTimeSentAtRef.current = sentAt;
                 try {
                   const isPlaying = player.getPlayerState() === 1;
-                  sendVideoTime(w, {
+                  const sent = sendVideoTime(w, {
                     videoTime: songTimeAhead(videoTime, isPlaying, legToServer, videoClock.rate),
                     isPlaying,
                     // Joiners without a video have no other way to learn its length
@@ -2523,7 +2523,10 @@ const PartyPage = () => {
                     key: audioRef.current?.key.key ?? 0,
                     // The sliders, while the song has stems: how often a party turns the singer down (song_playtime)
                     ...(hasStemsRef.current ? { mix: { v: vocalsLevelRef.current, i: instrumentalLevelRef.current } } : {}),
+                    // This page's frames in the last second, once: do fuller parties slow it (song_playtime)
+                    fps: pageSpeed.untold,
                   });
+                  if (sent) pageSpeed.told();
                 } catch { /* player destroyed */ }
               }
             }
