@@ -1064,6 +1064,8 @@
     "influencerMode": "Influencer modu",
     "influencerModeHint": "Partide mikrofonun yanına bir kamera düğmesi ekler; böylece paylaştığın videolarda şarkı söylerken görünebilirsin. Kamera yalnızca şarkı çalarken çeker ve bir video paylaşmadığın sürece görüntüler bu cihazda kalır.",
     "autotuneHint": "Ev sahibi olduğun partilerde ses düzeyi menüsüne bir Autotune anahtarı ekler. Hoparlörlerdeki sesleri şarkının notalarına çeker. Puanlar ve kayıtlar söylendiği gibi kalır.",
+    "speakerNet": "Yeni hoparlör filtresi",
+    "speakerNetHint": "Küçük bir sinir ağı, mikrofonun ikisini de duyduğunda senin sesini hoparlörlerden gelen şarkıdan ayırır. Puanlar biraz farklı çıkabilir. Oturum açtığın her cihazda çalışır.",
     "noEmail": "Henüz adres yok",
     "changeEmail": "Değiştir",
     "newEmail": "Yeni e-posta adresi",

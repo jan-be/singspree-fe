@@ -1,7 +1,6 @@
-import { afterEach, describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import file from '../vendor/speaker-net/speaker-net-1.bin?inline'; // (a data: address)
 import { createSpeakerFilter, createSpeakerNetRun, decodeSpeakerNet, loadSpeakerNet } from './speakerNet';
-import { isSpeakerNetOn, syncSpeakerNetFlagFromUrl } from './speakerNetFlag';
 import { createExtraSinger } from './extraSingers';
 import { createMicStats } from './MicrophoneInput';
 import type { MicAudioCallback, PitchCallback } from './MicrophoneInput';
@@ -98,22 +97,5 @@ describe('fetching it', () => {
     expect(await loadSpeakerNet(ok)).not.toBeNull();
     expect(await loadSpeakerNet(ok)).not.toBeNull();
     expect(ok).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe('who has it', () => {
-  afterEach(() => { vi.unstubAllGlobals(); });
-  it('admins, until they turn it off in this browser', () => {
-    const kept = new Map<string, string>();
-    vi.stubGlobal('localStorage', { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => kept.set(k, v), removeItem: (k: string) => kept.delete(k) });
-    const open = (search: string) => { vi.stubGlobal('window', { location: { search } }); syncSpeakerNetFlagFromUrl(); };
-    expect(isSpeakerNetOn(null)).toBe(false);
-    expect(isSpeakerNetOn({ isAdmin: false })).toBe(false);
-    expect(isSpeakerNetOn({ isAdmin: true })).toBe(true);
-    open('?speakernet=0');
-    expect(isSpeakerNetOn({ isAdmin: true })).toBe(false);
-    open('?speakernet=1');
-    expect(isSpeakerNetOn({ isAdmin: true })).toBe(true);
-    expect(isSpeakerNetOn({ isAdmin: false })).toBe(false);
   });
 });

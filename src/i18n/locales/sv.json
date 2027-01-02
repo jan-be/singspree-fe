@@ -1064,6 +1064,8 @@
     "influencerMode": "Influencerläge",
     "influencerModeHint": "Lägger till en kameraknapp bredvid mikrofonen på en fest, så att dina delade videor kan visa dig när du sjunger. Kameran filmar bara medan en låt spelas, och filmen stannar på den här enheten om du inte delar en video.",
     "autotuneHint": "Lägger till en Autotune-knapp i volymmenyn på fester du är värd för. Den drar rösterna i högtalarna till låtens toner. Poäng och inspelningar förblir som de sjöngs.",
+    "speakerNet": "Nytt högtalarfilter",
+    "speakerNetHint": "Ett litet neuralt nätverk skiljer din sång från låten i högtalarna när mikrofonen hör båda. Poängen kan bli lite annorlunda. Gäller på alla enheter där du är inloggad.",
     "noEmail": "Ingen adress än",
     "changeEmail": "Ändra",
     "newEmail": "Ny e-postadress",

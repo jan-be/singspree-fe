@@ -1064,6 +1064,8 @@
     "influencerMode": "Modalità influencer",
     "influencerModeHint": "Aggiunge un pulsante fotocamera accanto al microfono durante una festa, così i tuoi video condivisi possono mostrarti mentre canti. La fotocamera riprende solo mentre suona una canzone, e le riprese restano su questo dispositivo a meno che tu non condivida un video.",
     "autotuneHint": "Aggiunge un interruttore Autotune al menu del volume nelle feste che organizzi. Porta le voci negli altoparlanti sulle note della canzone. Punteggi e registrazioni restano come sono stati cantati.",
+    "speakerNet": "Nuovo filtro altoparlanti",
+    "speakerNetHint": "Una piccola rete neurale distingue il tuo canto dalla canzone che esce dagli altoparlanti quando il microfono sente entrambi. I punteggi possono cambiare leggermente. Vale su ogni dispositivo su cui hai effettuato l’accesso.",
     "noEmail": "Nessun indirizzo",
     "changeEmail": "Cambia",
     "newEmail": "Nuovo indirizzo e-mail",

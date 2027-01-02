@@ -1074,6 +1074,8 @@
     "influencerMode": "Tryb influencera",
     "influencerModeHint": "Dodaje na imprezie przycisk kamery obok mikrofonu, żeby wideo, które udostępniasz, mogło pokazywać, jak śpiewasz. Kamera nagrywa tylko wtedy, gdy gra piosenka, a materiał z kamery zostaje na tym urządzeniu, chyba że udostępnisz wideo.",
     "autotuneHint": "Dodaje przełącznik Autotune w menu głośności na imprezach, które prowadzisz. Dociąga głosy w głośnikach do nut piosenki. Punkty i nagrania pozostają takie, jak zaśpiewano.",
+    "speakerNet": "Nowy filtr głośników",
+    "speakerNetHint": "Mała sieć neuronowa odróżnia twój śpiew od piosenki z głośników, gdy mikrofon słyszy jedno i drugie. Punkty mogą wyjść trochę inaczej. Działa na każdym urządzeniu, na którym masz zalogowane konto.",
     "noEmail": "Brak adresu",
     "changeEmail": "Zmień",
     "newEmail": "Nowy adres e-mail",

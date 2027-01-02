@@ -1981,6 +1981,8 @@
     "influencerMode": "Influencer-Modus",
     "influencerModeHint": "Fügt in einer Party neben dem Mikrofon einen Kamera-Button hinzu, damit deine Share-Videos dich beim Singen zeigen können. Die Kamera filmt nur, während ein Song läuft, und die Kameraaufnahmen bleiben auf diesem Gerät, außer du teilst ein Video.",
     "autotuneHint": "Fügt in Partys, die du hostest, im Lautstärke-Menü einen Autotune-Schalter hinzu. Er zieht die Stimmen auf den Lautsprechern auf die Töne des Songs. Punkte und Aufnahmen bleiben, wie gesungen wurde.",
+    "speakerNet": "Neuer Lautsprecher-Filter",
+    "speakerNetHint": "Ein kleines neuronales Netz unterscheidet deinen Gesang vom Song aus den Lautsprechern, wenn dein Mikrofon beides hört. Punkte können etwas anders ausfallen. Gilt auf jedem Gerät, auf dem du angemeldet bist.",
     "noEmail": "Noch keine Adresse",
     "changeEmail": "Ändern",
     "newEmail": "Neue E-Mail-Adresse",

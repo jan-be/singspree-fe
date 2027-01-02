@@ -1064,6 +1064,8 @@
     "influencerMode": "Mode influenceur",
     "influencerModeHint": "Ajoute un bouton caméra à côté du micro pendant une fête, pour que vos vidéos partagées puissent vous montrer en train de chanter. La caméra ne filme que pendant qu’une chanson joue, et les images restent sur cet appareil, sauf si vous partagez une vidéo.",
     "autotuneHint": "Ajoute un interrupteur Autotune au menu du volume dans les fêtes que vous organisez. Il ramène les voix des enceintes sur les notes de la chanson. Les scores et les enregistrements restent tels que chantés.",
+    "speakerNet": "Nouveau filtre d’enceintes",
+    "speakerNetHint": "Un petit réseau de neurones distingue votre chant de la chanson qui sort des enceintes quand votre micro capte les deux. Les scores peuvent changer légèrement. Valable sur chaque appareil où vous êtes connecté.",
     "noEmail": "Pas encore d’adresse",
     "changeEmail": "Modifier",
     "newEmail": "Nouvelle adresse e-mail",

@@ -1059,6 +1059,8 @@
     "influencerMode": "Mode influencer",
     "influencerModeHint": "Menambahkan tombol kamera di samping mikrofon saat pesta, agar video yang kamu bagikan bisa menampilkanmu bernyanyi. Kamera hanya merekam video saat lagu diputar, dan videonya tetap di perangkat ini kecuali kamu membagikan video.",
     "autotuneHint": "Menambahkan tombol Autotune ke menu volume di pesta yang kamu adakan. Suara penyanyi di speaker ditarik ke nada lagunya. Skor dan rekaman tetap seperti yang dinyanyikan.",
+    "speakerNet": "Filter speaker baru",
+    "speakerNetHint": "Jaringan saraf kecil membedakan nyanyianmu dari lagu di speaker saat mikrofonmu menangkap keduanya. Skor bisa sedikit berbeda. Berlaku di setiap perangkat tempat kamu masuk.",
     "noEmail": "Belum ada alamat",
     "changeEmail": "Ubah",
     "newEmail": "Alamat e-mail baru",

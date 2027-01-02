@@ -1,7 +1,8 @@
 // speakerNet.ts — a small network that tells the speakers from someone singing
-// by the microphone's sound as well as by its pitch. On trial, for admins
-// (speakerNetFlag.ts); everyone else has recordingVoice.ts's rule, and so does
-// an admin whose page could not load it.
+// by the microphone's sound as well as by its pitch. An experiment of the
+// account (SettingsPage: on for admins, off for everyone else, until they
+// choose); without it the page has recordingVoice.ts's rule, and also where
+// the network could not be loaded.
 //
 // The rule only knows the pitch: how near it is to the recording's and for how
 // long. Someone who sings very close to the original, and a speaker playing a

@@ -31,7 +31,7 @@
 // drawn line. Talking between a singer's own lines is mostly kept: the gate
 // stays open while the song is being sung.
 //
-// A second model (GATE_2027) is on trial for admins (speakerNetFlag.ts). It was
+// A second model (GATE_2027) is on trial with the speaker network, an experiment of the account (SettingsPage). It was
 // fitted in January 2027 on many more real recordings, keeps the share in tune
 // over a minute as well as over 20 s, and no longer closes on a lively voice.
 // Measured on people it was not fitted on (claude-generated/pitch-train-0101),

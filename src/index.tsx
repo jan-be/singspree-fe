@@ -19,7 +19,6 @@ import { syncAudioLatencyFromUrl } from "./logic/audioLatencyFlag";
 import { captureReferrer } from "./logic/referrer";
 import { inAndroidApp } from "./logic/androidApp";
 import { syncMicFlagsFromUrl } from "./logic/fastPitchFlag";
-import { syncSpeakerNetFlagFromUrl } from "./logic/speakerNetFlag";
 import { watchInstallPrompt } from "./logic/installPrompt";
 import { installSpatialNav } from "./logic/spatialNav";
 import { applySeason } from "./seasons/seasons";
@@ -36,8 +35,6 @@ if (isDebugEnabled()) installDebugHooks();
 syncAudioLatencyFromUrl();
 // ?fastpitch=0 leaves out the earlier pitch at the line's head, ?earlycontext=1 starts Safari's AudioContext before the mic (fastPitchFlag.ts)
 syncMicFlagsFromUrl();
-// ?speakernet=0 / =1: an admin's browser without the speaker network that is on trial, or with it again (speakerNetFlag.ts)
-syncSpeakerNetFlagFromUrl();
 // Before the router runs: a client-side navigation clears document.referrer
 captureReferrer();
 // The Google Play app shows only in the first page's referrer: noted for the session now (androidApp.ts)

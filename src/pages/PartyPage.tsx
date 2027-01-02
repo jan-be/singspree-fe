@@ -35,7 +35,6 @@ import { createBleedController, FALLBACK_DELAY } from "../logic/bleedController"
 import { createSingingGate, GATE_2026, GATE_2027 } from "../logic/singingGate";
 import type { RecordingVoice } from "../logic/recordingVoice";
 import { createSpeakerFilter, loadSpeakerNet, type SpeakerNetWeights } from "../logic/speakerNet";
-import { isSpeakerNetOn } from "../logic/speakerNetFlag";
 import { fetchSongPitch, type SongPitch } from "../logic/songPitch";
 import { isEarlyContextEnabled, isFastPitchEnabled } from "../logic/fastPitchFlag";
 import { isPitchGpuEnabled } from "../logic/pitchGpuFlag";
@@ -666,8 +665,8 @@ const PartyPage = () => {
   const bleedSongRef = useRef<string | null>(null); // the song it is measuring
   // Whether this mic hears someone singing or people talking (singingGate.ts):
   // talk is held back and goes on without its pitch
-  // (an admin's page is on the trial of the speaker network and the gate that goes with it: speakerNetFlag.ts)
-  const speakerNetOn = isSpeakerNetOn(authUser);
+  // (an experiment of the account, SettingsPage: the speaker network and the gate that goes with it)
+  const speakerNetOn = !!authUser?.speakerNet;
   const speakerNetOnRef = useRef(speakerNetOn);
   speakerNetOnRef.current = speakerNetOn;
   const singingGate = useLazyRef(() => createSingingGate(() => (speakerNetOnRef.current ? GATE_2027 : GATE_2026))).current;

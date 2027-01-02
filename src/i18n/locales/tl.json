@@ -1064,6 +1064,8 @@
     "influencerMode": "Influencer mode",
     "influencerModeHint": "Nagdadagdag ng button ng camera sa tabi ng mikropono sa isang party, para makita ka sa mga share video mo habang kumakanta. Kumukuha lang ng video ang camera habang may tumutugtog na kanta, at nananatili sa device na ito ang footage maliban kung mag-share ka ng video.",
     "autotuneHint": "Nagdadagdag ng switch ng Autotune sa volume menu ng mga party na ikaw ang host. Itinatama nito sa mga nota ng kanta ang mga boses sa speaker. Mananatiling ayon sa pagkanta ang mga score at recording.",
+    "speakerNet": "Bagong filter ng speaker",
+    "speakerNetHint": "Isang maliit na neural network ang naghihiwalay ng pagkanta mo sa kantang galing sa speaker kapag parehong naririnig ng mikropono mo. Puwedeng bahagyang mag-iba ang mga score. Gumagana ito sa bawat device kung saan ka naka-sign in.",
     "noEmail": "Wala pang address",
     "changeEmail": "Palitan",
     "newEmail": "Bagong e-mail address",

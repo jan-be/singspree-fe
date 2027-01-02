@@ -67,6 +67,8 @@ export interface Me extends PublicUser {
   influencerMode: boolean;
   /** the autotune switch in the parties you host (experimental; SettingsPage, logic/autotune.ts; none from an older backend) */
   autotune?: boolean;
+  /** the network that tells the speakers from you, with its singing gate (experimental; SettingsPage, logic/speakerNet.ts; none from an older backend) */
+  speakerNet?: boolean;
   /** what you want to hear from us and how (logic/notifyPrefs.ts; none from a backend older than the settings) */
   notify?: Partial<NotifySettings>;
   /** the language your e-mails are written in: the one this account last used the site in (AuthContext keeps it current) */
@@ -1086,7 +1088,7 @@ export const verifyEmailCode = async (email: string, code: string, username?: st
 // Every sign-in carries the browser's guest id: the scores sung as a guest on it become the account's.
 export const loginPassword = (email: string, password: string) => post<{ user: Me }>('/auth/password/login', { email, password, guestId: getGuestId() }).then(j => j.user);
 /** Rename and/or set a password: { username?, newPassword? }. Resolves to the updated user. */
-export const updateAccount = (changes: { username?: string; newPassword?: string; statsVisibility?: Visibility; privacy?: Partial<PrivacySettings>; influencerMode?: boolean; autotune?: boolean; saveRecordings?: boolean; duetVoice?: VoiceChoice; notify?: Partial<NotifySettings>; lang?: string; }) =>
+export const updateAccount = (changes: { username?: string; newPassword?: string; statsVisibility?: Visibility; privacy?: Partial<PrivacySettings>; influencerMode?: boolean; autotune?: boolean; speakerNet?: boolean; saveRecordings?: boolean; duetVoice?: VoiceChoice; notify?: Partial<NotifySettings>; lang?: string; }) =>
   call<{ user: Me }>('PATCH', '/auth/me', changes).then(j => j.user);
 export const deleteAccount = () => call('DELETE', '/auth/me');
 export const deletePasskey = (id: string) => call<{ passkeys: Passkey[] }>('DELETE', `/auth/passkeys/${encodeURIComponent(id)}`).then(j => j.passkeys);

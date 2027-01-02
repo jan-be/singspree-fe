@@ -315,7 +315,7 @@ export function syncBleedSong(bleed: BleedController | null, current: string | n
  *   songKey()    the key this device hears the song in (semitones from its recording, songKey.ts): the sung
  *                pitch is taken back by it, to the chart's
  *   part()       the duet part it sings (left out: the first)
- *   trial()      the page is on the trial of the speaker network, with its singing gate (speakerNetFlag.ts)
+ *   trial()      the page's account has the speaker network on, and its singing gate with it (SettingsPage's experiments)
  *   onNote(freq, t)   each note as it is sent, for this page's own highway: it need not wait for the server's copy
  *   onEarly(freq, t)  ...and pitches ahead of their notes (provisionalPitch.ts); only with it is there a second network
  *   onState(s)   { phase: 'off' | 'starting' | 'on', error: null | 'taken' | 'closed' | mic error kind, stats }

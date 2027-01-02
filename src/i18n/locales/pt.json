@@ -1064,6 +1064,8 @@
     "influencerMode": "Modo influencer",
     "influencerModeHint": "Adiciona um botão de câmera ao lado do microfone numa festa, para que seus vídeos compartilhados mostrem você cantando. A câmera só filma enquanto uma música toca, e as imagens ficam neste dispositivo, a menos que você compartilhe um vídeo.",
     "autotuneHint": "Adiciona um botão de Autotune ao menu de volume nas festas que você organiza. Ele leva as vozes nos alto-falantes às notas da música. Pontuações e gravações ficam como foram cantadas.",
+    "speakerNet": "Novo filtro de alto-falantes",
+    "speakerNetHint": "Uma pequena rede neural distingue o seu canto da música que sai dos alto-falantes quando o microfone ouve os dois. As pontuações podem mudar um pouco. Vale em todos os dispositivos em que você entrou na sua conta.",
     "noEmail": "Ainda sem endereço",
     "changeEmail": "Alterar",
     "newEmail": "Novo endereço de e-mail",

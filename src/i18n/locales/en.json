@@ -1981,6 +1981,8 @@
     "influencerMode": "Influencer mode",
     "influencerModeHint": "Adds a camera button next to the microphone in a party, so your share videos can show you singing. The camera only films while a song plays, and the footage stays on this device unless you share a video.",
     "autotuneHint": "Adds an Autotune switch to the volume menu in parties you host. It pulls the singers' voices on the speakers to the notes of the song. Scores and recordings stay as sung.",
+    "speakerNet": "New speaker filter",
+    "speakerNetHint": "A small neural network tells your singing from the song on the speakers when your microphone hears both. Scores can come out slightly different. Works on every device you're signed in on.",
     "noEmail": "No address yet",
     "changeEmail": "Change",
     "newEmail": "New e-mail address",

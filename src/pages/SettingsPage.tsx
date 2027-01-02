@@ -517,15 +517,24 @@ const TuneIcon = () => (
   </svg>
 );
 
+const SpeakerIcon = () => (
+  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <rect x="5" y="2" width="14" height="20" rx="2" /><circle cx="12" cy="14" r="4" /><path d="M12 6h.01" />
+  </svg>
+);
+
 /**
  * What is still being tried out, each on its own switch; on for admins until
  * they turn it off. Influencer mode: the party's camera button (PartyPage,
  * logic/cameraClip.ts), for share videos with you in them. Autotune: its
  * switch in the volume menu of the parties you host (logic/autotune.ts).
+ * Speaker network: tells the speakers from you at the devices you are signed
+ * in on, with the singing gate that goes with it (logic/speakerNet.ts).
  */
 const EXPERIMENTS = [
   { key: 'influencerMode', id: 'influencer-mode', name: 'settings.influencerMode', hint: 'settings.influencerModeHint', Icon: CameraIcon },
   { key: 'autotune', id: 'autotune', name: 'voices.tune', hint: 'settings.autotuneHint', Icon: TuneIcon },
+  { key: 'speakerNet', id: 'speaker-net', name: 'settings.speakerNet', hint: 'settings.speakerNetHint', Icon: SpeakerIcon },
 ] as const;
 const ExperimentalSection = ({ user }: { user: Me }) => {
   const { t } = useTranslation();

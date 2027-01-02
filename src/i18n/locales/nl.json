@@ -1064,6 +1064,8 @@
     "influencerMode": "Influencermodus",
     "influencerModeHint": "Voegt op een feest een cameraknop naast de microfoon toe, zodat de video die je deelt kan laten zien hoe je zingt. De camera filmt alleen terwijl er een nummer speelt, en de beelden blijven op dit apparaat, tenzij je een video deelt.",
     "autotuneHint": "Voegt op feesten die jij host een Autotune-schakelaar toe aan het volumemenu. Die trekt de stemmen op de speakers naar de noten van het nummer. Scores en opnames blijven zoals er gezongen is.",
+    "speakerNet": "Nieuw speakerfilter",
+    "speakerNetHint": "Een klein neuraal netwerk onderscheidt jouw zang van het nummer uit de speakers als je microfoon allebei hoort. Scores kunnen iets anders uitvallen. Werkt op elk apparaat waarop je bent ingelogd.",
     "noEmail": "Nog geen adres",
     "changeEmail": "Wijzigen",
     "newEmail": "Nieuw e-mailadres",
