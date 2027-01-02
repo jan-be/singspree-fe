@@ -29,7 +29,7 @@ const SESSION_KEY = 'singspree_video_scale'; // sessionStorage: this visit was f
 const TARGET_HEIGHT = 540;                 // device px of player height: YouTube streams 720p for it
 const MAX_SCALE = 8;
 
-/** What softwareAv1OnWeakDevice reads of the navigator: Chrome's deviceMemory and MediaCapabilities. */
+/** What decodings and softwareAv1OnWeakDevice read of the navigator: Chrome's deviceMemory and MediaCapabilities. */
 export interface DecoderHints {
   deviceMemory?: number;
   mediaCapabilities?: {
@@ -84,21 +84,46 @@ export function rememberReducedScale(session: Pick<Storage, 'setItem'> = globalT
   try { session.setItem(SESSION_KEY, '1'); } catch { /* this page only */ }
 }
 
+/** How a browser decodes a codec: on the device's video decoder, on the processor, or not at all */
+export type Decoding = 'hw' | 'sw' | 'no';
+/** The codecs YouTube streams */
+export type Codec = 'av1' | 'vp9' | 'h264';
+
+const CONTENT_TYPES = [ // av1, vp9, h264
+  'video/mp4; codecs="av01.0.08M.08"',
+  'video/webm; codecs="vp09.00.40.08"',
+  'video/mp4; codecs="avc1.640028"',
+];
+
+/**
+ * How this browser decodes YouTube's codecs at 1080p (MediaCapabilities'
+ * powerEfficient: hardware); null where it does not say. Which of them a video
+ * comes in stays inside YouTube's iframe (getDebugText has no format either),
+ * so this is what the device can do, not what it got. A Fire TV stick was sent
+ * AV1 though it decodes that in software (measured 2026-11).
+ */
+export async function decodings(nav: DecoderHints = globalThis.navigator): Promise<Record<Codec, Decoding> | null> {
+  const caps = nav?.mediaCapabilities;
+  if (!caps?.decodingInfo) return null;
+  try {
+    const [av1, vp9, h264] = await Promise.all(CONTENT_TYPES.map(async (contentType): Promise<Decoding> => {
+      const info = await caps.decodingInfo({ type: 'media-source', video: { contentType, width: 1920, height: 1080, bitrate: 3_000_000, framerate: 30 } });
+      return !info.supported ? 'no' : info.powerEfficient ? 'hw' : 'sw';
+    }));
+    return { av1, vp9, h264 };
+  } catch { return null; }
+}
+
 /**
  * Whether this device decodes AV1 in software while it has VP9 in hardware
  * (MediaCapabilities' powerEfficient), with little memory: a TV stick, where
  * YouTube's AV1 at full resolution takes the cores the page needs.
  */
 export async function softwareAv1OnWeakDevice(nav: DecoderHints = globalThis.navigator): Promise<boolean> {
-  const memory = nav?.deviceMemory, caps = nav?.mediaCapabilities;
-  if (memory === undefined || !(memory <= 2) || !caps?.decodingInfo) return false;
-  const info = (contentType: string) => caps.decodingInfo({
-    type: 'media-source', video: { contentType, width: 1920, height: 1080, bitrate: 3_000_000, framerate: 30 },
-  });
-  try {
-    const [av1, vp9] = await Promise.all([info('video/mp4; codecs="av01.0.08M.08"'), info('video/webm; codecs="vp09.00.40.08"')]);
-    return av1.supported && !av1.powerEfficient && vp9.supported && vp9.powerEfficient;
-  } catch { return false; }
+  const memory = nav?.deviceMemory;
+  if (memory === undefined || !(memory <= 2)) return false;
+  const by = await decodings(nav);
+  return by?.av1 === 'sw' && by.vp9 === 'hw';
 }
 
 /**

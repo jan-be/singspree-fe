@@ -1524,6 +1524,12 @@
       "onMic": "{{time}} am Mikro",
       "duetPart": "Duett-Stimme {{part}}",
       "worstPing": "schlechtester Ping {{ms}} ms",
+      "fps": "{{fps}} Bilder pro Sekunde",
+      "av1": {
+        "hw": "AV1 in Hardware",
+        "sw": "AV1 in Software",
+        "no": "kein AV1"
+      },
       "profile": "Profil",
       "account": "Konto",
       "joinParty": "Party beitreten",

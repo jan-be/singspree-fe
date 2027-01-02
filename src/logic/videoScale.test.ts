@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { createStruggleWatch, initialVideoScale, rememberReducedScale, syncVideoScaleFromUrl, forcedVideoScale, reducedVideoScale, softwareAv1OnWeakDevice, type StruggleWatch } from './videoScale';
+import { createStruggleWatch, initialVideoScale, rememberReducedScale, syncVideoScaleFromUrl, forcedVideoScale, reducedVideoScale, decodings, softwareAv1OnWeakDevice, type StruggleWatch } from './videoScale';
 
 const store = () => {
   const m = new Map<string, string>();
@@ -86,6 +86,22 @@ describe('the chosen scale', () => {
     expect(initialVideoScale(local, session, () => 4)).toBe(4);
     syncVideoScaleFromUrl('?videoscale=3', local);
     expect(initialVideoScale(local, store(), () => 4)).toBe(3);
+  });
+});
+
+describe('decodings', () => {
+  const nav = (by: Record<string, { supported: boolean; powerEfficient: boolean }>) => ({
+    mediaCapabilities: { decodingInfo: async ({ video }: { video: { contentType: string } }) => by[/av01|vp09|avc1/.exec(video.contentType)![0]] },
+  });
+  it('says for each codec whether the device decodes it, and where', async () => {
+    expect(await decodings(nav({ av01: { supported: true, powerEfficient: false }, vp09: { supported: true, powerEfficient: true }, avc1: { supported: true, powerEfficient: true } })))
+      .toEqual({ av1: 'sw', vp9: 'hw', h264: 'hw' });
+    expect(await decodings(nav({ av01: { supported: false, powerEfficient: false }, vp09: { supported: true, powerEfficient: false }, avc1: { supported: true, powerEfficient: true } })))
+      .toEqual({ av1: 'no', vp9: 'sw', h264: 'hw' });
+  });
+  it('is null where the browser does not say, or fails to', async () => {
+    expect(await decodings({})).toBe(null);
+    expect(await decodings({ mediaCapabilities: { decodingInfo: () => Promise.reject(new TypeError('bad type')) } })).toBe(null);
   });
 });
 

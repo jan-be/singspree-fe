@@ -8,6 +8,7 @@ import { holdGuestPlaylists } from './playlists';
 import { parseAvatarPath } from './avatar';
 import type { PrivacySettings, Visibility } from './statsPrivacy';
 import type { AchievementItem } from './achievements';
+import type { Decoding } from './videoScale';
 import type { Difficulty } from './difficulty';
 import type { BusyReason, ChartAccessLevel, ChartRoute, GeneratorName, JobFilter, JobOrigin } from './chartJobAdmin';
 import type { ChartJobStatus } from './chartJobs';
@@ -551,6 +552,8 @@ export interface AdminPlay {
   levels: Record<Difficulty, number | null> | null;
   ping: number | null;
   pingMax: number | null;
+  /** the host's play only: its page's frames a second, the YouTube quality its video had longest (hd720, ...), and how its browser decodes AV1 */
+  screen?: { fps: number; quality: string | null; av1: Decoding | null } | null;
   /** the system and its version (backend userAgent.ts osRelease) */
   os: string | null;
   country: string | null;

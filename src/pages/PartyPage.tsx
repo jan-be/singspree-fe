@@ -142,7 +142,7 @@ import { shouldRestart } from "../logic/stemSync";
 import { audioLatencyHint } from "../logic/audioLatencyFlag";
 import { leadEstimate, nextLead } from "../logic/outputLead";
 import { debugLog, debugError, isDebugEnabled } from "../logic/debugLog";
-import { createStruggleWatch, forcedVideoScale, initialVideoScale, rememberReducedScale, reducedVideoScale, softwareAv1OnWeakDevice } from "../logic/videoScale";
+import { createStruggleWatch, forcedVideoScale, initialVideoScale, rememberReducedScale, reducedVideoScale, decodings, softwareAv1OnWeakDevice } from "../logic/videoScale";
 import DebugOverlay from "../components/DebugOverlay";
 import AiBadge from "../components/AiBadge";
 import { browserCoversVideos } from "../logic/videoTakeover";
@@ -1633,6 +1633,10 @@ const PartyPage = () => {
   const [videoScale, setVideoScale] = useState(() => (
     browserCoversVideos() && forcedVideoScale() === null ? reducedVideoScale() : initialVideoScale()
   ));
+  const videoScaleRef = useRef(videoScale);
+  videoScaleRef.current = videoScale;
+  const decodingsRef = useRef<Awaited<ReturnType<typeof decodings>>>(null); // told with the host's frames (sendVideoTime)
+  useEffect(() => { decodings().then((by) => { decodingsRef.current = by; }); }, []);
   useEffect(() => {
     if (videoScale !== 1 || !showVideo || forcedVideoScale() !== null) return;
     let cancelled = false;
@@ -2525,6 +2529,8 @@ const PartyPage = () => {
                     ...(hasStemsRef.current ? { mix: { v: vocalsLevelRef.current, i: instrumentalLevelRef.current } } : {}),
                     // This page's frames in the last second, once: do fuller parties slow it (song_playtime)
                     fps: pageSpeed.untold,
+                    // and what the video cost it then: a TV that decodes AV1 in software has little left for the page
+                    video: { quality: player.getPlaybackQuality?.() ?? '', scale: Math.round(videoScaleRef.current * 10) / 10, decode: decodingsRef.current },
                   });
                   if (sent) pageSpeed.told();
                 } catch { /* player destroyed */ }

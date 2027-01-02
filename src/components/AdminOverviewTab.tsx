@@ -111,6 +111,9 @@ const Stars = ({ n }: { n: number }) => {
   );
 };
 
+/** YouTube's names of its qualities, by the picture's height */
+const QUALITY: Record<string, string> = { tiny: '144p', small: '240p', medium: '360p', large: '480p', hd720: '720p', hd1080: '1080p', hd1440: '1440p', hd2160: '2160p', hd2880: '2880p' };
+
 /**
  * What an open row shows of a play: what it made at each level, the rest of
  * what is known about it, and what can be done from it.
@@ -126,6 +129,9 @@ const PlayDetails = ({ play, scope, running, onNarrow }: { play: AdminPlay; scop
     play.sungSeconds != null ? t('admin.plays.onMic', { time: formatTime(play.sungSeconds) }) : null,
     play.part != null ? t('admin.plays.duetPart', { part: play.part }) : null,
     play.pingMax != null ? t('admin.plays.worstPing', { ms: play.pingMax }) : null,
+    play.screen ? t('admin.plays.fps', { fps: play.screen.fps }) : null,
+    play.screen?.quality ? QUALITY[play.screen.quality] : null,
+    play.screen?.av1 ? t(`admin.plays.av1.${play.screen.av1}`) : null,
     play.country ? countryLabel(play.country, i18n.language) : null,
     new Date(play.at).toLocaleString(i18n.language),
   ].filter(Boolean);

@@ -243,6 +243,23 @@ describe('sendVideoTime', () => {
     ]);
   });
 
+  it('tells what the video is with the frames alone, once a second', () => {
+    const sent: Sent[] = [];
+    const mockWs = { sendObj: (obj: Sent) => sent.push(obj) };
+    const video = { quality: 'hd720', scale: 2, decode: { av1: 'sw', vp9: 'hw', h264: 'hw' } } as const;
+    let now = 5_000;
+    const clock = vi.spyOn(performance, 'now').mockImplementation(() => now);
+    try {
+      sendVideoTime(mockWs, { videoTime: 1, isPlaying: true, fps: null, video });
+      now += 400;
+      sendVideoTime(mockWs, { videoTime: 1.4, isPlaying: true, fps: 10, video });
+    } finally { clock.mockRestore(); }
+    expect(sent.map(m => m.data)).toEqual([
+      { videoTime: 1, isPlaying: true },
+      { videoTime: 1.4, isPlaying: true, fps: 10, video },
+    ]);
+  });
+
   it("carries the video's length once the player knows it, and leaves it out before", () => {
     const sent: Sent[] = [];
     const mockWs = { sendObj: (obj: Sent) => sent.push(obj) };

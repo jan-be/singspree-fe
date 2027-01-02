@@ -2,6 +2,7 @@ import { getGuestId } from './sessionId';
 import type { Difficulty } from './difficulty';
 import type { VoiceReport, VoiceSignal } from './voiceLink';
 import type { NoOffer, NoteCounts } from './noteLink';
+import type { Codec, Decoding } from './videoScale';
 import { socketUrl } from './sites';
 
 // --- Binary protocol constants ---
@@ -569,10 +570,17 @@ export const sendSongGap = (ws: ObjSocket, { gap, songId }: { gap: number; songI
   ws.sendObj({ type: "song:gap", data: { gap, ...(songId ? { songId } : {}) } });
 };
 
+/**
+ * What the host's page knows of its video: YouTube's quality (hd720, ...), how
+ * many times smaller than the stage its player is (videoScale.ts; 1: full
+ * size), and how this browser decodes each codec.
+ */
+export interface HostVideo { quality: string; scale: number; decode: Record<Codec, Decoding> | null }
+
 // Throttled video time sender (max 3/sec)
 let lastVideoTimeSent = 0;
 /** Whether it went out: one too soon after the last is dropped */
-export const sendVideoTime = (ws: ObjSocket, { videoTime, isPlaying, duration, rate = 1, key = 0, mix, fps = null }: { videoTime: number; isPlaying: boolean; duration?: number; rate?: number; key?: number; mix?: { v: number; i: number }; fps?: number | null }): boolean => {
+export const sendVideoTime = (ws: ObjSocket, { videoTime, isPlaying, duration, rate = 1, key = 0, mix, fps = null, video }: { videoTime: number; isPlaying: boolean; duration?: number; rate?: number; key?: number; mix?: { v: number; i: number }; fps?: number | null; video?: HostVideo }): boolean => {
   const now = performance.now();
   if (now - lastVideoTimeSent < 333) return false; // ~3/sec
   lastVideoTimeSent = now;
@@ -583,7 +591,8 @@ export const sendVideoTime = (ws: ObjSocket, { videoTime, isPlaying, duration, r
     // key: how many semitones from the recording's key the host's speakers play the song, when not 0 (songKey.ts)
     // mix: the host's vocals/instrumental sliders while the song has stems (the server banks them with the playtime)
     // fps: this page's frames in the last second, once per second (pageSpeed.ts; banked with the playtime too)
-    data: { videoTime, isPlaying, ...(duration !== undefined && duration > 0 ? { duration } : {}), ...(rate !== 1 ? { rate } : {}), ...(key !== 0 ? { key } : {}), ...(mix ? { mix } : {}), ...(fps !== null ? { fps } : {}) },
+    // video: what the video cost it in that second, with the fps only (HostVideo)
+    data: { videoTime, isPlaying, ...(duration !== undefined && duration > 0 ? { duration } : {}), ...(rate !== 1 ? { rate } : {}), ...(key !== 0 ? { key } : {}), ...(mix ? { mix } : {}), ...(fps !== null ? { fps, ...(video ? { video } : {}) } : {}) },
   });
   return true;
 };
