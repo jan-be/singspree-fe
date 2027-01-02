@@ -3868,7 +3868,7 @@ const PartyPage = () => {
       if (jsonObj.type === "party:player_left" && jsonObj.data?.username) {
         const { username } = jsonObj.data;
         setMembers(m => m.filter(u => u !== username));
-        setMicsOn(prev => withName(prev, username, false)); // (their score, if they sang, stays until their seat goes)
+        setMicsOn(prev => withName(prev, username, false)); // (their score, if they sang, stays until the server takes it off the board)
       }
 
       if (jsonObj.type === "party:scores_updated") {
