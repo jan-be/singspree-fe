@@ -32,8 +32,10 @@ import { micAction, micPermission } from "../logic/micStandby";
 import { createAttemptLimit } from "../logic/micStream";
 import { keepScreenAwake } from "../logic/screenAwake";
 import { createBleedController, FALLBACK_DELAY } from "../logic/bleedController";
-import { createSingingGate } from "../logic/singingGate";
-import { createRecordingVoice, type RecordingVoice } from "../logic/recordingVoice";
+import { createSingingGate, GATE_2026, GATE_2027 } from "../logic/singingGate";
+import type { RecordingVoice } from "../logic/recordingVoice";
+import { createSpeakerFilter, loadSpeakerNet, type SpeakerNetWeights } from "../logic/speakerNet";
+import { isSpeakerNetOn } from "../logic/speakerNetFlag";
 import { fetchSongPitch, type SongPitch } from "../logic/songPitch";
 import { isEarlyContextEnabled, isFastPitchEnabled } from "../logic/fastPitchFlag";
 import { isPitchGpuEnabled } from "../logic/pitchGpuFlag";
@@ -664,11 +666,15 @@ const PartyPage = () => {
   const bleedSongRef = useRef<string | null>(null); // the song it is measuring
   // Whether this mic hears someone singing or people talking (singingGate.ts):
   // talk is held back and goes on without its pitch
-  const singingGate = useLazyRef(createSingingGate).current;
+  // (an admin's page is on the trial of the speaker network and the gate that goes with it: speakerNetFlag.ts)
+  const speakerNetOn = isSpeakerNetOn(authUser);
+  const speakerNetOnRef = useRef(speakerNetOn);
+  speakerNetOnRef.current = speakerNetOn;
+  const singingGate = useLazyRef(() => createSingingGate(() => (speakerNetOnRef.current ? GATE_2027 : GATE_2026))).current;
   // Whether this mic hears the recording out of the speakers rather than someone
   // singing (recordingVoice.ts): the song's pitch tracks, fetched with its
   // chart, and the rule for this page's own microphone (a new one per song)
-  const songPitchRef = useRef<{ songId: string; pitch: SongPitch } | null>(null);
+  const songPitchRef = useRef<{ songId: string; pitch: SongPitch; net: SpeakerNetWeights | null } | null>(null);
   const recordingVoiceRef = useRef<RecordingVoice | null>(null);
   // Points the measurement at `songId`: a fresh start for a new song, and the
   // song's instrumental as soon as its stems are in memory (without stems the
@@ -1064,18 +1070,18 @@ const PartyPage = () => {
   useEffect(() => {
     recordingVoiceRef.current = null;
     songPitchRef.current = null;
-    for (const { singer } of extraSingersRef.current.values()) singer.setRecording(null);
+    for (const { singer } of extraSingersRef.current.values()) singer.setRecording(null, null);
     if (!pitchListed || !activeSongId || activeSongId === 'none') return;
     let current = true;
-    fetchSongPitch(activeSongId, stemsFor.pass ?? null).then((pitch) => {
+    Promise.all([fetchSongPitch(activeSongId, stemsFor.pass ?? null), speakerNetOn ? loadSpeakerNet() : null]).then(([pitch, net]) => {
       if (!current || !pitch) return;
-      songPitchRef.current = { songId: activeSongId, pitch };
-      recordingVoiceRef.current = createRecordingVoice(pitch);
-      for (const { singer } of extraSingersRef.current.values()) singer.setRecording(pitch);
-      debugLog('mic', `pitch tracks for ${activeSongId}: the speakers can be told from a singer`);
+      songPitchRef.current = { songId: activeSongId, pitch, net };
+      recordingVoiceRef.current = createSpeakerFilter(pitch, net);
+      for (const { singer } of extraSingersRef.current.values()) singer.setRecording(pitch, net);
+      debugLog('mic', `pitch tracks for ${activeSongId}: the speakers can be told from a singer${net ? ' (network)' : ''}`);
     });
     return () => { current = false; };
-  }, [pitchListed, activeSongId]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [pitchListed, activeSongId, speakerNetOn]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Master volume → stem GainNodes (stems) or YouTube volume (no stems) + persist.
   // A joiner's sound off silences YouTube, as at their start (silent playback
@@ -2708,6 +2714,7 @@ const PartyPage = () => {
       part: partOf(''),             // which part of a duet was sung (scored against)
       difficulty: difficultyRef.current,           // the level serverScore is at
       gapAtEnd: lyricDataRef.current?.gap ?? null, // the host may correct the timing while the song runs
+      ...(recordingVoiceRef.current?.state().net && { speakerNet: 1 }),
     }) ?? Promise.resolve(null);
     // influencer mode: the camera keeps the take's moment of what it filmed (logic/cameraClip.ts)
     upload.then(r => {
@@ -2916,6 +2923,11 @@ const PartyPage = () => {
       : `delay: ${Math.round(FALLBACK_DELAY * 1000)} ms (not singing)`);
     // the singing gate: open (singing) or closed (talking), the chance of singing, windows held back
     lines.push(`singing: ${singingGate.open ? 'open' : 'closed'} p=${singingGate.chance.toFixed(2)}${singingGate.held ? ` held=${singingGate.held}` : ''}`);
+    // the speakers in this microphone: who tells them from a singer, whether the recording is found in it and how late, pitches taken away
+    const heardSpeakers = recordingVoiceRef.current?.state();
+    lines.push(heardSpeakers
+      ? `speakers: ${heardSpeakers.net ? 'network' : 'rule'} ${heardSpeakers.found ? 'found' : 'not found'} share=${heardSpeakers.share} lag=${ms(heardSpeakers.lag)} taken=${heardSpeakers.dropped}/${heardSpeakers.windows}`
+      : 'speakers: no pitch tracks');
     const probe = document.createElement('audio');
     lines.push(`canPlay: ogg/opus="${probe.canPlayType('audio/ogg; codecs="opus"')}" opus="${probe.canPlayType('audio/opus')}" webm/opus="${probe.canPlayType('audio/webm; codecs="opus"')}" mp4/aac="${probe.canPlayType('audio/mp4; codecs="mp4a.40.2"')}"`);
     lines.push(`audioSession=${navigator.audioSession?.type ?? 'n/a'} visible=${document.visibilityState} online=${navigator.onLine}`);
@@ -3046,7 +3058,7 @@ const PartyPage = () => {
       });
       bleedRef.current = bleed;
       bleedSongRef.current = null;
-      result.setOnAudio((samples, pos) => bleed.pushAudio(samples, pos));
+      result.setOnAudio((samples, pos) => { recordingVoiceRef.current?.pushAudio?.(samples, pos); bleed.pushAudio(samples, pos); });
       syncBleedSong(activeSongIdRef.current);
       setSetOnProcessing(() => result.setOnProcessing);
       setSetOnProvisional(() => result.setOnProvisional);
@@ -3249,7 +3261,7 @@ const PartyPage = () => {
       // goes on without its pitch, as if nobody had sung (recordingVoice.ts)
       // (sung along to a song in another key: taken back to the chart's first, so everything below sees the chart's key)
       const heard = toChartKey(msg.data.freq, micKeyRef.current());
-      const recording = heard > 0 && (recordingVoiceRef.current?.push(videoTime, heard) ?? false);
+      const recording = recordingVoiceRef.current?.push(videoTime, heard, msg.data) ?? false;
       const freq = recording ? 0 : heard;
       speakersHeardRef.current = recording;
       // Everyone sings along to what the speakers play, and that reaches this
@@ -3358,6 +3370,7 @@ const PartyPage = () => {
         isSongPlaying,
         held: songTimeHeld,
         songKey: () => micKeyRef.current(),
+        trial: () => speakerNetOnRef.current,
         gpu: isPitchGpuEnabled(),
         voice: voicesRef.current?.extraVoice(slot.name.trim()),
         onState: st => setExtraStates(prev => ({ ...prev, [id]: st })),
@@ -3372,7 +3385,7 @@ const PartyPage = () => {
       if (stopMicRef.current) singer.openMic();
       singer.syncSong(activeSongIdRef.current, stemPlayerRef.current);
       const tracks = songPitchRef.current;
-      singer.setRecording(tracks && tracks.songId === activeSongIdRef.current ? tracks.pitch : null);
+      if (tracks && tracks.songId === activeSongIdRef.current) singer.setRecording(tracks.pitch, tracks.net);
     }
     if (doubled.length) {
       setExtraStates(st => {

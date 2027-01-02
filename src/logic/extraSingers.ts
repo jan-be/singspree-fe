@@ -21,9 +21,10 @@ import { initMicInput, micErrorKind } from './MicrophoneInput';
 import { createAttemptLimit, isSingstar, redMicOf } from './micStream';
 import { createBleedController, FALLBACK_DELAY } from './bleedController';
 import { DEFAULT_DIFFICULTY, isDifficulty, loadDifficulty } from './difficulty';
-import { createSingingGate } from './singingGate';
+import { createSingingGate, GATE_2026, GATE_2027 } from './singingGate';
 import { toChartKey } from './songKey';
-import { createRecordingVoice, type RecordingVoice } from './recordingVoice';
+import type { RecordingVoice } from './recordingVoice';
+import { createSpeakerFilter, type SpeakerNetWeights } from './speakerNet';
 import type { SongPitch } from './songPitch';
 import { keepWebSocket, sendPartyJoin, sendPartyLeave, sendPingReply, sendPlayerColor, sendPlayerDifficulty, sendPlayerName, sendPlayerNote, sendPlayerPart, sendPlayerSinging, sendRtcSignal } from './WebsocketHandling';
 import { socketUrl } from './sites';
@@ -136,8 +137,8 @@ export interface ExtraSinger {
   setActive(on: boolean): void;
   /** the song the page plays and its stems: the delay is measured against them */
   syncSong(songId: string | undefined, stems: BleedStems | null): void;
-  /** the song's pitch tracks (null: none): the speakers are told from someone singing into this microphone (recordingVoice.ts) */
-  setRecording(pitch: SongPitch | null): void;
+  /** the song's pitch tracks (null: none): the speakers are told from someone singing into this microphone (recordingVoice.ts; with its weights the network, speakerNet.ts) */
+  setRecording(pitch: SongPitch | null, net: SpeakerNetWeights | null): void;
   /** its voice on the host's speakers: wanted (the singer's switch, the party's voices) or not */
   setVoice(on: boolean): void;
   /** for good (slot removed, page left): the seat goes with it */
@@ -314,6 +315,7 @@ export function syncBleedSong(bleed: BleedController | null, current: string | n
  *   songKey()    the key this device hears the song in (semitones from its recording, songKey.ts): the sung
  *                pitch is taken back by it, to the chart's
  *   part()       the duet part it sings (left out: the first)
+ *   trial()      the page is on the trial of the speaker network, with its singing gate (speakerNetFlag.ts)
  *   onNote(freq, t)   each note as it is sent, for this page's own highway: it need not wait for the server's copy
  *   onEarly(freq, t)  ...and pitches ahead of their notes (provisionalPitch.ts); only with it is there a second network
  *   onState(s)   { phase: 'off' | 'starting' | 'on', error: null | 'taken' | 'closed' | mic error kind, stats }
@@ -323,7 +325,7 @@ export function syncBleedSong(bleed: BleedController | null, current: string | n
  *   onLoss(what) its microphone went away by itself, once per loss
  * initMic / keep: for tests.
  */
-export function createExtraSinger({ slot, partyId, songTime, chart = () => undefined, isSongPlaying, held = () => false, songKey = () => 0, onState = () => {}, gpu = false,
+export function createExtraSinger({ slot, partyId, songTime, chart = () => undefined, isSongPlaying, held = () => false, songKey = () => 0, trial = () => false, onState = () => {}, gpu = false,
   defaultFree = async () => false, onLoss = () => {},
   voice, part = () => undefined, onNote = () => {}, onEarly, initMic = initMicInput, keep = keepWebSocket }: {
   slot: Pick<ExtraMicSlot, 'name' | 'deviceId' | 'first' | 'color' | 'guestId' | 'difficulty'>,
@@ -334,6 +336,7 @@ export function createExtraSinger({ slot, partyId, songTime, chart = () => undef
   isSongPlaying: () => boolean,
   held?: () => boolean,
   songKey?: () => number,
+  trial?: () => boolean,
   onState?: (state: ExtraSingerState) => void,
   gpu?: boolean,
   voice?: ExtraVoice,
@@ -364,7 +367,7 @@ export function createExtraSinger({ slot, partyId, songTime, chart = () => undef
   let state: ExtraSingerState = { phase: 'off', error: null, stats: null };
   const set = (patch: Partial<ExtraSingerState>) => { state = { ...state, ...patch }; onState(state); };
   // talk near this microphone goes on without its pitch, like the page's own
-  const gate = createSingingGate();
+  const gate = createSingingGate(() => (trial() ? GATE_2027 : GATE_2026));
   // the recording out of the speakers is nobody's singing: this microphone's own rule, a new one per song
   let recordingVoice: RecordingVoice | null = null;
   // its voice on the host's speakers: over its own socket, or straight into the host page's mixer
@@ -406,7 +409,7 @@ export function createExtraSinger({ slot, partyId, songTime, chart = () => undef
     if (!isSongPlaying() || held()) return;
     const t = songTime();
     const sung = toChartKey(msg.data.freq, songKey()); // (sung along to a song in another key: back to the chart's)
-    speakersHeard = sung > 0 && !!recordingVoice?.push(t, sung);
+    speakersHeard = !!recordingVoice?.push(t, sung, msg.data);
     const freq = speakersHeard ? 0 : sung;
     // the speakers reach this microphone late too: its own measured delay
     if (bleed && pos !== undefined) bleed.pushStamp(pos, t);
@@ -471,7 +474,7 @@ export function createExtraSinger({ slot, partyId, songTime, chart = () => undef
         lost = null;
         bleed = createBleedController();
         bleedSong = playing && syncBleedSong(bleed, null, playing.songId, playing.stems);
-        m.setOnAudio((samples, pos) => bleed?.pushAudio(samples, pos));
+        m.setOnAudio((samples, pos) => { recordingVoice?.pushAudio?.(samples, pos); bleed?.pushAudio(samples, pos); });
         m.setOnProcessing(onPitch);
         if (onEarly) m.setOnProvisional?.(onProvisional);
         m.setActive(isSongPlaying());
@@ -536,7 +539,7 @@ export function createExtraSinger({ slot, partyId, songTime, chart = () => undef
       playing = { songId, stems };
       bleedSong = syncBleedSong(bleed, bleedSong, songId, stems);
     },
-    setRecording(pitch: SongPitch | null) { recordingVoice = pitch ? createRecordingVoice(pitch) : null; },
+    setRecording(pitch: SongPitch | null, net: SpeakerNetWeights | null) { recordingVoice = pitch && createSpeakerFilter(pitch, net); },
     setVoice(on: boolean) {
       if (on === voiceOn) return;
       voiceOn = on;

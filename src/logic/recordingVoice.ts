@@ -76,12 +76,25 @@ export interface RecordingVoiceState {
   /** pitched windows seen, and how many of them lost their pitch */
   windows: number;
   dropped: number;
+  /** the network says so (speakerNet.ts), not this rule */
+  net?: true;
+}
+
+/** What else is known of a window, for the network (speakerNet.ts) */
+export interface HeardWindow {
+  /** the pitch as the microphone has it (push() gets it in the chart's key), 0: none */
+  freq: number;
+  volume: number;
+  /** where it ends on the capture's clock (s) */
+  pos?: number;
 }
 
 /** The rule for one microphone and one song (createRecordingVoice) */
 export interface RecordingVoice {
-  /** A pitched window: its song time (s) and pitch (Hz). true: this is the recording, not someone singing. */
-  push(t: number, freq: number): boolean;
+  /** A window: its song time (s) and pitch (Hz, 0: none). true: this is the recording, not someone singing. */
+  push(t: number, freq: number, window?: HeardWindow): boolean;
+  /** the microphone's sound as it comes in, where the network wants it */
+  pushAudio?(samples: Float32Array, pos: number): void;
   state(): RecordingVoiceState;
 }
 

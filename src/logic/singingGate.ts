@@ -30,12 +30,24 @@
 // talking through a whole song without rap: -91 % of its points, -89 % of its
 // drawn line. Talking between a singer's own lines is mostly kept: the gate
 // stays open while the song is being sung.
+//
+// A second model (GATE_2027) is on trial for admins (speakerNetFlag.ts). It was
+// fitted in January 2027 on many more real recordings, keeps the share in tune
+// over a minute as well as over 20 s, and no longer closes on a lively voice.
+// Measured on people it was not fitted on (claude-generated/pitch-train-0101),
+// against the first:
+//   - 515 recordings picked because the gate had acted, or at random, of
+//     people who sing: 136 points lost on average down to 40, more than 1,000
+//     lost in 16 of them down to none;
+//   - 51 recordings in which nobody follows the song: 720 and 716 points;
+//   - talk (rapped windows of real recordings laid over sung songs): 375 and
+//     415 points a song, in phrases with pauses 89 and 240 (1,700 and 1,030
+//     without the gate). That is the price: most of the talk still goes.
 
 import type { LyricLine, LyricNote, LyricRef } from './LyricsParser';
 
 const TAU_S = 20;            // s: how fast the evidence fades
-const OPEN_P = 0.1;          // the gate opens at this chance of singing...
-const CLOSE_P = 0.02;        // ...and closes below this one
+const SLOW_TAU_S = 60;       // s: ...and the slow tally of the tune
 export const RETRO_S = 2;    // s: held windows that count when the gate opens
 const REST_MARGIN_S = 0.4;   // s: a rest is at least this far from every note
 const REWIND_S = 1;          // s: song time going back further is a rewind (noteScoring.ts)
@@ -60,11 +72,22 @@ const TAIL_S = 0.35;
 //   sameAgree  repeated tones the voice repeated (within a semitone)
 //   pstep      mean pitch change from the window before (st, 1 after an unvoiced one, at most 3)
 //   pwithin    mean pitch change across a window's own frames (st, at most 3)
+//   hitSlow    hitShare over the last minute: a singer off the tune for a few lines has sung it before
 // Fitted 2026-10-17, speechgate/train_final.py (gate/final.model.json).
-const B = -6.2153;
-const W = {
-  onShare: 16.174, restShare: -6.2694, logRestN: 0.3218, hitShare: 11.3491, agree: 5.503,
+export const GATE_2026 = {
+  open: 0.1,   // the gate opens at this chance of singing...
+  close: 0.02, // ...and closes below this one
+  b: -6.2153,
+  onShare: 16.174, restShare: -6.2694, logRestN: 0.3218, hitShare: 11.3491, hitSlow: 0, agree: 5.503,
   logAgreeN: -0.2222, sameAgree: -1.0576, pstep: 1.3549, pwithin: -17.7894,
+};
+export type GateModel = typeof GATE_2026;
+// Fitted 2027-01-01, claude-generated/pitch-train-0101 (gfit.py).
+export const GATE_2027: GateModel = {
+  open: 0.4, close: 0.1,
+  b: -5.25,
+  onShare: 6.37, restShare: -4.24, logRestN: 0.08, hitShare: 1.25, hitSlow: 15.42, agree: 2.74,
+  logAgreeN: -0.51, sameAgree: -0.06, pstep: 0.98, pwithin: -3.96,
 };
 
 /** What prepareChart reads of a part (LyricData, or P2's TimedLyrics) */
@@ -201,15 +224,18 @@ function median(pitches: number[]): number | null {
 /**
  * The evidence about one voice and the chance that it sings, window by window.
  * `chart` from prepareChart(); returns the chance for each window pushed.
+ * `model` says which one it is at every window (the trial's may come with the account, mid-song).
  */
-export function createSingingEvidence(): SingingEvidence {
+export function createSingingEvidence(model: () => GateModel = () => GATE_2026): SingingEvidence {
   let c = noTallies(); // tallies, faded together
+  const slow = { hit: 0, n: 0 }; // the tune over a longer time
   let lastT: number | null = null;
   let prevSt: number | null = null; // the window before: its pitch (null: unvoiced)
   let step = 0;           // the next melody step to judge (index into chart.steps)
   let history: [number, number][] = []; // [t, semitone] of recent voiced windows
   const reset = () => {
     c = noTallies();
+    slow.hit = slow.n = 0;
     lastT = null; prevSt = null; step = 0; history = [];
   };
 
@@ -229,6 +255,8 @@ export function createSingingEvidence(): SingingEvidence {
       if (lastT !== null && t > lastT) {
         const d = Math.exp(-(t - lastT) / TAU_S);
         for (const k of TALLIES) c[k] *= d;
+        const ds = Math.exp(-(t - lastT) / SLOW_TAU_S);
+        slow.hit *= ds; slow.n *= ds;
       }
       if (lastT === null) seek(chart, t, toTick);
       if (lastT === null || t > lastT) lastT = t;
@@ -241,7 +269,8 @@ export function createSingingEvidence(): SingingEvidence {
         c.onN++;
         if (voiced) {
           c.onV++;
-          if (Math.abs(fold(st + 33 - syllable.tone)) <= 1) c.hit++; // 33: UltraStar's semitone of 440 Hz
+          slow.n++;
+          if (Math.abs(fold(st + 33 - syllable.tone)) <= 1) { c.hit++; slow.hit++; } // 33: UltraStar's semitone of 440 Hz
         }
       } else if (tick >= chart.firstTick && tick <= chart.lastTick && !chart.near[tick]) {
         c.reN++;
@@ -271,7 +300,8 @@ export function createSingingEvidence(): SingingEvidence {
         }
       }
 
-      const z = B
+      const W = model();
+      const z = W.b
         + W.onShare * (c.onV + 0.5) / (c.onN + 1)
         + W.restShare * (c.reV + 0.2) / (c.reN + 1)
         + W.logRestN * Math.log1p(c.reN)
@@ -280,7 +310,8 @@ export function createSingingEvidence(): SingingEvidence {
         + W.logAgreeN * Math.log1p(c.agr + c.dis)
         + W.sameAgree * (c.same + 0.5) / (c.sameN + 1)
         + W.pstep * (c.dst + 0.5 * 10) / (c.vN + 10)
-        + W.pwithin * (c.within + 0.3 * 10) / (c.vN + 10);
+        + W.pwithin * (c.within + 0.3 * 10) / (c.vN + 10)
+        + W.hitSlow * (slow.hit + 0.17 * 30) / (slow.n + 30);
       return 1 / (1 + Math.exp(-z));
     },
   };
@@ -298,8 +329,8 @@ export function createSingingEvidence(): SingingEvidence {
  * A window let through without its pitch has freq 0 and fric 0. Another chart
  * (a new song, the other part of a duet) starts the evidence afresh.
  */
-export function createSingingGate<W extends GateWindow = GateWindow>(): SingingGate<W> {
-  const evidence = createSingingEvidence();
+export function createSingingGate<W extends GateWindow = GateWindow>(model: () => GateModel = () => GATE_2026): SingingGate<W> {
+  const evidence = createSingingEvidence(model);
   let chartKey: readonly (LyricRef | undefined)[] | null = null;
   let isOpen = true;
   let started = false;
@@ -340,9 +371,10 @@ export function createSingingGate<W extends GateWindow = GateWindow>(): SingingG
       }
       p = evidence.push(chart, lyricData.gap, w);
 
-      if (!started) { isOpen = p >= OPEN_P; started = true; }
-      else if (isOpen && p < CLOSE_P) isOpen = false;
-      else if (!isOpen && p >= OPEN_P) isOpen = true;
+      const { open, close } = model();
+      if (!started) { isOpen = p >= open; started = true; }
+      else if (isOpen && p < close) isOpen = false;
+      else if (!isOpen && p >= open) isOpen = true;
 
       if (isOpen) {
         // opening: the held windows of the last RETRO_S count (older ones went on without their pitch)

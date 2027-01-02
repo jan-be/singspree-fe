@@ -43,6 +43,7 @@ export default defineConfig(({ isSsrBuild, mode }) => ({
     react(),
     tailwindcss(),
   ],
+  assetsInclude: ['**/*.bin'], // (the speaker network's weights, which its test reads with ?inline)
   server: serverOptions(mode === 'live'),
   preview: serverOptions(mode === 'live'),
   build: {

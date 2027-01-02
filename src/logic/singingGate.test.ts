@@ -1,6 +1,6 @@
 import { describe, test, expect } from 'vitest';
 import { readTextFile } from './LyricsParser';
-import { createSingingGate, createSingingEvidence, prepareChart, RETRO_S } from './singingGate';
+import { createSingingGate, createSingingEvidence, prepareChart, GATE_2027, RETRO_S } from './singingGate';
 import type { GateWindow, SingingGate } from './singingGate';
 import type { LyricData } from './LyricsParser';
 
@@ -85,6 +85,21 @@ describe('the gate', () => {
     const gate = createSingingGate();
     for (const w of singer(ld, 0, 40)) expect(gate.push(ld, w)).toEqual([w]);
     expect(gate.open).toBe(true);
+  });
+
+  test('the refitted model: a lively singer who hits half the notes and slides into all of them is no talker', async () => {
+    const ld = await chart({ lines: 20 });
+    const gate = createSingingGate(() => GATE_2027);
+    // every other note four semitones off, one in four left out, and the pitch sliding a semitone and a half within each window
+    const lively = singer(ld, 0, 80).map(w => {
+      const note = Math.floor(w.t * 2);
+      if (!w.freq || note % 4 === 3) return { ...w, freq: 0, hzFirst: 0, hzLast: 0 };
+      const hz = w.freq * (note % 2 ? 2 ** (4 / 12) : 1);
+      return { ...w, freq: hz, hzFirst: hz * 2 ** (-1.6 / 12), hzLast: hz };
+    });
+    const out = run(gate, ld, lively);
+    expect(out).toHaveLength(lively.length);
+    expect(out.filter(w => w.freq > 0)).toHaveLength(lively.filter(w => w.freq > 0).length);
   });
 
   test('talking: held back, then let through without its pitch, in order', async () => {

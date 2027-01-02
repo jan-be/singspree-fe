@@ -92,6 +92,8 @@ export interface RecordingExtra {
   /** the level serverScore is at */
   difficulty?: string | null;
   gapAtEnd?: number | null;
+  /** the notes' `r` is the speaker network's word, and `h` its singing gate's (speakerNet.ts) */
+  speakerNet?: 1;
 }
 
 /** The server's answer to an upload */
@@ -317,6 +319,7 @@ export class UserAudioRecorder {
         part: extra.part ?? null,
         difficulty: extra.difficulty ?? null,
         gapAtEnd: extra.gapAtEnd ?? null,
+        ...(extra.speakerNet && { speakerNet: extra.speakerNet }),
         duration: Math.round(duration * 10) / 10,
         mimeType,
         sampleRate: settings.sampleRate || null,
