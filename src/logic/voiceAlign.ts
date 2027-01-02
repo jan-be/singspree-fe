@@ -16,6 +16,12 @@
  * (the singing moved 20 s, random pitch, one hummed pitch) gains about 40. The
  * bleed still gives the delay until the singing has spoken. The numbers hardly
  * move for any of the constants below, nor for the delay it starts from.
+ *
+ * It looked no further than 400 ms until 2027-01. Sound that comes later than
+ * that (a phone casting its screen to a TV, 400 ms of buffer alone) left the
+ * notes of a singer on the beat behind the chart. On 1,312 plays of 970 parties
+ * 800 ms changes the average by +7 points, the worst play by -234; the same
+ * plays made 500 ms later keep 99 % of their points instead of 80 %.
  */
 
 import { createDelayPolicy } from './bleedDelay';
@@ -24,7 +30,7 @@ import type { LyricLine, LyricRef } from './LyricsParser';
 
 export const ALIGN_MIN = -0.1;     // s: the delays tried, every 20 ms
 export const ALIGN_STEP = 0.02;
-export const ALIGN_COUNT = 26;     // -100 ms .. 400 ms
+export const ALIGN_COUNT = 46;     // -100 ms .. 800 ms (a TV the phone casts to, a slow speaker: see above)
 const TOLERANCE = 2;               // semitones: in tune, at every level (a level is the singer's, the delay is the same)
 const LOOK_S = 0.5;                // s of song between looks at the tallies
 const TAU_S = 60;                  // s of song for what was earned to fade: the delay can move during a song

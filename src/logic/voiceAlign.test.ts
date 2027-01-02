@@ -41,7 +41,7 @@ function run(c: AlignChart, late: number, seconds: number, prior: number, wrong 
 describe('createVoiceAligner', () => {
   it('finds how late the singer is, whatever delay it starts from', async () => {
     const c = await chart();
-    for (const late of [0, 0.06, 0.16, 0.3]) {
+    for (const late of [0, 0.06, 0.16, 0.3, 0.5, 0.7]) {
       for (const prior of [0.1, 0.25]) {
         const d = run(c, late, 40, prior);
         expect(Math.abs(d - late)).toBeLessThanOrEqual(ALIGN_STEP * 1.5);
@@ -87,8 +87,8 @@ describe('createVoiceAligner', () => {
     expect(Math.abs(delay - 0.26)).toBeLessThanOrEqual(ALIGN_STEP * 1.5);
   });
 
-  it('covers -100 .. 400 ms', () => {
-    expect(ALIGN_MIN + (ALIGN_COUNT - 1) * ALIGN_STEP).toBeCloseTo(0.4, 9);
+  it('covers -100 .. 800 ms', () => {
+    expect(ALIGN_MIN + (ALIGN_COUNT - 1) * ALIGN_STEP).toBeCloseTo(0.8, 9);
   });
 });
 
